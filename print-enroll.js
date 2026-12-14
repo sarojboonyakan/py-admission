@@ -1,17 +1,35 @@
 /**
  * เทมเพลตสั่งพิมพ์ชุดเอกสารมอบตัวนักเรียน ปีการศึกษา 2570 (4 แผ่น A4)
- * โรงเรียนภัทรญาณวิทยา (ตรงตามต้นฉบับทุกหน้า)
+ * โรงเรียนภัทรญาณวิทยา (ตรงตามแบบฟอร์มต้นฉบับทุกหน้า)
  */
 
-function eDot(val, minWidthPx = 65, alignLeft = false) {
+function eDot(val, minWidthPx = 60, alignLeft = false) {
   const text = (val !== undefined && val !== null && String(val).trim() !== '')
     ? String(val).trim()
     : '&nbsp;';
   return `<span class="dotted-val ${alignLeft ? 'left' : ''}" style="min-width:${minWidthPx}px;">${text}</span>`;
 }
 
+function eFlexDot(val, alignLeft = false) {
+  const text = (val !== undefined && val !== null && String(val).trim() !== '')
+    ? String(val).trim()
+    : '&nbsp;';
+  return `<span style="flex:1; border-bottom:1px dotted #000; padding:0 4px; text-align:${alignLeft ? 'left' : 'center'}; line-height:1.25; font-weight:500; min-width:24px;">${text}</span>`;
+}
+
 function eChk(checked) {
   return `<span class="chk-box">${checked ? '✓' : '&nbsp;'}</span>`;
+}
+
+function eRadio(checked) {
+  return `<span style="display:inline-flex; align-items:center; justify-content:center; width:13px; height:13px; border:1px solid #000; border-radius:50%; font-size:10px; line-height:1; margin-right:3px; vertical-align:middle;">${checked ? '✓' : '&nbsp;'}</span>`;
+}
+
+function eIdBoxes(idStr) {
+  const digits = String(idStr || '').replace(/[^0-9]/g, '').padEnd(13, ' ').slice(0, 13).split('');
+  return `<span style="display:inline-flex; align-items:center; vertical-align:middle;">${
+    digits.map(d => `<span style="display:inline-flex; align-items:center; justify-content:center; width:16px; height:18px; border:1px solid #000; margin-right:-1px; font-size:11.5px; font-weight:600;">${d === ' ' ? '&nbsp;' : d}</span>`).join('')
+  }</span>`;
 }
 
 function ePhone(p) {
@@ -20,14 +38,6 @@ function ePhone(p) {
   if (digits.length === 9 && /^[689]/.test(digits)) return '0' + digits;
   if (digits.length === 8 && /^[23457]/.test(digits)) return '0' + digits;
   return digits;
-}
-
-function eFormatId(id) {
-  const clean = String(id || '').replace(/[^0-9A-Za-z]/g, '');
-  if (clean.length === 13 && /^\d+$/.test(clean)) {
-    return `${clean[0]}-${clean.slice(1, 5)}-${clean.slice(5, 10)}-${clean.slice(10, 12)}-${clean[12]}`;
-  }
-  return clean;
 }
 
 function eThaiDate(isoDate) {
@@ -57,11 +67,10 @@ function renderEnrollmentSetHTML(r) {
   const guardianFullName = `${r.guardianPrefix || ''}${r.guardianFirstName || ''} ${r.guardianLastName || ''}`.trim();
 
   const blood = String(r.bloodGroup || '').trim().toUpperCase();
+  const isStandardBlood = ['A', 'B', 'AB', 'O'].includes(blood);
   const liveWith = String(r.liveWith || '').trim();
   const statusStr = String(r.parentsStatus || '');
   const hasStatus = (label) => statusStr.includes(label);
-
-  // ตรวจสอบว่าผู้ปกครองเป็นบุคคลอื่นที่ไม่ใช่บิดาหรือมารดาหรือไม่
   const isOtherGuardian = r.guardianRel && r.guardianRel !== 'บิดา' && r.guardianRel !== 'มารดา';
 
   const curAddrParts = [];
@@ -69,9 +78,9 @@ function renderEnrollmentSetHTML(r) {
   if (r.curMoo) curAddrParts.push(`หมู่ที่ ${r.curMoo}`);
   if (r.curSoi && r.curSoi !== '-') curAddrParts.push(`ซอย ${r.curSoi}`);
   if (r.curRoad && r.curRoad !== '-') curAddrParts.push(`ถนน ${r.curRoad}`);
-  if (r.curSubDistrict) curAddrParts.push(`ตำบล${r.curSubDistrict}`);
-  if (r.curDistrict) curAddrParts.push(`อำเภอ${r.curDistrict}`);
-  if (r.curProvince) curAddrParts.push(`จังหวัด${r.curProvince}`);
+  if (r.curSubDistrict) curAddrParts.push(`ต.${r.curSubDistrict}`);
+  if (r.curDistrict) curAddrParts.push(`อ.${r.curDistrict}`);
+  if (r.curProvince) curAddrParts.push(`จ.${r.curProvince}`);
   if (r.curZipcode) curAddrParts.push(r.curZipcode);
   const curAddrFull = curAddrParts.join(' ');
 
@@ -149,22 +158,22 @@ function renderEnrollmentSetHTML(r) {
   ];
 
   const page2 = `
-    <div class="a4-sheet" style="padding:10mm 12mm; font-size:12.4px; line-height:1.45; color:#000;">
-      <!-- ส่วนหัวกระดาษ 3 คอลัมน์ -->
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:6px;">
+    <div class="a4-sheet" style="padding:8mm 11mm; font-size:11.8px; line-height:1.38; color:#000;">
+      <!-- ส่วนหัวกระดาษ -->
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:4px;">
         <img
           src="logo.png"
           onerror="this.onerror=null; this.src='73100365_0_20240908-152549.jpeg';"
-          style="width:58px; height:58px; object-fit:contain; shrink:0;"
+          style="width:54px; height:54px; object-fit:contain; shrink:0;"
         />
         <div style="text-align:center; flex:1; padding-top:2px;">
-          <div style="font-size:16px; font-weight:700;">เอกสารสรุปการมอบตัว ปีการศึกษา 2570</div>
-          <div style="font-size:15px; font-weight:700;">โรงเรียนภัทรญาณวิทยา</div>
-          <div style="margin-top:4px; font-size:13.5px; font-weight:700;">
+          <div style="font-size:15.5px; font-weight:700;">เอกสารสรุปการมอบตัว ปีการศึกษา 2570</div>
+          <div style="font-size:14.5px; font-weight:700;">โรงเรียนภัทรญาณวิทยา</div>
+          <div style="margin-top:3px; font-size:13px; font-weight:700;">
             ${eChk(!isM4)} ม.ต้น &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ${eChk(isM4)} ม.ปลาย
           </div>
         </div>
-        <div style="border:1px solid #000; width:26mm; height:33mm; display:flex; align-items:center; justify-content:center; text-align:center; font-size:11px; line-height:1.25; shrink:0;">
+        <div style="border:1px solid #000; width:25mm; height:32mm; display:flex; align-items:center; justify-content:center; text-align:center; font-size:10.5px; line-height:1.25; shrink:0;">
           ติดรูปถ่าย<br/>ชุดนักเรียน<br/>ขนาด 1.5 นิ้ว
         </div>
       </div>
@@ -172,85 +181,109 @@ function renderEnrollmentSetHTML(r) {
       <!-- ข้อมูลนักเรียน -->
       <div style="margin-bottom:2px;">
         ชื่อ - นามสกุลนักเรียน ${eDot(fullName, 225, true)}
-        เข้าเรียนระดับชั้นมัธยมศึกษาปีที่ ${eDot(levelDigit, 32)}
+        เข้าเรียนระดับชั้นมัธยมศึกษาปีที่ ${eDot(levelDigit, 30)}
         เลขประจำตัวนักเรียน ${eDot(isM3Old ? r.oldStudentId : '', 95)}
       </div>
-      <div style="font-size:11.2px; text-align:center; margin-bottom:6px;">
+      <div style="font-size:11px; text-align:center; margin-bottom:5px;">
         (นักเรียน ม.3 เดิมกรอกเลขประจำตัวนักเรียนเดิม นักเรียนใหม่ให้เจ้าหน้าที่ทะเบียนกรอกเลขประจำตัวใหม่ให้)
       </div>
 
-      <!-- ตาราง 2 คอลัมน์: ผู้ปกครองจัดเอกสาร / ครูตรวจหลักฐาน -->
-      <table class="a4-table" style="font-size:11.8px; line-height:1.42;">
+      <!-- ตาราง 2 คอลัมน์ตรงตามต้นฉบับ -->
+      <table class="a4-table" style="font-size:11.5px; line-height:1.36;">
         <tr style="background:#f8fafc;">
-          <th style="width:48%; padding:5px 7px; text-align:left; vertical-align:top;">
+          <th style="width:48%; padding:4px 7px; text-align:left; vertical-align:top;">
             ผู้ปกครองจัดเอกสารทั้งฉบับจริงและถ่ายเอกสาร<br/>เรียงลำดับ ดังนี้
           </th>
-          <th style="width:52%; padding:5px 7px; text-align:left; vertical-align:top;">
+          <th style="width:52%; padding:4px 7px; text-align:left; vertical-align:top;">
             ครูทำหน้าที่ตรวจหลักฐานและรับไว้ตามลำดับ ดังนี้<br/>
-            <span style="font-weight:400; font-size:11.2px;">ทำเครื่องหมาย ✓ ลงในช่อง [ &nbsp; ] หน้ารายการที่ตรวจ/รับเอกสาร</span>
+            <span style="font-weight:400; font-size:10.8px;">ทำเครื่องหมาย ✓ ลงในช่อง [ &nbsp; ] หน้ารายการที่ตรวจ/รับเอกสาร</span>
           </th>
         </tr>
         <tr>
-          <!-- คอลัมน์ซ้าย: สำหรับผู้ปกครอง -->
-          <td style="padding:7px 8px; vertical-align:top;">
-            <div style="line-height:1.62;">
+          <!-- คอลัมน์ซ้าย: ผู้ปกครอง + หมายเหตุ + บันทึกของเจ้าหน้าที่การเงิน -->
+          <td style="padding:6px 8px; vertical-align:top;">
+            <div style="line-height:1.52;">
               ${parentDocList.map(item => `<div>${item}</div>`).join('')}
             </div>
 
-            <div style="margin-top:8px; font-size:11.2px; line-height:1.38;">
-              * เอกสารทุกฉบับให้ผู้ปกครองลงชื่อรับรองสำเนาถูกต้อง ลงในฉบับถ่ายเอกสารพร้อมทั้งนำเอกสารต้นฉบับ (ตัวจริง) มาให้ตรวจสอบด้วย
+            <div style="margin-top:6px; font-size:11px; line-height:1.35;">
+              * เอกสารทุกฉบับให้ผู้ปกครอง<span style="text-decoration:underline;">ลงชื่อรับรองสำเนาถูกต้อง</span> ลงในฉบับถ่ายเอกสารพร้อมทั้งนำเอกสารต้นฉบับ (ตัวจริง) มาให้ตรวจสอบด้วย
             </div>
 
-            <div style="text-align:center; margin-top:20px; margin-bottom:12px;">
-              <div>ลงชื่อ ............................................................</div>
-              <div>(${guardianFullName || '............................................................'})</div>
-              <div style="font-weight:700;">ลงชื่อผู้ปกครอง</div>
+            <div style="display:flex; justify-content:flex-end; margin-top:14px; margin-bottom:8px; padding-right:8px;">
+              <div style="text-align:center;">
+                <div>ลงชื่อ ............................................................</div>
+                <div>(${guardianFullName || '............................................................'})</div>
+                <div>ลงชื่อผู้ปกครอง</div>
+              </div>
             </div>
 
-            <div style="border-top:1px solid #000; padding-top:6px; font-size:11.2px; line-height:1.42;">
-              <div style="font-weight:700; text-decoration:underline;">หมายเหตุ การกรอกเอกสารในข้อที่ 2 ใบมอบตัวนักเรียน</div>
+            <div style="font-size:10.8px; line-height:1.38; margin-bottom:8px;">
+              <div style="text-decoration:underline; font-weight:700;">หมายเหตุ การกรอกเอกสารในข้อที่ 2 ใบมอบตัวนักเรียน</div>
               <div>1. คำนำหน้าบิดา, มารดา ให้ถือตาม ท.ร.14 (สำเนาทะเบียนบ้าน)</div>
               <div>2. สำหรับผู้ที่มียศตำแหน่งให้เขียนยศเต็ม โดยไม่ใช้อักษรย่อ</div>
               <div>3. นักเรียนต้องทราบหมู่เลือดก่อนมอบตัว</div>
             </div>
+
+            <!-- เส้นคั่นกลางคอลัมน์ซ้าย ตามต้นฉบับ -->
+            <div style="border-top:1.2px solid #000; padding-top:8px;">
+              <div style="font-weight:700; text-decoration:underline; margin-bottom:4px;">บันทึกของเจ้าหน้าที่การเงิน</div>
+              <div style="padding-left:24px; line-height:1.55;">
+                <div><span class="chk-box">&nbsp;</span> ชำระเงินแล้ว</div>
+                <div><span class="chk-box">&nbsp;</span> ยังไม่ได้ชำระเงิน</div>
+              </div>
+              <div style="margin-top:8px;">........................................................................................................</div>
+              <div style="display:flex; justify-content:flex-end; margin-top:14px; padding-right:8px;">
+                <div style="text-align:center;">
+                  <div>ลงชื่อ ............................................................</div>
+                  <div>(............................................................)</div>
+                  <div>ผู้รับเงิน</div>
+                </div>
+              </div>
+            </div>
           </td>
 
-          <!-- คอลัมน์ขวา: สำหรับครูตรวจรับเอกสาร -->
-          <td style="padding:7px 8px; vertical-align:top;">
-            <div style="line-height:1.48;">
+          <!-- คอลัมน์ขวา: ครูตรวจหลักฐาน + บันทึกผู้ตรวจสอบ + บันทึกหัวหน้าชุดมอบตัว -->
+          <td style="padding:6px 8px; vertical-align:top;">
+            <div style="line-height:1.38;">
               ${teacherCheckList.map(item => `
-                <div style="margin-bottom:3px;">
+                <div style="margin-bottom:2px;">
                   <div>${item}</div>
-                  <div style="padding-left:16px;">
-                    <span class="chk-box">&nbsp;</span> มี &nbsp;&nbsp;&nbsp;&nbsp; <span class="chk-box">&nbsp;</span> ไม่มี
+                  <div style="padding-left:18px;">
+                    <span class="chk-box">&nbsp;</span> มี &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <span class="chk-box">&nbsp;</span> ไม่มี
                   </div>
                 </div>
               `).join('')}
-              <div>10. อื่น ๆ ............................................................................</div>
-            </div>
-
-            <!-- ช่องบันทึกเจ้าหน้าที่ 3 ส่วน -->
-            <div style="border-top:1px solid #000; margin-top:8px; padding-top:6px; text-align:center;">
-              <div style="font-weight:700; text-align:left;">บันทึกของผู้ตรวจสอบหลักฐาน</div>
-              <div style="margin-top:14px;">ลงชื่อ ............................................................</div>
-              <div>(............................................................)</div>
-              <div>ผู้ตรวจ/รับหลักฐาน</div>
-            </div>
-
-            <div style="border-top:1px solid #000; margin-top:8px; padding-top:6px;">
-              <div style="font-weight:700;">บันทึกของเจ้าหน้าที่การเงิน</div>
               <div style="margin-top:2px;">
-                <span class="chk-box">&nbsp;</span> ชำระเงินแล้ว &nbsp;&nbsp;&nbsp; <span class="chk-box">&nbsp;</span> ยังไม่ได้ชำระเงิน
-              </div>
-              <div style="text-align:center; margin-top:14px;">
-                <div>ลงชื่อ ............................................................ ผู้รับเงิน</div>
+                <div>10. อื่น ๆ .....................................................................................</div>
+                <div style="padding-left:22px;">.....................................................................................</div>
               </div>
             </div>
 
-            <div style="border-top:1px solid #000; margin-top:8px; padding-top:6px;">
+            <!-- บันทึกของผู้ตรวจสอบหลักฐาน -->
+            <div style="margin-top:8px;">
+              <div style="font-weight:700;">บันทึกของผู้ตรวจสอบหลักฐาน</div>
+              <div>............................................................................................................</div>
+              <div>............................................................................................................</div>
+              <div style="display:flex; justify-content:flex-end; margin-top:12px; padding-right:6px;">
+                <div style="text-align:center;">
+                  <div>ลงชื่อ ......................................................</div>
+                  <div>(......................................................)</div>
+                  <div>ผู้ตรวจ/รับหลักฐาน</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- บันทึกของหัวหน้าชุดมอบตัว (ไม่มีคำระบุตำแหน่งใต้ช่องวงเล็บ ตามต้นฉบับ) -->
+            <div style="margin-top:8px;">
               <div style="font-weight:700;">บันทึกของหัวหน้าชุดมอบตัว</div>
-              <div style="text-align:center; margin-top:16px;">
-                <div>ลงชื่อ ............................................................</div>
+              <div>............................................................................................................</div>
+              <div>............................................................................................................</div>
+              <div style="display:flex; justify-content:flex-end; margin-top:12px; padding-right:6px;">
+                <div style="text-align:center;">
+                  <div>ลงชื่อ ......................................................</div>
+                  <div>(......................................................)</div>
+                </div>
               </div>
             </div>
           </td>
@@ -259,190 +292,202 @@ function renderEnrollmentSetHTML(r) {
     </div>
   `;
 
-  // ================= แผ่นที่ 3: ใบมอบตัวนักเรียน ปีการศึกษา 2570 (หน้า 1/2) =================
+  // ================= แผ่นที่ 3: ใบมอบตัวนักเรียน ปีการศึกษา 2570 (หน้า 1/2 - กรอบมน + 2 คอลัมน์) =================
+  const row2Col = (leftHtml, rightHtml) => `
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:baseline;">
+      <div style="display:flex; align-items:baseline; gap:4px; overflow:hidden;">${leftHtml}</div>
+      <div style="display:flex; align-items:baseline; gap:4px; overflow:hidden;">${rightHtml}</div>
+    </div>
+  `;
+
   const page3 = `
-    <div class="a4-sheet" style="padding:10mm 13mm; font-size:12.8px; line-height:1.58; color:#000;">
-      <!-- หัวกระดาษ -->
-      <div style="display:flex; align-items:center; gap:12px; border-bottom:1.5px solid #000; padding-bottom:6px; margin-bottom:6px;">
+    <div class="a4-sheet" style="padding:8mm 11mm; font-size:12px; line-height:1.46; color:#000;">
+      <!-- กรอบสี่เหลี่ยมมุมมนส่วนหัวกระดาษตามต้นฉบับ -->
+      <div style="border:1.5px solid #000; border-radius:18px; padding:8px 16px; margin-bottom:6px; display:flex; align-items:center; gap:14px;">
         <img
           src="logo.png"
           onerror="this.onerror=null; this.src='73100365_0_20240908-152549.jpeg';"
-          style="width:56px; height:56px; object-fit:contain; shrink:0;"
+          style="width:62px; height:62px; object-fit:contain; shrink:0;"
         />
-        <div style="text-align:center; flex:1;">
-          <div style="font-size:16.5px; font-weight:700;">ใบมอบตัวนักเรียน ปีการศึกษา 2570 โรงเรียนภัทรญาณวิทยา</div>
-          <div style="font-size:13.8px; font-weight:700;">เพื่อเป็นนักเรียนโรงเรียนภัทรญาณวิทยา อำเภอนครชัยศรี จังหวัดนครปฐม</div>
+        <div style="flex:1; line-height:1.45;">
+          <div style="font-size:16px; font-weight:700;">ใบมอบตัวนักเรียน ปีการศึกษา 2570 โรงเรียนภัทรญาณวิทยา</div>
+          <div style="display:flex; align-items:baseline; gap:6px;">
+            <span style="white-space:nowrap;">ชื่อนักเรียน (เด็กชาย,เด็กหญิง,นาย,นางสาว)</span>
+            ${eFlexDot(fullName, true)}
+          </div>
+          <div>
+            ระดับชั้น &nbsp;&nbsp;${eRadio(!isM4)} ม.1 &nbsp;&nbsp;&nbsp;${eRadio(isM4)} ม.4 &nbsp;&nbsp;&nbsp;${eRadio(false)} ม.อื่น ๆ
+          </div>
+          <div style="font-size:13px;">เพื่อเป็นนักเรียนโรงเรียนภัทรญาณวิทยา อำเภอนครชัยศรี จังหวัดนครปฐม</div>
         </div>
       </div>
 
-      <!-- ชื่อนักเรียนและระดับชั้น -->
-      <div>
-        ชื่อนักเรียน (เด็กชาย, เด็กหญิง, นาย, นางสาว) ${eDot(fullName, 235, true)}
-        ระดับชั้น &nbsp;${eChk(!isM4)} ม.1 &nbsp;${eChk(isM4)} ม.4 &nbsp;${eChk(false)} ม.อื่น ๆ ${eDot('', 35)}
+      <!-- วันที่และผู้ทำใบมอบตัว -->
+      <div style="text-align:right; margin-bottom:2px; padding-right:6px;">
+        วันที่ ${eDot('', 38)} เดือน ${eDot('', 85)} พ.ศ. ${eDot('2570', 48)}
       </div>
-
-      <!-- วันที่ -->
-      <div style="text-align:right; margin-top:3px; margin-bottom:4px; padding-right:10px;">
-        วันที่ ${eDot('', 38)} เดือน ${eDot('', 90)} พ.ศ. ${eDot('2570', 48)}
+      <div style="display:flex; align-items:baseline; gap:6px; margin-bottom:2px;">
+        <span style="white-space:nowrap;">ข้าพเจ้า (นาย,นาง,นางสาว)</span>
+        ${eFlexDot(guardianFullName, true)}
+        <span style="white-space:nowrap;">เกี่ยวข้องกับนักเรียนเป็น</span>
+        ${eDot(r.guardianRel, 120)}
       </div>
-
-      <!-- ผู้ทำใบมอบตัว -->
-      <div style="text-indent:30px;">
-        ข้าพเจ้า (นาย, นาง, นางสาว) ${eDot(guardianFullName, 255, true)}
-        เกี่ยวข้องกับนักเรียนเป็น ${eDot(r.guardianRel, 120)}
-      </div>
-      <div>
+      <div style="text-indent:28px; margin-bottom:4px;">
         ขอทำใบมอบตัวนักเรียนให้ไว้ต่อผู้อำนวยการโรงเรียนภัทรญาณวิทยา ดังนี้
       </div>
 
-      <!-- รายละเอียดนักเรียน -->
-      <div style="text-indent:30px;">
-        ด้วย (เด็กชาย, เด็กหญิง, นาย, นางสาว) ชื่อ ${eDot(`${r.prefix || ''}${r.firstName || ''}`, 175, true)}
-        นามสกุล ${eDot(r.lastName, 175, true)}
-        ชื่อเล่น ${eDot(r.nickName || '-', 65)}
-      </div>
+      <!-- ตารางข้อมูล 2 คอลัมน์ซ้าย-ขวา ตามต้นฉบับ -->
+      <div style="display:flex; flex-direction:column; gap:2px;">
+        ${row2Col(
+          `<span style="white-space:nowrap;">ด้วย (เด็กชาย,เด็กหญิง,นาย,นางสาว) ชื่อ</span>${eFlexDot(`${r.prefix || ''}${r.firstName || ''}`, true)}`,
+          `<span style="white-space:nowrap;">นามสกุล</span>${eFlexDot(r.lastName, true)}`
+        )}
 
-      <div>
-        เลขประจำตัวประชาชน (13 หลัก) ${eDot(eFormatId(r.idNumber), 165)}
-        เพศ &nbsp;${eChk(r.gender === 'ชาย')} ชาย &nbsp;${eChk(r.gender === 'หญิง')} หญิง
-        เชื้อชาติ ${eDot(r.race, 65)}
-        สัญชาติ ${eDot(r.nationality, 65)}
-        ศาสนา ${eDot(r.religion, 65)}
-      </div>
+        ${row2Col(
+          `<span style="white-space:nowrap;">ชื่อเล่น</span>${eFlexDot(r.nickName || '-')}<span style="white-space:nowrap;">เลขประจำตัวประชาชน (13 หลัก)</span>`,
+          `${eIdBoxes(r.idNumber)}`
+        )}
 
-      <div>
-        วัน เดือน ปีเกิด ${eDot(eThaiDate(r.birthDate), 140)}
-        หมู่เลือด
-        &nbsp;${eChk(blood === 'A')} เอ
-        &nbsp;${eChk(blood === 'B')} บี
-        &nbsp;${eChk(blood === 'AB')} เอบี
-        &nbsp;${eChk(blood === 'O')} โอ
-        &nbsp;${eChk(false)} อื่นๆ ระบุ ${eDot('', 40)}
-      </div>
+        ${row2Col(
+          `<span>เพศ &nbsp;&nbsp;${eRadio(r.gender === 'ชาย')} ชาย &nbsp;&nbsp;${eRadio(r.gender === 'หญิง')} หญิง</span>`,
+          `<span style="white-space:nowrap;">เชื้อชาติ</span>${eFlexDot(r.race)}`
+        )}
 
-      <div>
-        น้ำหนัก ${eDot(r.weight || '-', 55)} กิโลกรัม
-        ส่วนสูง ${eDot(r.height || '-', 55)} เซนติเมตร
-        ความพิการของนักเรียน
-        &nbsp;${eChk(r.disabilityStatus !== 'มี')} ไม่มี
-        &nbsp;${eChk(r.disabilityStatus === 'มี')} มี ระบุ ${eDot(r.disabilityStatus === 'มี' ? r.disabilityType : '', 120, true)}
-      </div>
+        ${row2Col(
+          `<span style="white-space:nowrap;">สัญชาติ</span>${eFlexDot(r.nationality)}`,
+          `<span style="white-space:nowrap;">ศาสนา</span>${eFlexDot(r.religion)}`
+        )}
 
-      <div>
-        ความสามารถพิเศษ ${eDot(r.specialSkill || '-', 495, true)}
-      </div>
+        ${row2Col(
+          `<span style="white-space:nowrap;">วัน เดือน ปีเกิด</span>${eFlexDot(eThaiDate(r.birthDate))}`,
+          `<span style="white-space:nowrap;">หมู่เลือด ${eRadio(blood === 'A')} เอ ${eRadio(blood === 'AB')} เอบี ${eRadio(blood === 'B')} บี ${eRadio(blood === 'O')} โอ ${eRadio(!isStandardBlood && blood !== '' && blood !== 'ไม่ทราบ')} อื่นๆ ระบุ</span>${eFlexDot(!isStandardBlood && blood !== 'ไม่ทราบ' ? blood : '')}`
+        )}
 
-      <div>
-        ก่อนเข้ามาเรียนที่โรงเรียนภัทรญาณวิทยา สถานศึกษาเดิมชื่อ โรงเรียน ${eDot(r.oldSchool, 240, true)}
-      </div>
+        ${row2Col(
+          `<span style="white-space:nowrap;">น้ำหนัก</span>${eFlexDot(r.weight || '-')}<span style="white-space:nowrap;">กิโลกรัม</span>`,
+          `<span style="white-space:nowrap;">ส่วนสูง</span>${eFlexDot(r.height || '-')}<span style="white-space:nowrap;">เซนติเมตร</span>`
+        )}
 
-      <div>
-        สถานศึกษาเดิมอยู่จังหวัด ${eDot(r.oldSchoolProvince, 165)}
-        รหัสประจำบ้าน ${eDot(r.houseCode || '-', 175)}
-      </div>
+        ${row2Col(
+          `<span style="white-space:nowrap;">ความพิการของนักเรียน &nbsp;${eRadio(r.disabilityStatus !== 'มี')} ไม่มี &nbsp;${eRadio(r.disabilityStatus === 'มี')} มี ระบุ</span>${eFlexDot(r.disabilityStatus === 'มี' ? r.disabilityType : '')}`,
+          `<span style="white-space:nowrap;">ความสามารถพิเศษ</span>${eFlexDot(r.specialSkill || '-', true)}`
+        )}
 
-      <div>
-        ชื่อหมู่บ้าน ${eDot(r.villageName || '-', 185, true)} (ถ้ามี)
-        ชื่อบ้าน ${eDot(r.houseName || '-', 185, true)} (ถ้ามี)
-      </div>
+        ${row2Col(
+          `<span>ก่อนเข้ามาเรียนที่โรงเรียนภัทรญาณวิทยา สถานศึกษาเดิมชื่อ</span>`,
+          `<span style="white-space:nowrap;">โรงเรียน</span>${eFlexDot(r.oldSchool, true)}`
+        )}
 
-      <div>
-        บ้านเลขที่ ${eDot(r.regHouseNo, 70)}
-        หมู่ที่ ${eDot(r.regMoo || '-', 45)}
-        ถนน ${eDot(r.regRoad || '-', 135)}
-        ซอย ${eDot(r.regSoi || '-', 115)}
-        ตำบล ${eDot(r.regSubDistrict, 115)}
-      </div>
+        ${row2Col(
+          `<span style="white-space:nowrap;">สถานศึกษาเดิมอยู่จังหวัด</span>${eFlexDot(r.oldSchoolProvince)}`,
+          `<span>&nbsp;</span>`
+        )}
 
-      <div>
-        อำเภอ ${eDot(r.regDistrict, 125)}
-        จังหวัด ${eDot(r.regProvince, 125)}
-        รหัสไปรษณีย์ ${eDot(r.regZipcode, 70)}
-        โทรศัพท์บ้าน ${eDot(ePhone(r.homePhone) || '-', 110)}
-      </div>
+        ${row2Col(
+          `<span style="white-space:nowrap;">รหัสประจำบ้าน</span>${eFlexDot(r.houseCode || '-')}`,
+          `<span style="white-space:nowrap;">ชื่อหมู่บ้าน</span>${eFlexDot(r.villageName || '-', true)}<span style="white-space:nowrap;">(ถ้ามี)</span>`
+        )}
 
-      <div>
-        โทรศัพท์มือถือ ${eDot(ePhone(r.phone), 135)}
-        ระยะทางจากบ้านถึงโรงเรียน ${eDot(r.distanceKm || '-', 55)} กิโลเมตร (โดยประมาณ)
-      </div>
+        ${row2Col(
+          `<span style="white-space:nowrap;">ชื่อบ้าน</span>${eFlexDot(r.houseName || '-', true)}<span style="white-space:nowrap;">(ถ้ามี)</span>`,
+          `<span style="white-space:nowrap;">บ้านเลขที่</span>${eFlexDot(r.regHouseNo)}<span style="white-space:nowrap;">หมู่ที่</span>${eFlexDot(r.regMoo || '-')}`
+        )}
 
-      <div>
-        พาหนะที่ใช้เดินทางมาโรงเรียนคือ ${eDot(r.transportMode || '-', 210)}
-        ค่าใช้จ่ายในการเดินทาง
-        &nbsp;${eChk(r.transportCostType !== 'เสียค่าเดินทาง')} ฟรี
-        &nbsp;${eChk(r.transportCostType === 'เสียค่าเดินทาง')} เสียค่าเดินทาง
-      </div>
+        ${row2Col(
+          `<span style="white-space:nowrap;">ซอย</span>${eFlexDot(r.regSoi || '-')}`,
+          `<span style="white-space:nowrap;">ถนน</span>${eFlexDot(r.regRoad || '-')}<span style="white-space:nowrap;">ตำบล</span>${eFlexDot(r.regSubDistrict)}`
+        )}
 
-      <div>
-        ค่าใช้จ่ายในการเดินทาง ${eDot(r.transportCostType === 'เสียค่าเดินทาง' ? r.transportCostAmount : '-', 75)} บาท
-        ตำบลที่เกิดตามสูติบัตร ${eDot(r.birthSubDistrict || '-', 135)}
-        อำเภอที่เกิดตามสูติบัตร ${eDot(r.birthDistrict || '-', 135)}
-      </div>
+        ${row2Col(
+          `<span style="white-space:nowrap;">อำเภอ</span>${eFlexDot(r.regDistrict)}`,
+          `<span style="white-space:nowrap;">จังหวัด</span>${eFlexDot(r.regProvince)}`
+        )}
 
-      <div>
-        จังหวัดที่เกิดตามสูติบัตร ${eDot(r.birthProvince || '-', 140)}
-        โรงพยาบาลที่เกิดตามสูติบัตร ${eDot(r.birthHospital || '-', 285, true)}
-      </div>
+        ${row2Col(
+          `<span style="white-space:nowrap;">รหัสไปรษณีย์</span>${eFlexDot(r.regZipcode)}`,
+          `<span style="white-space:nowrap;">โทรศัพท์บ้าน</span>${eFlexDot(ePhone(r.homePhone) || '-')}`
+        )}
 
-      <div>
-        จำนวนพี่น้องบิดามารดาเดียวกัน ${eDot(r.siblingTotal ?? 0, 40)} คน (ไม่นับตัวนักเรียน)
-        พี่ชาย ${eDot(r.siblingBrothers ?? 0, 35)} คน
-        พี่สาว ${eDot(r.siblingSisters ?? 0, 35)} คน
-        น้องชาย ${eDot(r.siblingYoungerBrothers ?? 0, 35)} คน
-        น้องสาว ${eDot(r.siblingYoungerSisters ?? 0, 35)} คน
-      </div>
+        ${row2Col(
+          `<span style="white-space:nowrap;">โทรศัพท์มือถือ</span>${eFlexDot(ePhone(r.phone))}`,
+          `<span style="white-space:nowrap;">ระยะทางจากบ้านถึงโรงเรียน</span>${eFlexDot(r.distanceKm || '-')}`
+        )}
 
-      <div>
-        และเฉพาะที่อยู่โรงเรียนนี้ ${eDot(r.siblingInSchool ?? 0, 45)} คน (ไม่นับตัวนักเรียน)
-      </div>
+        ${row2Col(
+          `<span style="white-space:nowrap;">กิโลเมตร (โดยประมาณ) พาหนะที่ใช้เดินทางมาโรงเรียนคือ</span>`,
+          `${eFlexDot(r.transportMode || '-', true)}`
+        )}
 
-      <div>
-        ขณะที่เรียนอยู่โรงเรียนภัทรญาณวิทยานักเรียนพักอาศัยอยู่กับ
-        &nbsp;${eChk(liveWith === 'บิดา-มารดา' || !liveWith)} บิดา-มารดา
-        &nbsp;${eChk(liveWith === 'บิดา')} บิดา
-        &nbsp;${eChk(liveWith === 'มารดา')} มารดา
-        &nbsp;${eChk(liveWith === 'ญาติ')} ญาติ
-        &nbsp;${eChk(liveWith === 'อื่นๆ')} อื่นๆ ระบุ ${eDot(liveWith === 'อื่นๆ' ? r.liveWithOther : '', 95, true)}
-      </div>
+        ${row2Col(
+          `<span>ค่าใช้จ่ายในการเดินทาง &nbsp;${eRadio(r.transportCostType !== 'เสียค่าเดินทาง')} ฟรี &nbsp;${eRadio(r.transportCostType === 'เสียค่าเดินทาง')} เสียค่าเดินทาง</span>`,
+          `<span style="white-space:nowrap;">ค่าใช้จ่ายในการเดินทาง</span>${eFlexDot(r.transportCostType === 'เสียค่าเดินทาง' ? r.transportCostAmount : '-')}<span style="white-space:nowrap;">บาท</span>`
+        )}
 
-      <div>
-        ที่อยู่ปัจจุบันที่สามารถติดต่อได้สะดวก ${eDot(curAddrFull, 435, true)}
-      </div>
+        ${row2Col(
+          `<span style="white-space:nowrap;">ตำบลที่เกิดตามสูติบัตร</span>${eFlexDot(r.birthSubDistrict || '-')}`,
+          `<span style="white-space:nowrap;">อำเภอที่เกิดตามสูติบัตร</span>${eFlexDot(r.birthDistrict || '-')}`
+        )}
 
-      <div>
-        เบอร์โทรศัพท์ผู้ปกครองที่สามารถติดต่อได้สะดวก ${eDot(ePhone(r.guardianPhone), 165)}
-        เกี่ยวข้องกับนักเรียนเป็น ${eDot(r.guardianRel, 145)}
+        ${row2Col(
+          `<span style="white-space:nowrap;">จังหวัดที่เกิดตามสูติบัตร</span>${eFlexDot(r.birthProvince || '-')}`,
+          `<span style="white-space:nowrap;">โรงพยาบาลที่เกิดตามสูติบัตร</span>${eFlexDot(r.birthHospital || '-', true)}`
+        )}
+
+        ${row2Col(
+          `<span style="white-space:nowrap;">จำนวนพี่น้องบิดามารดาเดียวกัน</span>${eFlexDot(r.siblingTotal ?? 0)}<span style="white-space:nowrap;">คน (ไม่นับตัวนักเรียน)</span>`,
+          `<span style="white-space:nowrap;">พี่ชาย</span>${eFlexDot(r.siblingBrothers ?? 0)}<span style="white-space:nowrap;">คน &nbsp;พี่สาว</span>${eFlexDot(r.siblingSisters ?? 0)}<span style="white-space:nowrap;">คน</span>`
+        )}
+
+        ${row2Col(
+          `<span style="white-space:nowrap;">น้องชาย</span>${eFlexDot(r.siblingYoungerBrothers ?? 0)}<span style="white-space:nowrap;">คน &nbsp;น้องสาว</span>${eFlexDot(r.siblingYoungerSisters ?? 0)}<span style="white-space:nowrap;">คน</span>`,
+          `<span style="white-space:nowrap;">และเฉพาะที่อยู่โรงเรียนนี้</span>${eFlexDot(r.siblingInSchool ?? 0)}<span style="white-space:nowrap;">คน (ไม่นับตัวนักเรียน)</span>`
+        )}
+
+        ${row2Col(
+          `<span>ขณะที่เรียนอยู่โรงเรียนภัทรญาณวิทยานักเรียนพักอาศัยอยู่กับ</span>`,
+          `<span style="white-space:nowrap;">${eRadio(liveWith === 'บิดา-มารดา' || !liveWith)} บิดา-มารดา ${eRadio(liveWith === 'บิดา')} บิดา ${eRadio(liveWith === 'มารดา')} มารดา ${eRadio(liveWith === 'ญาติ')} ญาติ ${eRadio(liveWith === 'อื่นๆ')} อื่นๆ ระบุ</span>${eFlexDot(liveWith === 'อื่นๆ' ? r.liveWithOther : '')}`
+        )}
+
+        ${row2Col(
+          `<span style="white-space:nowrap;">ที่อยู่ปัจจุบันที่สามารถติดต่อได้สะดวก</span>${eFlexDot(curAddrFull.slice(0, 32), true)}`,
+          `${eFlexDot(curAddrFull.slice(32), true)}`
+        )}
+
+        ${row2Col(
+          `<span style="white-space:nowrap;">เบอร์โทรศัพท์ผู้ปกครองที่สามารถติดต่อได้สะดวก</span>${eFlexDot(ePhone(r.guardianPhone))}`,
+          `<span style="white-space:nowrap;">เกี่ยวข้องกับนักเรียนเป็น</span>${eFlexDot(r.guardianRel)}`
+        )}
       </div>
     </div>
   `;
 
-  // ================= แผ่นที่ 4: ใบมอบตัวนักเรียน ปีการศึกษา 2570 (หน้า 2/2) =================
+  // ================= แผ่นที่ 4: ใบมอบตัวนักเรียน ปีการศึกษา 2570 (หน้า 2/2 - ลงนามเรียงซ้อนฝั่งขวาตามต้นฉบับ) =================
   const page4 = `
-    <div class="a4-sheet" style="padding:12mm 13mm; font-size:12.8px; line-height:1.62; color:#000;">
+    <div class="a4-sheet" style="padding:10mm 13mm; font-size:12.6px; line-height:1.56; color:#000;">
       <!-- ข้อมูลบิดา -->
       <div>
-        ชื่อ - นามสกุลบิดา ${eDot(fatherFullName, 235, true)}
-        ประกอบอาชีพ ${eDot(r.fatherJob || '-', 145)}
-        สถานที่ทำงาน ${eDot(r.fatherWorkplace || '-', 145)}
+        ชื่อ - นามสกุลบิดา ${eDot(fatherFullName, 225, true)}
+        ประกอบอาชีพ ${eDot(r.fatherJob || '-', 140)}
+        สถานที่ทำงาน ${eDot(r.fatherWorkplace || '-', 140)}
       </div>
       <div>
         รายได้เดือนละ ${eDot(r.fatherIncome ? Number(r.fatherIncome).toLocaleString() : '0', 75)} บาท
         เบอร์โทรศัพท์มือถือหรือโทรศัพท์บ้าน ${eDot(ePhone(r.fatherPhone) || '-', 120)}
         หมู่เลือด ${eDot(r.fatherBlood || '-', 45)}
-        เลขประจำตัวประชาชน (13 หลัก) ${eDot(eFormatId(r.fatherIdCard) || '-', 150)}
+        เลขประจำตัวประชาชน (13 หลัก) ${eDot(r.fatherIdCard || '-', 145)}
       </div>
 
       <!-- ข้อมูลมารดา -->
-      <div style="margin-top:6px;">
-        ชื่อ - นามสกุลมารดา ${eDot(motherFullName, 230, true)}
-        ประกอบอาชีพ ${eDot(r.motherJob || '-', 145)}
-        สถานที่ทำงาน ${eDot(r.motherWorkplace || '-', 145)}
+      <div style="margin-top:5px;">
+        ชื่อ - นามสกุลมารดา ${eDot(motherFullName, 220, true)}
+        ประกอบอาชีพ ${eDot(r.motherJob || '-', 140)}
+        สถานที่ทำงาน ${eDot(r.motherWorkplace || '-', 140)}
       </div>
       <div>
         รายได้เดือนละ ${eDot(r.motherIncome ? Number(r.motherIncome).toLocaleString() : '0', 75)} บาท
         เบอร์โทรศัพท์มือถือหรือโทรศัพท์บ้าน ${eDot(ePhone(r.motherPhone) || '-', 120)}
         หมู่เลือด ${eDot(r.motherBlood || '-', 45)}
-        เลขประจำตัวประชาชน (13 หลัก) ${eDot(eFormatId(r.motherIdCard) || '-', 150)}
+        เลขประจำตัวประชาชน (13 หลัก) ${eDot(r.motherIdCard || '-', 145)}
       </div>
 
       <div style="margin-top:4px;">
@@ -450,9 +495,9 @@ function renderEnrollmentSetHTML(r) {
       </div>
 
       <!-- กรณีผู้ปกครองมิใช่บิดา - มารดา -->
-      <div style="margin-top:8px; font-weight:700;">กรณีผู้ปกครองมิใช่บิดา – มารดา</div>
+      <div style="margin-top:6px; font-weight:700;">กรณีผู้ปกครองมิใช่บิดา – มารดา</div>
       <div>
-        ชื่อ - นามสกุลผู้ปกครอง ${eDot(isOtherGuardian ? guardianFullName : '', 225, true)}
+        ชื่อ - นามสกุลผู้ปกครอง ${eDot(isOtherGuardian ? guardianFullName : '', 220, true)}
         ประกอบอาชีพ ${eDot(isOtherGuardian ? r.guardianJob : '', 140)}
         เกี่ยวข้องกับนักเรียนเป็น ${eDot(isOtherGuardian ? r.guardianRel : '', 110)}
       </div>
@@ -460,58 +505,51 @@ function renderEnrollmentSetHTML(r) {
         รายได้เดือนละ ${eDot(isOtherGuardian && r.guardianIncome ? Number(r.guardianIncome).toLocaleString() : '', 75)} บาท
         เบอร์โทรศัพท์มือถือหรือโทรศัพท์บ้าน ${eDot(isOtherGuardian ? ePhone(r.guardianPhone) : '', 120)}
         หมู่เลือด ${eDot(isOtherGuardian ? r.guardianBlood : '', 45)}
-        เลขประจำตัวประชาชน (13 หลัก) ${eDot(isOtherGuardian ? eFormatId(r.guardianIdCard) : '', 150)}
+        เลขประจำตัวประชาชน (13 หลัก) ${eDot(isOtherGuardian ? r.guardianIdCard : '', 145)}
       </div>
 
       <!-- สถานภาพ บิดา - มารดา -->
-      <div style="margin-top:8px;">
+      <div style="margin-top:6px;">
         <div style="font-weight:700;">สถานภาพ บิดา – มารดา (ตอบได้มากกว่า 1 ข้อ)</div>
-        <div style="padding-left:10px; line-height:1.7;">
-          <div>
-            ${eChk(hasStatus('อยู่ด้วยกัน (มีทะเบียนสมรส)'))} อยู่ด้วยกัน (มีทะเบียนสมรส)
-            &nbsp;&nbsp;&nbsp;${eChk(hasStatus('อยู่ด้วยกัน (ไม่มีทะเบียนสมรส)'))} อยู่ด้วยกัน (ไม่มีทะเบียนสมรส)
-            &nbsp;&nbsp;&nbsp;${eChk(hasStatus('หย่าร้าง'))} หย่าร้าง
-            &nbsp;&nbsp;&nbsp;${eChk(hasStatus('แยกกันอยู่'))} แยกกันอยู่
-          </div>
-          <div>
-            ${eChk(hasStatus('บิดาถึงแก่กรรม'))} บิดาถึงแก่กรรม
-            &nbsp;&nbsp;&nbsp;${eChk(hasStatus('มารดาถึงแก่กรรม'))} มารดาถึงแก่กรรม
-            &nbsp;&nbsp;&nbsp;${eChk(hasStatus('บิดาสมรสใหม่'))} บิดาสมรสใหม่
-            &nbsp;&nbsp;&nbsp;${eChk(hasStatus('มารดาสมรสใหม่'))} มารดาสมรสใหม่
-          </div>
-          <div>
-            ${eChk(hasStatus('ไม่สามารถติดต่อได้'))} ไม่สามารถติดต่อได้
-            &nbsp;&nbsp;&nbsp;${eChk(hasStatus('อื่นๆ'))} อื่นๆ ระบุ ${eDot(r.parentsStatusOther || '', 260, true)}
-          </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:2px 16px; padding-left:14px; line-height:1.62;">
+          <div>${eChk(hasStatus('อยู่ด้วยกัน (มีทะเบียนสมรส)'))} อยู่ด้วยกัน (มีทะเบียนสมรส)</div>
+          <div>${eChk(hasStatus('อยู่ด้วยกัน (ไม่มีทะเบียนสมรส)'))} อยู่ด้วยกัน (ไม่มีทะเบียนสมรส)</div>
+          <div>${eChk(hasStatus('หย่าร้าง'))} หย่าร้าง</div>
+          <div>${eChk(hasStatus('แยกกันอยู่'))} แยกกันอยู่</div>
+          <div>${eChk(hasStatus('บิดาถึงแก่กรรม'))} บิดาถึงแก่กรรม</div>
+          <div>${eChk(hasStatus('มารดาถึงแก่กรรม'))} มารดาถึงแก่กรรม</div>
+          <div>${eChk(hasStatus('บิดาสมรสใหม่'))} บิดาสมรสใหม่</div>
+          <div>${eChk(hasStatus('มารดาสมรสใหม่'))} มารดาสมรสใหม่</div>
+          <div>${eChk(hasStatus('ไม่สามารถติดต่อได้'))} ไม่สามารถติดต่อได้</div>
+          <div>${eChk(hasStatus('อื่นๆ'))} อื่นๆ ระบุ ${eDot(r.parentsStatusOther || '', 160, true)}</div>
         </div>
       </div>
 
       <!-- คำรับรองของผู้ปกครองในการมอบตัว -->
-      <div style="margin-top:12px; text-indent:36px; text-align:justify;">
-        ข้าพเจ้าขอมอบนักเรียนเข้าศึกษาต่อระดับชั้นมัธยมศึกษาปีที่ ${eDot(levelDigit, 32)} ณ โรงเรียนภัทรญาณวิทยา ตั้งแต่วันนี้เป็นต้นไป ถ้านักเรียนในความปกครองของข้าพเจ้า ประพฤติผิดระเบียบของโรงเรียน ข้าพเจ้าขอมอบให้ทางโรงเรียนว่ากล่าวตักเตือนและลงโทษตามระเบียบของโรงเรียน ในกรณีที่นักเรียนในความปกครองของข้าพเจ้าได้กระทำให้ทรัพย์สินของโรงเรียนเสียหายในขณะที่อยู่โรงเรียน ข้าพเจ้าจะเป็นผู้รับผิดชอบ ชดใช้ค่าเสียหายให้ทั้งหมด
+      <div style="margin-top:10px; text-indent:36px; text-align:justify;">
+        ข้าพเจ้าขอมอบนักเรียนเข้าศึกษาต่อระดับชั้นมัธยมศึกษาปีที่ ${eDot(levelDigit, 55)} ณ โรงเรียนภัทรญาณวิทยา ตั้งแต่วันนี้เป็นต้นไป ถ้านักเรียนในความปกครองของข้าพเจ้า ประพฤติผิดระเบียบของโรงเรียน ข้าพเจ้าขอมอบให้ทางโรงเรียนว่ากล่าวตักเตือนและลงโทษตามระเบียบของโรงเรียน ในกรณีที่นักเรียนในความปกครองของข้าพเจ้าได้กระทำให้ทรัพย์สินของโรงเรียนเสียหายในขณะที่อยู่โรงเรียน ข้าพเจ้าจะเป็นผู้รับผิดชอบ ชดใช้ค่าเสียหายให้ทั้งหมด
       </div>
 
       <div style="margin-top:8px; text-indent:36px; text-align:justify;">
         ข้าพเจ้าขอให้คำรับรองว่า ข้าพเจ้าจะเป็นผู้ปกครองคอยตักเตือนนักเรียนในความปกครองของข้าพเจ้าให้หมั่นศึกษาเล่าเรียนและประพฤติตนตามคำสั่งสอนของครู ข้อบังคับระเบียบวินัยของโรงเรียนทุกประการ ทั้งจะเป็นผู้อุปถัมภ์ค่าเล่าเรียนวัสดุอุปกรณ์การเรียนที่จำเป็นต้องใช้ในการเรียน และดูแลเรื่องการแต่งกาย ทรงผมของนักเรียนให้ถูกต้องตามระเบียบและข้อบังคับของโรงเรียนนี้
       </div>
 
-      <!-- ส่วนลงนามผู้ปกครอง และ นักเรียน -->
-      <div style="display:flex; justify-content:space-around; text-align:center; margin-top:26px;">
+      <!-- ส่วนลงนามท้ายใบมอบตัว: จัดเรียงซ้อนลงมาทางฝั่งขวา 3 ชุด ตรงตามต้นฉบับเป๊ะ -->
+      <div style="margin-top:18px; margin-left:34%; display:flex; flex-direction:column; gap:18px; line-height:1.5;">
         <div>
-          <div>ลงชื่อ ............................................................ ผู้ปกครองนักเรียน</div>
-          <div style="margin-top:3px;">(${guardianFullName || '............................................................'})</div>
+          <div>ลงชื่อ............................................................ผู้ปกครองนักเรียน</div>
+          <div style="width:235px; text-align:center; padding-left:24px;">(${guardianFullName || '......................................................'})</div>
         </div>
-        <div>
-          <div>ลงชื่อ ............................................................ นักเรียนใหม่โรงเรียนภัทรญาณวิทยา</div>
-          <div style="margin-top:3px;">(${fullName || '............................................................'})</div>
-        </div>
-      </div>
 
-      <!-- ส่วนลงนามผู้อำนวยการโรงเรียน -->
-      <div style="text-align:center; margin-top:34px;">
-        <div>ลงชื่อ ............................................................</div>
-        <div style="margin-top:3px;">(นางสาวภควรรณ ภัทรพงศ์กร)</div>
-        <div>ผู้อำนวยการโรงเรียนภัทรญาณวิทยา</div>
+        <div>
+          <div>ลงชื่อ............................................................นักเรียนใหม่โรงเรียนภัทรญาณวิทยา</div>
+          <div style="width:235px; text-align:center; padding-left:24px;">(${fullName || '......................................................'})</div>
+        </div>
+
+        <div>
+          <div>ลงชื่อ............................................................ผู้อำนวยการโรงเรียนภัทรญาณวิทยา</div>
+          <div style="width:235px; text-align:center; padding-left:24px;">(นางสาวภควรรณ ภัทรพงศ์กร)</div>
+        </div>
       </div>
     </div>
   `;
