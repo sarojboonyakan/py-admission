@@ -1,11 +1,10 @@
 /**
  * ระบบรับสมัครนักเรียน Online ปีการศึกษา 2570 - โรงเรียนภัทรญาณวิทยา
- * ไฟล์ควบคุมตรรกะฟอร์ม การตรวจสอบเลขบัตรประชาชน และการเชื่อมต่อ Google Apps Script
+ * อัปเดต: ชุด Dropdown สำเร็จรูปป้องกันพิมพ์ผิด, Auto-Save Draft ในเครื่อง และปลดล็อกช่องฝั่งใบมอบตัว
  */
 
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzP17ytiivgnmxrmRcW0Yoc_IedwKfGGvWnBeRZl4JY7xJsKyxlvL2l_ENgs3GBU0kL-g/exec';
 
-// รายการเมนูทั้ง 5 ประเภทการรับสมัคร
 const ADMISSION_MENUS = [
   {
     key: 'M4_Quota',
@@ -44,7 +43,38 @@ const ADMISSION_MENUS = [
   }
 ];
 
-// เกณฑ์แผนการเรียน ม.4
+// รายการตัวเลือก Dropdown สำเร็จรูป
+const DROPDOWN_OPTIONS = {
+  race: ['ไทย', 'จีน', 'เมียนมา', 'ลาว', 'กัมพูชา', 'อื่นๆ'],
+  nationality: ['ไทย', 'เมียนมา', 'ลาว', 'กัมพูชา', 'จีน', 'อื่นๆ'],
+  religion: ['พุทธ', 'อิสลาม', 'คริสต์', 'ฮินดู', 'ซิกข์', 'ไม่มีศาสนา', 'อื่นๆ'],
+  fatherPrefix: [
+    'นาย', 'ว่าที่ร้อยตรี', 'ร้อยตำรวจตรี', 'ร้อยตำรวจโท', 'ร้อยตำรวจเอก',
+    'พันตำรวจตรี', 'พันตำรวจโท', 'พันตำรวจเอก', 'จ่าสิบเอก', 'ดร.', 'อื่นๆ'
+  ],
+  motherPrefix: [
+    'นาง', 'นางสาว', 'ว่าที่ร้อยตรีหญิง', 'ร้อยตำรวจเอกหญิง', 'ดร.', 'อื่นๆ'
+  ],
+  guardianPrefix: [
+    'นาย', 'นาง', 'นางสาว', 'ว่าที่ร้อยตรี', 'ว่าที่ร้อยตรีหญิง', 'ดร.', 'อื่นๆ'
+  ],
+  guardianRel: [
+    'บิดา', 'มารดา', 'ปู่', 'ย่า', 'ตา', 'ยาย', 'ลุง', 'ป้า', 'น้า', 'อา', 'พี่ชาย', 'พี่สาว', 'อื่นๆ'
+  ],
+  job: [
+    'รับจ้างทั่วไป',
+    'เกษตรกร / ทำสวน / ทำนา',
+    'ค้าขาย / ธุรกิจส่วนตัว',
+    'พนักงานบริษัทเอกชน',
+    'พนักงานโรงงาน',
+    'รับราชการ / พนักงานรัฐวิสาหกิจ',
+    'พนักงานราชการ / ลูกจ้างหน่วยงานรัฐ',
+    'แม่บ้าน / พ่อบ้าน',
+    'ไม่ได้ประกอบอาชีพ',
+    'อื่นๆ'
+  ]
+};
+
 const M4_STUDY_PLANS = [
   { name: '(ห้องเพชรภัทร) วิทยาศาสตร์และคณิตศาสตร์', minGpa: 3.00, minSci: 3.00, minMath: 3.00, minEng: 0 },
   { name: 'วิทยาศาสตร์ - คณิตศาสตร์', minGpa: 2.50, minSci: 2.50, minMath: 2.50, minEng: 0 },
@@ -55,7 +85,6 @@ const M4_STUDY_PLANS = [
 
 const M1_STUDY_PLANS = ['ห้องเพชรภัทร', 'ทั่วไป'];
 
-// ตำบลและโรงเรียนในเขตพื้นที่บริการ อ.นครชัยศรี จ.นครปฐม
 const SERVICE_SUBDISTRICTS = [
   'นครชัยศรี', 'ศีรษะทอง', 'สัมปทวน', 'วัดสำโรง', 'ดอนแฝก',
   'ห้วยพลู', 'บางกระเบา', 'บางพระ', 'บางแก้วฟ้า', 'ลานตากฟ้า', 'วัดแค'
@@ -81,8 +110,8 @@ const SERVICE_SCHOOLS = [
   'โรงเรียนสาธิตวิทยา'
 ];
 
-// ฐานข้อมูลโรงพยาบาลในนครปฐมและใกล้เคียง
 const BIRTH_HOSPITALS = [
+  { label: '-- เลือกโรงพยาบาลที่เกิด (เว้นว่างกรอกภายหลังได้) --', name: '', sub: '', dist: '', prov: '' },
   { label: 'โรงพยาบาลนครชัยศรี (อ.นครชัยศรี จ.นครปฐม)', name: 'โรงพยาบาลนครชัยศรี', sub: 'ท่ากระชับ', dist: 'นครชัยศรี', prov: 'นครปฐม' },
   { label: 'โรงพยาบาลห้วยพลู (อ.นครชัยศรี จ.นครปฐม)', name: 'โรงพยาบาลห้วยพลู', sub: 'ห้วยพลู', dist: 'นครชัยศรี', prov: 'นครปฐม' },
   { label: 'โรงพยาบาลหลวงพ่อเปิ่น (อ.นครชัยศรี จ.นครปฐม)', name: 'โรงพยาบาลหลวงพ่อเปิ่น', sub: 'บางแก้วฟ้า', dist: 'นครชัยศรี', prov: 'นครปฐม' },
@@ -108,7 +137,6 @@ const THAI_MONTHS = [
   'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
 ];
 
-// ฐานข้อมูลสำรองจังหวัดนครปฐม (กรณีโหลดไฟล์จังหวัดภายนอกไม่ทัน)
 const FALLBACK_GEO = [
   {
     name_th: 'นครปฐม',
@@ -177,7 +205,6 @@ const FALLBACK_GEO = [
   }
 ];
 
-// สถานะการทำงานปัจจุบัน
 let state = {
   config: {},
   selectedMenu: null,
@@ -190,11 +217,15 @@ let state = {
   geoData: FALLBACK_GEO
 };
 
+let autoSaveTimer = null;
+
 // ================= เริ่มต้นระบบ =================
 document.addEventListener('DOMContentLoaded', async () => {
   initBirthDateDropdowns();
+  initStandardDropdowns();
   initHospitalDropdown();
   initM1SchoolDropdown();
+  initAutoSaveListeners();
   renderPortalMenus();
   await loadThaiGeoData();
   initAllGeoSelects();
@@ -221,7 +252,205 @@ function showView(viewId) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-// โหลดการตั้งค่าเปิด-ปิดรอบรับสมัครจาก Google Sheets
+// ================= ระบบจัดการ Dropdown + "อื่นๆ (ระบุเอง)" =================
+function populateSelectOptions(selectId, items, placeholder = null, defaultValue = null) {
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+  sel.innerHTML = '';
+  if (placeholder !== null) {
+    const ph = document.createElement('option');
+    ph.value = '';
+    ph.textContent = placeholder;
+    sel.appendChild(ph);
+  }
+  items.forEach(item => {
+    const opt = document.createElement('option');
+    opt.value = item;
+    opt.textContent = item === 'อื่นๆ' ? 'อื่นๆ (ระบุเอง)' : item;
+    if (defaultValue && item === defaultValue) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+function initStandardDropdowns() {
+  populateSelectOptions('f-race', DROPDOWN_OPTIONS.race, null, 'ไทย');
+  populateSelectOptions('f-nationality', DROPDOWN_OPTIONS.nationality, null, 'ไทย');
+  populateSelectOptions('f-religion', DROPDOWN_OPTIONS.religion, null, 'พุทธ');
+
+  populateSelectOptions('f-fatherPrefix', DROPDOWN_OPTIONS.fatherPrefix, null, 'นาย');
+  populateSelectOptions('f-motherPrefix', DROPDOWN_OPTIONS.motherPrefix, null, 'นาง');
+  populateSelectOptions('f-guardianPrefix', DROPDOWN_OPTIONS.guardianPrefix, '-- เลือกคำนำหน้า --', '');
+  populateSelectOptions('f-guardianRel', DROPDOWN_OPTIONS.guardianRel, '-- เลือกความสัมพันธ์ --', '');
+
+  populateSelectOptions('f-fatherJob', DROPDOWN_OPTIONS.job, '-- เลือกอาชีพ (เติมทีหลังได้) --', '');
+  populateSelectOptions('f-motherJob', DROPDOWN_OPTIONS.job, '-- เลือกอาชีพ (เติมทีหลังได้) --', '');
+  populateSelectOptions('f-guardianJob', DROPDOWN_OPTIONS.job, '-- เลือกอาชีพ (เติมทีหลังได้) --', '');
+}
+
+function toggleOtherInput(selectId, otherInputId) {
+  const sel = document.getElementById(selectId);
+  const otherEl = document.getElementById(otherInputId);
+  if (!sel || !otherEl) return;
+  if (sel.value === 'อื่นๆ') {
+    otherEl.classList.remove('hidden');
+  } else {
+    otherEl.classList.add('hidden');
+    otherEl.value = '';
+  }
+}
+
+function getSelectOrOtherValue(selectId, otherInputId) {
+  const sel = document.getElementById(selectId);
+  const otherEl = document.getElementById(otherInputId);
+  if (!sel) return '';
+  if (sel.value === 'อื่นๆ') {
+    return otherEl ? otherEl.value.trim() : '';
+  }
+  return sel.value;
+}
+
+function setSelectOrOtherValue(selectId, otherInputId, value) {
+  const sel = document.getElementById(selectId);
+  const otherEl = document.getElementById(otherInputId);
+  if (!sel) return;
+  const val = String(value || '').trim();
+  if (!val) {
+    sel.selectedIndex = 0;
+    if (otherEl) {
+      otherEl.classList.add('hidden');
+      otherEl.value = '';
+    }
+    return;
+  }
+  const exists = Array.from(sel.options).some(o => o.value === val && val !== 'อื่นๆ');
+  if (exists) {
+    sel.value = val;
+    if (otherEl) {
+      otherEl.classList.add('hidden');
+      otherEl.value = '';
+    }
+  } else {
+    sel.value = 'อื่นๆ';
+    if (otherEl) {
+      otherEl.classList.remove('hidden');
+      otherEl.value = val;
+    }
+  }
+}
+
+// ================= ระบบ Auto-Save Draft ในเบราว์เซอร์ =================
+function getDraftStorageKey() {
+  if (!state.selectedMenu || !state.gateIdNumber) return null;
+  return `py70_draft_${state.selectedMenu.key}_${state.selectedMenu.subType}_${state.gateIdNumber}`;
+}
+
+function initAutoSaveListeners() {
+  const form = document.getElementById('admission-form');
+  const handler = () => {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(saveDraftToLocalStorage, 350);
+  };
+  form.addEventListener('input', handler);
+  form.addEventListener('change', handler);
+}
+
+function saveDraftToLocalStorage() {
+  const key = getDraftStorageKey();
+  if (!key) return;
+  const form = document.getElementById('admission-form');
+  const draft = { savedAt: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }), fields: {}, radios: {}, checkboxes: {} };
+
+  form.querySelectorAll('input[id], select[id]').forEach(el => {
+    if (el.readOnly) return;
+    if (el.type === 'checkbox') {
+      draft.fields[el.id] = el.checked;
+    } else {
+      draft.fields[el.id] = el.value;
+    }
+  });
+
+  ['f-studentType', 'f-serviceArea'].forEach(name => {
+    const checked = form.querySelector(`input[name="${name}"]:checked`);
+    if (checked) draft.radios[name] = checked.value;
+  });
+
+  ['f-parentsStatus', 'f-docCheck'].forEach(name => {
+    draft.checkboxes[name] = Array.from(form.querySelectorAll(`input[name="${name}"]:checked`)).map(c => c.value);
+  });
+
+  try {
+    localStorage.setItem(key, JSON.stringify(draft));
+    const statusEl = document.getElementById('autosave-status');
+    if (statusEl) {
+      statusEl.textContent = `✓ บันทึกร่างอัตโนมัติแล้ว (${draft.savedAt} น.)`;
+    }
+  } catch (e) {
+    console.warn('Auto-save skipped:', e);
+  }
+}
+
+function restoreDraftFromLocalStorage() {
+  const key = getDraftStorageKey();
+  if (!key) return false;
+  const raw = localStorage.getItem(key);
+  if (!raw) return false;
+
+  try {
+    const draft = JSON.parse(raw);
+    const f = draft.fields || {};
+
+    // กู้คืนภูมิศาสตร์ก่อนเพื่อให้ Dropdown อำเภอ/ตำบลพร้อมรับค่า
+    if (f['f-regProvince']) setGeoValues('reg', f['f-regProvince'], f['f-regDistrict'], f['f-regSubDistrict']);
+    if (f['f-curProvince']) setGeoValues('cur', f['f-curProvince'], f['f-curDistrict'], f['f-curSubDistrict']);
+    if (f['f-birthProvince']) setGeoValues('birth', f['f-birthProvince'], f['f-birthDistrict'], f['f-birthSubDistrict']);
+
+    Object.keys(f).forEach(id => {
+      if (id.includes('District') || id.includes('SubDistrict')) return;
+      const el = document.getElementById(id);
+      if (!el || el.readOnly) return;
+      if (el.type === 'checkbox') {
+        el.checked = !!f[id];
+      } else {
+        el.value = f[id];
+      }
+    });
+
+    // อัปเดตสถานะช่องอื่นๆ และเกณฑ์คะแนน
+    ['f-race', 'f-nationality', 'f-religion', 'f-fatherPrefix', 'f-motherPrefix', 'f-guardianPrefix', 'f-guardianRel', 'f-fatherJob', 'f-motherJob', 'f-guardianJob'].forEach(selId => {
+      toggleOtherInput(selId, `${selId}Other`);
+    });
+    if (f['f-birthHospitalPreset']) onBirthHospitalChange();
+    if (f['f-gpa5']) updateEligiblePlans();
+    toggleTransportCost();
+    calcSiblings();
+    calcParentsIncome();
+
+    Object.keys(draft.radios || {}).forEach(name => {
+      const r = document.querySelector(`input[name="${name}"][value="${draft.radios[name]}"]`);
+      if (r) r.checked = true;
+    });
+
+    Object.keys(draft.checkboxes || {}).forEach(name => {
+      const vals = draft.checkboxes[name] || [];
+      document.querySelectorAll(`input[name="${name}"]`).forEach(cb => {
+        cb.checked = vals.includes(cb.value);
+      });
+    });
+
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function clearCurrentDraftAndReset() {
+  const key = getDraftStorageKey();
+  if (key) localStorage.removeItem(key);
+  document.getElementById('draft-restored-banner').classList.add('hidden');
+  setupFormForCurrentSelection(state.existingRecord, true);
+}
+
+// ================= การดึงการตั้งค่าและหน้าพอร์ทัล =================
 async function fetchRemoteConfig() {
   try {
     const res = await fetch(`${SCRIPT_URL}?action=getConfig`);
@@ -404,7 +633,6 @@ function initBirthDateDropdowns() {
     opt.textContent = m;
     monthSel.appendChild(opt);
   });
-  // ปีเกิด พ.ศ. 2550 - 2560 (ครอบคลุมเด็ก ม.1 และ ม.4 ปีการศึกษา 2570)
   for (let y = 2560; y >= 2548; y--) {
     const opt = document.createElement('option');
     opt.value = String(y - 543);
@@ -486,25 +714,30 @@ function openFormWithExistingRecord() {
 }
 
 // ================= เตรียมฟอร์มตามรอบและประเภทที่เลือก =================
-function setupFormForCurrentSelection(record) {
+function setupFormForCurrentSelection(record, skipDraftRestore = false) {
   const menu = state.selectedMenu;
   const isM4 = menu.key.startsWith('M4');
   const isQuota = menu.key === 'M4_Quota';
   const isSpecial = menu.subType === 'เงื่อนไขพิเศษ';
 
   document.getElementById('admission-form').reset();
+  initStandardDropdowns();
   document.getElementById('form-header-badge').textContent = menu.title;
 
-  // เติมเลขบัตร + วันเกิด + อายุ (คำนวณถึง 16 พ.ค. 2570)
+  // ล็อกตัวเลือกคำนำหน้าชื่อนักเรียนแยก ม.1 (ด.ช./ด.ญ.) กับ ม.4 (นาย/นางสาว/ด.ช./ด.ญ.)
+  const studentPrefixes = isM4 ? ['นาย', 'นางสาว', 'เด็กชาย', 'เด็กหญิง'] : ['เด็กชาย', 'เด็กหญิง'];
+  populateSelectOptions('f-prefix', studentPrefixes, null, isM4 ? 'นาย' : 'เด็กชาย');
+  syncGenderFromPrefix();
+
+  // เติมเลขบัตร + วันเกิด + อายุ
   document.getElementById('f-idNumber').value = state.gateIdNumber;
   const [y, m, d] = state.gateBirthDate.split('-');
   document.getElementById('f-birthDateDisplay').value = `${parseInt(d, 10)} ${THAI_MONTHS[parseInt(m, 10) - 1]} ${parseInt(y, 10) + 543}`;
   document.getElementById('f-age').value = Math.max(10, 2027 - parseInt(y, 10));
 
-  // ตั้งค่าเริ่มต้นจังหวัดนครปฐม
   initAllGeoSelects();
 
-  // แสดง/ซ่อนส่วนเฉพาะแต่ละรอบ
+  // แสดง/ซ่อนส่วนเฉพาะแต่ละรอบ และกำหนด required เฉพาะส่วนที่แสดง
   document.getElementById('m3-lookup-box').classList.toggle('hidden', !isQuota);
   document.getElementById('m3-room-row').classList.toggle('hidden', !isQuota);
   document.getElementById('m4-student-type-box').classList.toggle('hidden', !isM4 || isQuota);
@@ -513,6 +746,11 @@ function setupFormForCurrentSelection(record) {
   document.getElementById('m4-grades-box').classList.toggle('hidden', !isM4);
   document.getElementById('special-condition-box').classList.toggle('hidden', !isSpecial);
   document.getElementById('credit-bank-box').classList.toggle('hidden', !isM4 || isSpecial);
+
+  ['f-gpa5', 'f-gpaSci', 'f-gpaMath', 'f-gpaEng'].forEach(id => {
+    document.getElementById(id).required = isM4;
+  });
+  document.getElementById('f-disabilityType').required = isSpecial;
 
   if (isQuota) {
     document.getElementById('f-oldSchool').value = 'โรงเรียนภัทรญาณวิทยา';
@@ -524,14 +762,16 @@ function setupFormForCurrentSelection(record) {
     document.getElementById('f-oldSchoolProvince').value = 'นครปฐม';
   }
 
-  // สร้าง Dropdown อันดับแผนการเรียน
   renderPlanSelectors(isM4, isSpecial);
   if (isM4) updateEligiblePlans();
 
-  // กรณีแก้ไขข้อมูลเดิม ให้นำค่ากลับมาใส่ทุกช่อง
   if (record) {
     populateFormFromRecord(record);
   }
+
+  // กู้คืนข้อมูลร่างที่กรอกค้างไว้ในเครื่อง (ถ้ามี)
+  const restored = !skipDraftRestore && restoreDraftFromLocalStorage();
+  document.getElementById('draft-restored-banner').classList.toggle('hidden', !restored);
 }
 
 function renderPlanSelectors(isM4, isSpecial) {
@@ -573,7 +813,6 @@ function renderPlanSelectors(isM4, isSpecial) {
   }
 }
 
-// กรองสิทธิ์เลือกแผนการเรียน ม.4 ตามเกรด 5 ภาคเรียน
 function updateEligiblePlans() {
   const gpa = parseFloat(document.getElementById('f-gpa5').value) || 0;
   const sci = parseFloat(document.getElementById('f-gpaSci').value) || 0;
@@ -647,15 +886,18 @@ async function fetchMasterM3Student() {
 
     if (json.status === 'FOUND' && json.student) {
       const s = json.student;
-      if (s.prefix) document.getElementById('f-prefix').value = s.prefix;
+      if (s.prefix) {
+        document.getElementById('f-prefix').value = s.prefix;
+        syncGenderFromPrefix();
+      }
       if (s.firstName) document.getElementById('f-firstName').value = s.firstName;
       if (s.lastName) document.getElementById('f-lastName').value = s.lastName;
       if (s.gender) document.getElementById('f-gender').value = s.gender;
       if (s.oldClassRoom) document.getElementById('f-oldClassRoom').value = s.oldClassRoom;
       if (s.oldRoomNo) document.getElementById('f-oldRoomNo').value = s.oldRoomNo;
-      if (s.race) document.getElementById('f-race').value = s.race;
-      if (s.nationality) document.getElementById('f-nationality').value = s.nationality;
-      if (s.religion) document.getElementById('f-religion').value = s.religion;
+      if (s.race) setSelectOrOtherValue('f-race', 'f-raceOther', s.race);
+      if (s.nationality) setSelectOrOtherValue('f-nationality', 'f-nationalityOther', s.nationality);
+      if (s.religion) setSelectOrOtherValue('f-religion', 'f-religionOther', s.religion);
       if (s.weight) document.getElementById('f-weight').value = s.weight;
       if (s.height) document.getElementById('f-height').value = s.height;
       if (s.bloodGroup) document.getElementById('f-bloodGroup').value = s.bloodGroup;
@@ -663,27 +905,25 @@ async function fetchMasterM3Student() {
       if (s.regHouseNo) document.getElementById('f-regHouseNo').value = s.regHouseNo;
       if (s.regMoo) document.getElementById('f-regMoo').value = s.regMoo;
       if (s.villageName) document.getElementById('f-villageName').value = s.villageName;
+      if (s.regProvince) setGeoValues('reg', s.regProvince, s.regDistrict, s.regSubDistrict);
 
-      if (s.regProvince) {
-        setGeoValues('reg', s.regProvince, s.regDistrict, s.regSubDistrict);
-      }
-
-      if (s.fatherPrefix) document.getElementById('f-fatherPrefix').value = s.fatherPrefix;
+      if (s.fatherPrefix) setSelectOrOtherValue('f-fatherPrefix', 'f-fatherPrefixOther', s.fatherPrefix);
       if (s.fatherFirstName) document.getElementById('f-fatherFirstName').value = s.fatherFirstName;
       if (s.fatherLastName) document.getElementById('f-fatherLastName').value = s.fatherLastName;
-      if (s.fatherJob) document.getElementById('f-fatherJob').value = s.fatherJob;
+      if (s.fatherJob) setSelectOrOtherValue('f-fatherJob', 'f-fatherJobOther', s.fatherJob);
 
-      if (s.motherPrefix) document.getElementById('f-motherPrefix').value = s.motherPrefix;
+      if (s.motherPrefix) setSelectOrOtherValue('f-motherPrefix', 'f-motherPrefixOther', s.motherPrefix);
       if (s.motherFirstName) document.getElementById('f-motherFirstName').value = s.motherFirstName;
       if (s.motherLastName) document.getElementById('f-motherLastName').value = s.motherLastName;
-      if (s.motherJob) document.getElementById('f-motherJob').value = s.motherJob;
+      if (s.motherJob) setSelectOrOtherValue('f-motherJob', 'f-motherJobOther', s.motherJob);
 
-      if (s.guardianPrefix) document.getElementById('f-guardianPrefix').value = s.guardianPrefix;
+      if (s.guardianPrefix) setSelectOrOtherValue('f-guardianPrefix', 'f-guardianPrefixOther', s.guardianPrefix);
       if (s.guardianFirstName) document.getElementById('f-guardianFirstName').value = s.guardianFirstName;
       if (s.guardianLastName) document.getElementById('f-guardianLastName').value = s.guardianLastName;
-      if (s.guardianRel) document.getElementById('f-guardianRel').value = s.guardianRel;
-      if (s.guardianJob) document.getElementById('f-guardianJob').value = s.guardianJob;
+      if (s.guardianRel) setSelectOrOtherValue('f-guardianRel', 'f-guardianRelOther', s.guardianRel);
+      if (s.guardianJob) setSelectOrOtherValue('f-guardianJob', 'f-guardianJobOther', s.guardianJob);
 
+      saveDraftToLocalStorage();
       alert(`ดึงข้อมูลของ ${s.prefix}${s.firstName} ${s.lastName} เรียบร้อยแล้ว กรุณาตรวจสอบและกรอกเกรด 5 เทอมเพิ่มเติม`);
     } else {
       alert(json.message || 'ไม่พบข้อมูลนักเรียน');
@@ -727,8 +967,7 @@ function initAllGeoSelects() {
 
 function setGeoValues(prefix, provName, distName, subName) {
   const provSel = document.getElementById(`f-${prefix}Province`);
-  const distSel = document.getElementById(`f-${prefix}District`);
-  const subSel = document.getElementById(`f-${prefix}SubDistrict`);
+  if (!provSel) return;
 
   provSel.innerHTML = '';
   state.geoData.forEach(p => {
@@ -804,19 +1043,20 @@ function initHospitalDropdown() {
 }
 
 function onBirthHospitalChange() {
-  const idx = parseInt(document.getElementById('f-birthHospitalPreset').value, 10);
+  const idx = parseInt(document.getElementById('f-birthHospitalPreset').value, 10) || 0;
   const h = BIRTH_HOSPITALS[idx];
   const customWrap = document.getElementById('birth-custom-hospital-wrap');
   const customInput = document.getElementById('f-birthHospital');
 
-  if (h.name === 'CUSTOM') {
+  if (!h || h.name === '') {
+    customWrap.classList.add('hidden');
+    customInput.value = '';
+  } else if (h.name === 'CUSTOM') {
     customWrap.classList.remove('hidden');
     customInput.value = '';
-    customInput.required = true;
   } else {
     customWrap.classList.add('hidden');
     customInput.value = h.name;
-    customInput.required = false;
     setGeoValues('birth', h.prov, h.dist, h.sub);
   }
 }
@@ -882,6 +1122,7 @@ function copyRegToCurrentAddress() {
     document.getElementById('f-regSubDistrict').value
   );
   document.getElementById('f-curZipcode').value = document.getElementById('f-regZipcode').value;
+  saveDraftToLocalStorage();
 }
 
 function toggleTransportCost() {
@@ -907,27 +1148,35 @@ function calcParentsIncome() {
 
 function copyParentToGuardian(who) {
   const prefix = who === 'father' ? 'father' : 'mother';
-  document.getElementById('f-guardianPrefix').value = document.getElementById(`f-${prefix}Prefix`).value;
+  const resolvedPrefix = getSelectOrOtherValue(`f-${prefix}Prefix`, `f-${prefix}PrefixOther`);
+  const resolvedJob = getSelectOrOtherValue(`f-${prefix}Job`, `f-${prefix}JobOther`);
+
+  setSelectOrOtherValue('f-guardianPrefix', 'f-guardianPrefixOther', resolvedPrefix);
   document.getElementById('f-guardianFirstName').value = document.getElementById(`f-${prefix}FirstName`).value;
   document.getElementById('f-guardianLastName').value = document.getElementById(`f-${prefix}LastName`).value;
   document.getElementById('f-guardianIdCard').value = document.getElementById(`f-${prefix}IdCard`).value;
-  document.getElementById('f-guardianRel').value = who === 'father' ? 'บิดา' : 'มารดา';
-  document.getElementById('f-guardianJob').value = document.getElementById(`f-${prefix}Job`).value;
+  setSelectOrOtherValue('f-guardianRel', 'f-guardianRelOther', who === 'father' ? 'บิดา' : 'มารดา');
+  setSelectOrOtherValue('f-guardianJob', 'f-guardianJobOther', resolvedJob);
   document.getElementById('f-guardianIncome').value = document.getElementById(`f-${prefix}Income`).value;
   document.getElementById('f-guardianPhone').value = document.getElementById(`f-${prefix}Phone`).value;
+  saveDraftToLocalStorage();
 }
 
 function clearGuardianFields() {
-  ['Prefix', 'FirstName', 'LastName', 'IdCard', 'Rel', 'Job', 'Phone'].forEach(k => {
+  setSelectOrOtherValue('f-guardianPrefix', 'f-guardianPrefixOther', '');
+  setSelectOrOtherValue('f-guardianRel', 'f-guardianRelOther', '');
+  setSelectOrOtherValue('f-guardianJob', 'f-guardianJobOther', '');
+  ['FirstName', 'LastName', 'IdCard', 'Phone'].forEach(k => {
     document.getElementById(`f-guardian${k}`).value = '';
   });
   document.getElementById('f-guardianIncome').value = 0;
+  saveDraftToLocalStorage();
 }
 
 function populateFormFromRecord(r) {
   const simpleFields = [
     'oldStudentId', 'oldClassRoom', 'oldRoomNo', 'prefix', 'firstName', 'lastName', 'nickName',
-    'gender', 'age', 'nationality', 'race', 'religion', 'bloodGroup', 'weight', 'height',
+    'gender', 'age', 'bloodGroup', 'weight', 'height',
     'disabilityStatus', 'disabilityType', 'specialSkill', 'phone', 'oldSchool', 'oldSchoolProvince',
     'gpa5', 'gpaSci', 'gpaMath', 'gpaEng', 'plan1', 'plan2', 'plan3', 'plan4', 'plan5',
     'houseCode', 'villageName', 'regHouseNo', 'regMoo', 'regSoi', 'regRoad', 'regZipcode',
@@ -935,9 +1184,9 @@ function populateFormFromRecord(r) {
     'distanceKm', 'transportMode', 'transportCostType', 'transportCostAmount',
     'siblingBrothers', 'siblingSisters', 'siblingYoungerBrothers', 'siblingYoungerSisters',
     'siblingTotal', 'siblingInSchool', 'liveWith', 'liveWithOther',
-    'fatherPrefix', 'fatherFirstName', 'fatherLastName', 'fatherIdCard', 'fatherJob', 'fatherWorkplace', 'fatherIncome', 'fatherPhone', 'fatherBlood',
-    'motherPrefix', 'motherFirstName', 'motherLastName', 'motherIdCard', 'motherJob', 'motherWorkplace', 'motherIncome', 'motherPhone', 'motherBlood',
-    'parentsTotalIncome', 'guardianPrefix', 'guardianFirstName', 'guardianLastName', 'guardianIdCard', 'guardianRel', 'guardianJob', 'guardianIncome', 'guardianPhone'
+    'fatherFirstName', 'fatherLastName', 'fatherIdCard', 'fatherWorkplace', 'fatherIncome', 'fatherPhone', 'fatherBlood',
+    'motherFirstName', 'motherLastName', 'motherIdCard', 'motherWorkplace', 'motherIncome', 'motherPhone', 'motherBlood',
+    'parentsTotalIncome', 'guardianFirstName', 'guardianLastName', 'guardianIdCard', 'guardianIncome', 'guardianPhone'
   ];
 
   simpleFields.forEach(key => {
@@ -946,6 +1195,18 @@ function populateFormFromRecord(r) {
       el.value = r[key];
     }
   });
+
+  if (r.race) setSelectOrOtherValue('f-race', 'f-raceOther', r.race);
+  if (r.nationality) setSelectOrOtherValue('f-nationality', 'f-nationalityOther', r.nationality);
+  if (r.religion) setSelectOrOtherValue('f-religion', 'f-religionOther', r.religion);
+
+  if (r.fatherPrefix) setSelectOrOtherValue('f-fatherPrefix', 'f-fatherPrefixOther', r.fatherPrefix);
+  if (r.fatherJob) setSelectOrOtherValue('f-fatherJob', 'f-fatherJobOther', r.fatherJob);
+  if (r.motherPrefix) setSelectOrOtherValue('f-motherPrefix', 'f-motherPrefixOther', r.motherPrefix);
+  if (r.motherJob) setSelectOrOtherValue('f-motherJob', 'f-motherJobOther', r.motherJob);
+  if (r.guardianPrefix) setSelectOrOtherValue('f-guardianPrefix', 'f-guardianPrefixOther', r.guardianPrefix);
+  if (r.guardianRel) setSelectOrOtherValue('f-guardianRel', 'f-guardianRelOther', r.guardianRel);
+  if (r.guardianJob) setSelectOrOtherValue('f-guardianJob', 'f-guardianJobOther', r.guardianJob);
 
   if (r.regProvince) setGeoValues('reg', r.regProvince, r.regDistrict, r.regSubDistrict);
   if (r.curProvince) setGeoValues('cur', r.curProvince, r.curDistrict, r.curSubDistrict);
@@ -980,11 +1241,12 @@ async function submitApplicationForm(event) {
     return;
   }
 
-  const hospIdx = parseInt(document.getElementById('f-birthHospitalPreset').value, 10);
+  const hospIdx = parseInt(document.getElementById('f-birthHospitalPreset').value, 10) || 0;
   const hospObj = BIRTH_HOSPITALS[hospIdx];
-  const birthHospitalFinal = hospObj.name === 'CUSTOM'
-    ? document.getElementById('f-birthHospital').value.trim()
-    : hospObj.name;
+  const hasHospital = hospObj && hospObj.name !== '';
+  const birthHospitalFinal = !hasHospital
+    ? ''
+    : (hospObj.name === 'CUSTOM' ? document.getElementById('f-birthHospital').value.trim() : hospObj.name);
 
   const stTypeRadio = document.querySelector('input[name="f-studentType"]:checked');
   const serviceRadio = document.querySelector('input[name="f-serviceArea"]:checked');
@@ -1008,9 +1270,9 @@ async function submitApplicationForm(event) {
     gender: document.getElementById('f-gender').value,
     birthDate: state.gateBirthDate,
     age: document.getElementById('f-age').value,
-    nationality: document.getElementById('f-nationality').value.trim(),
-    race: document.getElementById('f-race').value.trim(),
-    religion: document.getElementById('f-religion').value.trim(),
+    nationality: getSelectOrOtherValue('f-nationality', 'f-nationalityOther'),
+    race: getSelectOrOtherValue('f-race', 'f-raceOther'),
+    religion: getSelectOrOtherValue('f-religion', 'f-religionOther'),
     bloodGroup: document.getElementById('f-bloodGroup').value,
     weight: document.getElementById('f-weight').value,
     height: document.getElementById('f-height').value,
@@ -1057,9 +1319,9 @@ async function submitApplicationForm(event) {
     transportCostType: document.getElementById('f-transportCostType').value,
     transportCostAmount: document.getElementById('f-transportCostAmount').value,
     birthHospital: birthHospitalFinal,
-    birthSubDistrict: document.getElementById('f-birthSubDistrict').value,
-    birthDistrict: document.getElementById('f-birthDistrict').value,
-    birthProvince: document.getElementById('f-birthProvince').value,
+    birthSubDistrict: hasHospital ? document.getElementById('f-birthSubDistrict').value : '',
+    birthDistrict: hasHospital ? document.getElementById('f-birthDistrict').value : '',
+    birthProvince: hasHospital ? document.getElementById('f-birthProvince').value : '',
     siblingBrothers: document.getElementById('f-siblingBrothers').value,
     siblingSisters: document.getElementById('f-siblingSisters').value,
     siblingYoungerBrothers: document.getElementById('f-siblingYoungerBrothers').value,
@@ -1068,20 +1330,20 @@ async function submitApplicationForm(event) {
     siblingInSchool: document.getElementById('f-siblingInSchool').value,
     liveWith: document.getElementById('f-liveWith').value,
     liveWithOther: document.getElementById('f-liveWithOther').value.trim(),
-    fatherPrefix: document.getElementById('f-fatherPrefix').value.trim(),
+    fatherPrefix: getSelectOrOtherValue('f-fatherPrefix', 'f-fatherPrefixOther'),
     fatherFirstName: document.getElementById('f-fatherFirstName').value.trim(),
     fatherLastName: document.getElementById('f-fatherLastName').value.trim(),
     fatherIdCard: fId,
-    fatherJob: document.getElementById('f-fatherJob').value.trim(),
+    fatherJob: getSelectOrOtherValue('f-fatherJob', 'f-fatherJobOther'),
     fatherWorkplace: document.getElementById('f-fatherWorkplace').value.trim(),
     fatherIncome: document.getElementById('f-fatherIncome').value,
     fatherPhone: document.getElementById('f-fatherPhone').value.trim(),
     fatherBlood: document.getElementById('f-fatherBlood').value,
-    motherPrefix: document.getElementById('f-motherPrefix').value.trim(),
+    motherPrefix: getSelectOrOtherValue('f-motherPrefix', 'f-motherPrefixOther'),
     motherFirstName: document.getElementById('f-motherFirstName').value.trim(),
     motherLastName: document.getElementById('f-motherLastName').value.trim(),
     motherIdCard: mId,
-    motherJob: document.getElementById('f-motherJob').value.trim(),
+    motherJob: getSelectOrOtherValue('f-motherJob', 'f-motherJobOther'),
     motherWorkplace: document.getElementById('f-motherWorkplace').value.trim(),
     motherIncome: document.getElementById('f-motherIncome').value,
     motherPhone: document.getElementById('f-motherPhone').value.trim(),
@@ -1090,12 +1352,12 @@ async function submitApplicationForm(event) {
     parentsStatus: statusChecked,
     parentsStatusOther: '',
     guardianChoice: '',
-    guardianPrefix: document.getElementById('f-guardianPrefix').value.trim(),
+    guardianPrefix: getSelectOrOtherValue('f-guardianPrefix', 'f-guardianPrefixOther'),
     guardianFirstName: document.getElementById('f-guardianFirstName').value.trim(),
     guardianLastName: document.getElementById('f-guardianLastName').value.trim(),
     guardianIdCard: gId,
-    guardianRel: document.getElementById('f-guardianRel').value.trim(),
-    guardianJob: document.getElementById('f-guardianJob').value.trim(),
+    guardianRel: getSelectOrOtherValue('f-guardianRel', 'f-guardianRelOther'),
+    guardianJob: getSelectOrOtherValue('f-guardianJob', 'f-guardianJobOther'),
     guardianIncome: document.getElementById('f-guardianIncome').value,
     guardianPhone: document.getElementById('f-guardianPhone').value.trim(),
     guardianBlood: '',
@@ -1120,6 +1382,11 @@ async function submitApplicationForm(event) {
     showLoading(false);
 
     if (json.status === 'SUCCESS') {
+      // ล้างร่างในเบราว์เซอร์เมื่อส่งสำเร็จ
+      const draftKey = getDraftStorageKey();
+      if (draftKey) localStorage.removeItem(draftKey);
+      document.getElementById('draft-restored-banner').classList.add('hidden');
+
       state.existingRecord = json.record;
       state.currentRecordForPrint = json.record;
       alert(`บันทึกข้อมูลเรียบร้อยแล้ว! ลำดับกรอกใบสมัครของคุณคือหมายเลข ${json.appNo}`);
