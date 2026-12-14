@@ -1,6 +1,6 @@
 /**
  * ระบบรับสมัครนักเรียน Online ปีการศึกษา 2570 - โรงเรียนภัทรญาณวิทยา
- * อัปเดต: โหลดข้อมูล 77 จังหวัดครบทุกช่อง, เติมเลข 0 หน้าเบอร์โทร/เลขบัตรอัตโนมัติ, Auto-Save Draft
+ * อัปเดต: โหลดข้อมูล 77 จังหวัด 928 อำเภอ 7,436 ตำบล + รหัสไปรษณีย์ครบทุกจังหวัด (v2/v3 API)
  */
 
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzP17ytiivgnmxrmRcW0Yoc_IedwKfGGvWnBeRZl4JY7xJsKyxlvL2l_ENgs3GBU0kL-g/exec';
@@ -975,18 +975,18 @@ async function fetchMasterM3Student() {
 
 // ================= ฐานข้อมูล 77 จังหวัด / อำเภอ / ตำบล / โรงพยาบาล =================
 async function loadThaiGeoData() {
-  const sources = [
-    'https://cdn.jsdelivr.net/gh/kongvut/thai-province-data@master/api_province_with_amphure_tambon.json',
-    'https://raw.githubusercontent.com/kongvut/thai-province-data/refs/heads/master/api_province_with_amphure_tambon.json',
-    'https://raw.githubusercontent.com/kongvut/thai-province-data/master/api_province_with_amphure_tambon.json'
+  // 1. ลองโหลดรูปแบบ v2 (name_th, amphure, tambon, zip_code)
+  const v2Sources = [
+    'https://raw.githubusercontent.com/kongvut/thai-province-data/refs/heads/master/api/v2/province_with_amphure_tambon.json',
+    'https://cdn.jsdelivr.net/gh/kongvut/thai-province-data@master/api/v2/province_with_amphure_tambon.json'
   ];
 
-  for (const url of sources) {
+  for (const url of v2Sources) {
     try {
       const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
-        if (Array.isArray(data) && data.length >= 70) {
+        if (Array.isArray(data) && data.length >= 70 && Array.isArray(data[0].amphure)) {
           state.geoData = data;
           return;
         }
@@ -995,7 +995,36 @@ async function loadThaiGeoData() {
       // ลองแหล่งถัดไป
     }
   }
-  console.warn('โหลดข้อมูลอำเภอ/ตำบลจาก CDN ไม่สำเร็จ ใช้รายชื่อ 77 จังหวัด + ข้อมูลนครปฐมสำรอง');
+
+  // 2. สำรอง: โหลดรูปแบบ v3 แล้วแปลงเป็นโครงสร้างมาตรฐานของฟอร์ม
+  const v3Sources = [
+    'https://raw.githubusercontent.com/kongvut/thai-province-data/refs/heads/master/api/latest/province_with_district_and_sub_district.json',
+    'https://cdn.jsdelivr.net/gh/kongvut/thai-province-data@master/api/latest/province_with_district_and_sub_district.json'
+  ];
+
+  for (const url of v3Sources) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) {
+        const raw = await res.json();
+        if (Array.isArray(raw) && raw.length >= 70 && Array.isArray(raw[0].districts)) {
+          state.geoData = raw.map(p => ({
+            name_th: p.name?.th || '',
+            amphure: (p.districts || []).map(d => ({
+              name_th: `${d.prefix?.th || ''}${d.name?.th || ''}`,
+              tambon: (d.sub_districts || []).map(s => ({
+                name_th: s.name?.th || '',
+                zip_code: s.zip_code || ''
+              }))
+            }))
+          }));
+          return;
+        }
+      }
+    } catch (e) {
+      // ลองแหล่งถัดไป
+    }
+  }
 }
 
 function getAllProvinceNames() {
@@ -1115,8 +1144,8 @@ function onGeoSubDistrictChange(prefix) {
   const subSel = document.getElementById(`f-${prefix}SubDistrict`);
   const selectedOpt = subSel.options[subSel.selectedIndex];
   const zipInput = document.getElementById(`f-${prefix}Zipcode`);
-  if (zipInput && selectedOpt && selectedOpt.dataset.zip) {
-    zipInput.value = selectedOpt.dataset.zip;
+  if (zipInput) {
+    zipInput.value = (selectedOpt && selectedOpt.dataset.zip) ? selectedOpt.dataset.zip : '';
   }
   if (prefix === 'reg') {
     autoDetectM1ServiceArea();
