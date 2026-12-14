@@ -1,6 +1,6 @@
 /**
  * ระบบรับสมัครนักเรียน Online ปีการศึกษา 2570 - โรงเรียนภัทรญาณวิทยา
- * อัปเดต: เติมเลข 0 หน้าเบอร์โทร/เลขบัตรอัตโนมัติ, Auto-Save Draft และเก็บฟิลด์ใบมอบตัวครบชุด
+ * อัปเดต: โหลดข้อมูล 77 จังหวัดครบทุกช่อง, เติมเลข 0 หน้าเบอร์โทร/เลขบัตรอัตโนมัติ, Auto-Save Draft
  */
 
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzP17ytiivgnmxrmRcW0Yoc_IedwKfGGvWnBeRZl4JY7xJsKyxlvL2l_ENgs3GBU0kL-g/exec';
@@ -136,6 +136,25 @@ const THAI_MONTHS = [
   'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
 ];
 
+const ALL_77_PROVINCES = [
+  'กระบี่', 'กรุงเทพมหานคร', 'กาญจนบุรี', 'กาฬสินธุ์', 'กำแพงเพชร',
+  'ขอนแก่น', 'จันทบุรี', 'ฉะเชิงเทรา', 'ชลบุรี', 'ชัยนาท',
+  'ชัยภูมิ', 'ชุมพร', 'เชียงราย', 'เชียงใหม่', 'ตรัง',
+  'ตราด', 'ตาก', 'นครนายก', 'นครปฐม', 'นครพนม',
+  'นครราชสีมา', 'นครศรีธรรมราช', 'นครสวรรค์', 'นนทบุรี', 'นราธิวาส',
+  'น่าน', 'บึงกาฬ', 'บุรีรัมย์', 'ปทุมธานี', 'ประจวบคีรีขันธ์',
+  'ปราจีนบุรี', 'ปัตตานี', 'พระนครศรีอยุธยา', 'พะเยา', 'พังงา',
+  'พัทลุง', 'พิจิตร', 'พิษณุโลก', 'เพชรบุรี', 'เพชรบูรณ์',
+  'แพร่', 'ภูเก็ต', 'มหาสารคาม', 'มุกดาหาร', 'แม่ฮ่องสอน',
+  'ยโสธร', 'ยะลา', 'ร้อยเอ็ด', 'ระนอง', 'ระยอง',
+  'ราชบุรี', 'ลพบุรี', 'ลำปาง', 'ลำพูน', 'เลย',
+  'ศรีสะเกษ', 'สกลนคร', 'สงขลา', 'สตูล', 'สมุทรปราการ',
+  'สมุทรสงคราม', 'สมุทรสาคร', 'สระแก้ว', 'สระบุรี', 'สิงห์บุรี',
+  'สุโขทัย', 'สุพรรณบุรี', 'สุราษฎร์ธานี', 'สุรินทร์', 'หนองคาย',
+  'หนองบัวลำภู', 'อ่างทอง', 'อำนาจเจริญ', 'อุดรธานี', 'อุตรดิตถ์',
+  'อุทัยธานี', 'อุบลราชธานี'
+];
+
 const FALLBACK_GEO = [
   {
     name_th: 'นครปฐม',
@@ -247,8 +266,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   initM1SchoolDropdown();
   initAutoSaveListeners();
   renderPortalMenus();
-  await loadThaiGeoData();
   initAllGeoSelects();
+  await loadThaiGeoData();
+  refreshGeoDropdownsAfterLoad();
   fetchRemoteConfig();
 });
 
@@ -953,31 +973,74 @@ async function fetchMasterM3Student() {
   }
 }
 
-// ================= ฐานข้อมูลจังหวัด / อำเภอ / ตำบล / โรงพยาบาล =================
+// ================= ฐานข้อมูล 77 จังหวัด / อำเภอ / ตำบล / โรงพยาบาล =================
 async function loadThaiGeoData() {
-  try {
-    const res = await fetch('https://raw.githubusercontent.com/kongvut/thai-province-data/master/api_province_with_amphure_tambon.json');
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) {
-        state.geoData = data;
+  const sources = [
+    'https://cdn.jsdelivr.net/gh/kongvut/thai-province-data@master/api_province_with_amphure_tambon.json',
+    'https://raw.githubusercontent.com/kongvut/thai-province-data/refs/heads/master/api_province_with_amphure_tambon.json',
+    'https://raw.githubusercontent.com/kongvut/thai-province-data/master/api_province_with_amphure_tambon.json'
+  ];
+
+  for (const url of sources) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data) && data.length >= 70) {
+          state.geoData = data;
+          return;
+        }
       }
+    } catch (e) {
+      // ลองแหล่งถัดไป
     }
-  } catch (e) {
-    console.warn('ใช้ข้อมูลภูมิศาสตร์ชุดนครปฐมสำรอง');
   }
+  console.warn('โหลดข้อมูลอำเภอ/ตำบลจาก CDN ไม่สำเร็จ ใช้รายชื่อ 77 จังหวัด + ข้อมูลนครปฐมสำรอง');
+}
+
+function getAllProvinceNames() {
+  if (Array.isArray(state.geoData) && state.geoData.length >= 70) {
+    return state.geoData.map(p => p.name_th);
+  }
+  return ALL_77_PROVINCES;
+}
+
+function refreshGeoDropdownsAfterLoad() {
+  const oldProvSel = document.getElementById('f-oldSchoolProvince');
+  if (oldProvSel) {
+    const curVal = oldProvSel.value || 'นครปฐม';
+    populateProvinceSelect(oldProvSel, curVal);
+  }
+
+  ['reg', 'cur', 'birth'].forEach(prefix => {
+    const provSel = document.getElementById(`f-${prefix}Province`);
+    const distSel = document.getElementById(`f-${prefix}District`);
+    const subSel = document.getElementById(`f-${prefix}SubDistrict`);
+    if (!provSel) return;
+
+    const pVal = provSel.value || 'นครปฐม';
+    const dVal = distSel ? distSel.value : 'นครชัยศรี';
+    const sVal = subSel ? subSel.value : 'นครชัยศรี';
+    setGeoValues(prefix, pVal, dVal, sVal);
+  });
+}
+
+function populateProvinceSelect(selectEl, selectedName) {
+  if (!selectEl) return;
+  const provinces = getAllProvinceNames();
+  selectEl.innerHTML = '';
+  provinces.forEach(name => {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    if (name === selectedName) opt.selected = true;
+    selectEl.appendChild(opt);
+  });
 }
 
 function initAllGeoSelects() {
   const oldProv = document.getElementById('f-oldSchoolProvince');
-  oldProv.innerHTML = '';
-  state.geoData.forEach(p => {
-    const opt = document.createElement('option');
-    opt.value = p.name_th;
-    opt.textContent = p.name_th;
-    if (p.name_th === 'นครปฐม') opt.selected = true;
-    oldProv.appendChild(opt);
-  });
+  populateProvinceSelect(oldProv, 'นครปฐม');
 
   ['reg', 'cur', 'birth'].forEach(prefix => {
     setGeoValues(prefix, 'นครปฐม', 'นครชัยศรี', 'นครชัยศรี');
@@ -988,25 +1051,26 @@ function setGeoValues(prefix, provName, distName, subName) {
   const provSel = document.getElementById(`f-${prefix}Province`);
   if (!provSel) return;
 
-  provSel.innerHTML = '';
-  state.geoData.forEach(p => {
-    const opt = document.createElement('option');
-    opt.value = p.name_th;
-    opt.textContent = p.name_th;
-    if (p.name_th === provName) opt.selected = true;
-    provSel.appendChild(opt);
-  });
-
+  populateProvinceSelect(provSel, provName || 'นครปฐม');
   onGeoProvinceChange(prefix, distName, subName);
 }
 
 function onGeoProvinceChange(prefix, targetDist = null, targetSub = null) {
   const provName = document.getElementById(`f-${prefix}Province`).value;
   const distSel = document.getElementById(`f-${prefix}District`);
-  const provObj = state.geoData.find(p => p.name_th === provName) || state.geoData[0];
+  const provObj = state.geoData.find(p => p.name_th === provName);
 
   distSel.innerHTML = '';
-  (provObj.amphure || []).forEach(a => {
+  if (!provObj || !provObj.amphure || provObj.amphure.length === 0) {
+    const opt = document.createElement('option');
+    opt.value = targetDist || 'เมือง' + provName;
+    opt.textContent = targetDist || 'เมือง' + provName;
+    distSel.appendChild(opt);
+    onGeoDistrictChange(prefix, targetSub);
+    return;
+  }
+
+  provObj.amphure.forEach(a => {
     const opt = document.createElement('option');
     opt.value = a.name_th;
     opt.textContent = a.name_th;
@@ -1022,11 +1086,20 @@ function onGeoDistrictChange(prefix, targetSub = null) {
   const distName = document.getElementById(`f-${prefix}District`).value;
   const subSel = document.getElementById(`f-${prefix}SubDistrict`);
 
-  const provObj = state.geoData.find(p => p.name_th === provName) || state.geoData[0];
-  const distObj = (provObj.amphure || []).find(a => a.name_th === distName) || (provObj.amphure || [])[0];
+  const provObj = state.geoData.find(p => p.name_th === provName);
+  const distObj = provObj ? (provObj.amphure || []).find(a => a.name_th === distName) || (provObj.amphure || [])[0] : null;
 
   subSel.innerHTML = '';
-  (distObj.tambon || []).forEach(t => {
+  if (!distObj || !distObj.tambon || distObj.tambon.length === 0) {
+    const opt = document.createElement('option');
+    opt.value = targetSub || '-';
+    opt.textContent = targetSub || '-';
+    subSel.appendChild(opt);
+    onGeoSubDistrictChange(prefix);
+    return;
+  }
+
+  distObj.tambon.forEach(t => {
     const opt = document.createElement('option');
     opt.value = t.name_th;
     opt.textContent = t.name_th;
