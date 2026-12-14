@@ -1,6 +1,6 @@
 /**
  * ระบบรับสมัครนักเรียน Online ปีการศึกษา 2570 - โรงเรียนภัทรญาณวิทยา
- * อัปเดต: Dropdown สำเร็จรูป, Auto-Save Draft ในเครื่อง และปลดล็อกช่องฝั่งใบมอบตัว
+ * อัปเดต: เติมเลข 0 หน้าเบอร์โทร/เลขบัตรอัตโนมัติ, Auto-Save Draft และเก็บฟิลด์ใบมอบตัวครบชุด
  */
 
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzP17ytiivgnmxrmRcW0Yoc_IedwKfGGvWnBeRZl4JY7xJsKyxlvL2l_ENgs3GBU0kL-g/exec';
@@ -217,6 +217,27 @@ let state = {
 };
 
 let autoSaveTimer = null;
+
+// เติมเลข 0 หน้าเบอร์โทรที่อาจโดนตัดจากข้อมูลเทสเก่าในชีท
+function normalizePhoneStr(p) {
+  const digits = String(p || '').replace(/[^0-9]/g, '');
+  if (!digits) return '';
+  if (digits.length === 9 && /^[689]/.test(digits)) {
+    return '0' + digits;
+  }
+  if (digits.length === 8 && /^[23457]/.test(digits)) {
+    return '0' + digits;
+  }
+  return digits;
+}
+
+function normalizeRecordPhones(rec) {
+  if (!rec) return rec;
+  ['phone', 'homePhone', 'fatherPhone', 'motherPhone', 'guardianPhone'].forEach(k => {
+    if (rec[k]) rec[k] = normalizePhoneStr(rec[k]);
+  });
+  return rec;
+}
 
 // ================= เริ่มต้นระบบ =================
 document.addEventListener('DOMContentLoaded', async () => {
@@ -676,12 +697,13 @@ async function handleGateSubmit() {
     showLoading(false);
 
     if (json.status === 'FOUND') {
-      state.existingRecord = json.record;
-      state.currentRecordForPrint = json.record;
+      const cleanRec = normalizeRecordPhones(json.record);
+      state.existingRecord = cleanRec;
+      state.currentRecordForPrint = cleanRec;
       document.getElementById('found-student-name').textContent =
-        `${json.record.prefix || ''}${json.record.firstName || ''} ${json.record.lastName || ''}`;
+        `${cleanRec.prefix || ''}${cleanRec.firstName || ''} ${cleanRec.lastName || ''}`;
       document.getElementById('found-app-meta').textContent =
-        `ลำดับกรอกใบสมัครที่: ${json.record.appNo} | ประเภท: ${json.record.subType || state.selectedMenu.subType}`;
+        `ลำดับกรอกใบสมัครที่: ${cleanRec.appNo} | ประเภท: ${cleanRec.subType || state.selectedMenu.subType}`;
       document.getElementById('btn-edit-existing').style.display = json.isOpen ? 'inline-block' : 'none';
       document.getElementById('found-record-panel').classList.remove('hidden');
     } else if (json.status === 'WRONG_BIRTHDATE') {
@@ -726,7 +748,6 @@ function setupFormForCurrentSelection(record, skipDraftRestore = false) {
   initStandardDropdowns();
   document.getElementById('form-header-badge').textContent = menu.title;
 
-  // ล็อกตัวเลือกคำนำหน้าชื่อนักเรียนแยก ม.1 (ด.ช./ด.ญ.) กับ ม.4 (นาย/นางสาว/ด.ช./ด.ญ.)
   const studentPrefixes = isM4 ? ['นาย', 'นางสาว', 'เด็กชาย', 'เด็กหญิง'] : ['เด็กชาย', 'เด็กหญิง'];
   populateSelectOptions('f-prefix', studentPrefixes, null, isM4 ? 'นาย' : 'เด็กชาย');
   syncGenderFromPrefix();
@@ -1157,6 +1178,7 @@ function copyParentToGuardian(who) {
   setSelectOrOtherValue('f-guardianJob', 'f-guardianJobOther', resolvedJob);
   document.getElementById('f-guardianIncome').value = document.getElementById(`f-${prefix}Income`).value;
   document.getElementById('f-guardianPhone').value = document.getElementById(`f-${prefix}Phone`).value;
+  document.getElementById('f-guardianBlood').value = document.getElementById(`f-${prefix}Blood`).value;
   saveDraftToLocalStorage();
 }
 
@@ -1164,7 +1186,7 @@ function clearGuardianFields() {
   setSelectOrOtherValue('f-guardianPrefix', 'f-guardianPrefixOther', '');
   setSelectOrOtherValue('f-guardianRel', 'f-guardianRelOther', '');
   setSelectOrOtherValue('f-guardianJob', 'f-guardianJobOther', '');
-  ['FirstName', 'LastName', 'IdCard', 'Phone'].forEach(k => {
+  ['FirstName', 'LastName', 'IdCard', 'Phone', 'Blood'].forEach(k => {
     document.getElementById(`f-guardian${k}`).value = '';
   });
   document.getElementById('f-guardianIncome').value = 0;
@@ -1172,19 +1194,21 @@ function clearGuardianFields() {
 }
 
 function populateFormFromRecord(r) {
+  r = normalizeRecordPhones(r);
   const simpleFields = [
     'oldStudentId', 'oldClassRoom', 'oldRoomNo', 'prefix', 'firstName', 'lastName', 'nickName',
     'gender', 'age', 'bloodGroup', 'weight', 'height',
-    'disabilityStatus', 'disabilityType', 'specialSkill', 'phone', 'oldSchool', 'oldSchoolProvince',
+    'disabilityStatus', 'disabilityType', 'specialSkill', 'phone', 'homePhone', 'oldSchool', 'oldSchoolProvince',
     'gpa5', 'gpaSci', 'gpaMath', 'gpaEng', 'plan1', 'plan2', 'plan3', 'plan4', 'plan5',
-    'houseCode', 'villageName', 'regHouseNo', 'regMoo', 'regSoi', 'regRoad', 'regZipcode',
+    'houseCode', 'villageName', 'houseName', 'regHouseNo', 'regMoo', 'regSoi', 'regRoad', 'regZipcode',
     'curHouseNo', 'curMoo', 'curSoi', 'curRoad', 'curZipcode',
     'distanceKm', 'transportMode', 'transportCostType', 'transportCostAmount',
     'siblingBrothers', 'siblingSisters', 'siblingYoungerBrothers', 'siblingYoungerSisters',
     'siblingTotal', 'siblingInSchool', 'liveWith', 'liveWithOther',
     'fatherFirstName', 'fatherLastName', 'fatherIdCard', 'fatherWorkplace', 'fatherIncome', 'fatherPhone', 'fatherBlood',
     'motherFirstName', 'motherLastName', 'motherIdCard', 'motherWorkplace', 'motherIncome', 'motherPhone', 'motherBlood',
-    'parentsTotalIncome', 'guardianFirstName', 'guardianLastName', 'guardianIdCard', 'guardianIncome', 'guardianPhone'
+    'parentsTotalIncome', 'parentsStatusOther',
+    'guardianFirstName', 'guardianLastName', 'guardianIdCard', 'guardianIncome', 'guardianPhone', 'guardianBlood'
   ];
 
   simpleFields.forEach(key => {
@@ -1205,6 +1229,13 @@ function populateFormFromRecord(r) {
   if (r.guardianPrefix) setSelectOrOtherValue('f-guardianPrefix', 'f-guardianPrefixOther', r.guardianPrefix);
   if (r.guardianRel) setSelectOrOtherValue('f-guardianRel', 'f-guardianRelOther', r.guardianRel);
   if (r.guardianJob) setSelectOrOtherValue('f-guardianJob', 'f-guardianJobOther', r.guardianJob);
+
+  if (r.parentsStatus) {
+    const statusArr = String(r.parentsStatus).split(',').map(s => s.trim());
+    document.querySelectorAll('input[name="f-parentsStatus"]').forEach(cb => {
+      cb.checked = statusArr.includes(cb.value);
+    });
+  }
 
   if (r.regProvince) setGeoValues('reg', r.regProvince, r.regDistrict, r.regSubDistrict);
   if (r.curProvince) setGeoValues('cur', r.curProvince, r.curDistrict, r.curSubDistrict);
@@ -1248,7 +1279,6 @@ async function submitApplicationForm(event) {
 
   const stTypeRadio = document.querySelector('input[name="f-studentType"]:checked');
   const serviceRadio = document.querySelector('input[name="f-serviceArea"]:checked');
-
   const statusChecked = Array.from(document.querySelectorAll('input[name="f-parentsStatus"]:checked')).map(c => c.value).join(', ');
 
   const formData = {
@@ -1276,8 +1306,8 @@ async function submitApplicationForm(event) {
     disabilityStatus: document.getElementById('f-disabilityStatus').value,
     disabilityType: document.getElementById('f-disabilityType').value,
     specialSkill: document.getElementById('f-specialSkill').value.trim(),
-    phone: document.getElementById('f-phone').value.trim(),
-    homePhone: '',
+    phone: normalizePhoneStr(document.getElementById('f-phone').value),
+    homePhone: normalizePhoneStr(document.getElementById('f-homePhone').value),
     oldSchool: document.getElementById('f-oldSchool').value.trim(),
     oldSchoolProvince: document.getElementById('f-oldSchoolProvince').value,
     serviceArea: serviceRadio ? serviceRadio.value : '',
@@ -1293,7 +1323,7 @@ async function submitApplicationForm(event) {
     creditBank: document.getElementById('f-creditBank').checked ? 'ใช่' : 'ไม่ใช่',
     houseCode: document.getElementById('f-houseCode').value.trim(),
     villageName: document.getElementById('f-villageName').value.trim(),
-    houseName: '',
+    houseName: document.getElementById('f-houseName').value.trim(),
     regHouseNo: document.getElementById('f-regHouseNo').value.trim(),
     regMoo: document.getElementById('f-regMoo').value.trim(),
     regSoi: document.getElementById('f-regSoi').value.trim(),
@@ -1334,7 +1364,7 @@ async function submitApplicationForm(event) {
     fatherJob: getSelectOrOtherValue('f-fatherJob', 'f-fatherJobOther'),
     fatherWorkplace: document.getElementById('f-fatherWorkplace').value.trim(),
     fatherIncome: document.getElementById('f-fatherIncome').value,
-    fatherPhone: document.getElementById('f-fatherPhone').value.trim(),
+    fatherPhone: normalizePhoneStr(document.getElementById('f-fatherPhone').value),
     fatherBlood: document.getElementById('f-fatherBlood').value,
     motherPrefix: getSelectOrOtherValue('f-motherPrefix', 'f-motherPrefixOther'),
     motherFirstName: document.getElementById('f-motherFirstName').value.trim(),
@@ -1343,11 +1373,11 @@ async function submitApplicationForm(event) {
     motherJob: getSelectOrOtherValue('f-motherJob', 'f-motherJobOther'),
     motherWorkplace: document.getElementById('f-motherWorkplace').value.trim(),
     motherIncome: document.getElementById('f-motherIncome').value,
-    motherPhone: document.getElementById('f-motherPhone').value.trim(),
+    motherPhone: normalizePhoneStr(document.getElementById('f-motherPhone').value),
     motherBlood: document.getElementById('f-motherBlood').value,
     parentsTotalIncome: document.getElementById('f-parentsTotalIncome').value,
     parentsStatus: statusChecked,
-    parentsStatusOther: '',
+    parentsStatusOther: document.getElementById('f-parentsStatusOther').value.trim(),
     guardianChoice: '',
     guardianPrefix: getSelectOrOtherValue('f-guardianPrefix', 'f-guardianPrefixOther'),
     guardianFirstName: document.getElementById('f-guardianFirstName').value.trim(),
@@ -1356,8 +1386,8 @@ async function submitApplicationForm(event) {
     guardianRel: getSelectOrOtherValue('f-guardianRel', 'f-guardianRelOther'),
     guardianJob: getSelectOrOtherValue('f-guardianJob', 'f-guardianJobOther'),
     guardianIncome: document.getElementById('f-guardianIncome').value,
-    guardianPhone: document.getElementById('f-guardianPhone').value.trim(),
-    guardianBlood: '',
+    guardianPhone: normalizePhoneStr(document.getElementById('f-guardianPhone').value),
+    guardianBlood: document.getElementById('f-guardianBlood').value,
     docChecklist: '',
     docOther: '',
     staffRemark: ''
@@ -1383,8 +1413,9 @@ async function submitApplicationForm(event) {
       if (draftKey) localStorage.removeItem(draftKey);
       document.getElementById('draft-restored-banner').classList.add('hidden');
 
-      state.existingRecord = json.record;
-      state.currentRecordForPrint = json.record;
+      const savedRec = normalizeRecordPhones(json.record);
+      state.existingRecord = savedRec;
+      state.currentRecordForPrint = savedRec;
       alert(`บันทึกข้อมูลเรียบร้อยแล้ว! ลำดับกรอกใบสมัครของคุณคือหมายเลข ${json.appNo}`);
       openPrintPreview('application');
     } else {
