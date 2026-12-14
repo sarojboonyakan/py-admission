@@ -116,7 +116,7 @@
       text-align: center;
       line-height: 12px;
       font-size: 11px;
-      margin-right: 3px;
+      margin-right: 4px;
       vertical-align: middle;
       font-weight: bold;
     }
@@ -127,7 +127,7 @@
     }
     .a4-table th, .a4-table td {
       border: 1px solid #000;
-      padding: 3px 6px;
+      padding: 4px 7px;
       vertical-align: middle;
     }
 
@@ -148,6 +148,7 @@
         display: block !important;
         padding: 0 !important;
         margin: 0 !important;
+        overflow: visible !important;
       }
       .a4-sheet {
         width: 210mm;
@@ -499,7 +500,10 @@
               <div>
                 <label class="field-label">คำนำหน้าชื่อ <span class="req">*</span></label>
                 <select id="f-prefix" required onchange="syncGenderFromPrefix()">
-                  <!-- เติมตัวเลือกแยก ม.1 / ม.4 อัตโนมัติ -->
+                  <option value="เด็กชาย">เด็กชาย</option>
+                  <option value="เด็กหญิง">เด็กหญิง</option>
+                  <option value="นาย">นาย</option>
+                  <option value="นางสาว">นางสาว</option>
                 </select>
               </div>
               <div>
@@ -541,17 +545,23 @@
             <div class="grid grid-cols-2 sm:grid-cols-6 gap-3 mt-3">
               <div>
                 <label class="field-label">เชื้อชาติ</label>
-                <select id="f-race" onchange="toggleOtherInput('f-race', 'f-raceOther')"></select>
+                <select id="f-race" onchange="toggleOtherInput('f-race', 'f-raceOther')">
+                  <option value="ไทย">ไทย</option>
+                </select>
                 <input type="text" id="f-raceOther" class="hidden mt-1" placeholder="ระบุเชื้อชาติ" />
               </div>
               <div>
                 <label class="field-label">สัญชาติ</label>
-                <select id="f-nationality" onchange="toggleOtherInput('f-nationality', 'f-nationalityOther')"></select>
+                <select id="f-nationality" onchange="toggleOtherInput('f-nationality', 'f-nationalityOther')">
+                  <option value="ไทย">ไทย</option>
+                </select>
                 <input type="text" id="f-nationalityOther" class="hidden mt-1" placeholder="ระบุสัญชาติ" />
               </div>
               <div>
                 <label class="field-label">ศาสนา</label>
-                <select id="f-religion" onchange="toggleOtherInput('f-religion', 'f-religionOther')"></select>
+                <select id="f-religion" onchange="toggleOtherInput('f-religion', 'f-religionOther')">
+                  <option value="พุทธ">พุทธ</option>
+                </select>
                 <input type="text" id="f-religionOther" class="hidden mt-1" placeholder="ระบุศาสนา" />
               </div>
               <div>
@@ -805,7 +815,9 @@
               <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div>
                   <label class="field-label">คำนำหน้า/ยศเต็ม <span class="req">*</span></label>
-                  <select id="f-fatherPrefix" onchange="toggleOtherInput('f-fatherPrefix', 'f-fatherPrefixOther')"></select>
+                  <select id="f-fatherPrefix" onchange="toggleOtherInput('f-fatherPrefix', 'f-fatherPrefixOther')">
+                    <option value="นาย">นาย</option>
+                  </select>
                   <input type="text" id="f-fatherPrefixOther" class="hidden mt-1" placeholder="พิมพ์ยศเต็มไม่ย่อ" />
                 </div>
                 <div>
@@ -858,7 +870,10 @@
               <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div>
                   <label class="field-label">คำนำหน้า/ยศเต็ม <span class="req">*</span></label>
-                  <select id="f-motherPrefix" onchange="toggleOtherInput('f-motherPrefix', 'f-motherPrefixOther')"></select>
+                  <select id="f-motherPrefix" onchange="toggleOtherInput('f-motherPrefix', 'f-motherPrefixOther')">
+                    <option value="นาง">นาง</option>
+                    <option value="นางสาว">นางสาว</option>
+                  </select>
                   <input type="text" id="f-motherPrefixOther" class="hidden mt-1" placeholder="พิมพ์ยศเต็มไม่ย่อ" />
                 </div>
                 <div>
@@ -982,25 +997,6 @@
             </div>
           </div>
 
-          <!-- ส่วนที่ 7: หลักฐานประกอบการสมัครที่เตรียมมายื่น -->
-          <div class="form-section">
-            <div class="section-title">
-              <span>7. หลักฐานประกอบการสมัคร (ระบบจะติ๊กในใบสมัครให้อัตโนมัติ)</span>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
-              <label class="inline-flex items-center gap-2"><input type="checkbox" name="f-docCheck" value="ปพ.1 ฉบับจบ" /> สำเนาใบ ปพ.1 (ฉบับจบหลักสูตร ป.6 / ม.3)</label>
-              <label class="inline-flex items-center gap-2"><input type="checkbox" name="f-docCheck" value="ปพ.1 5 ภาคเรียน / ปพ.7" checked /> สำเนาใบ ปพ.1 (5 ภาคเรียน) หรือใบรับรอง ปพ.7</label>
-              <label class="inline-flex items-center gap-2"><input type="checkbox" name="f-docCheck" value="ทะเบียนบ้านนักเรียน" checked /> สำเนาทะเบียนบ้านของนักเรียน</label>
-              <label class="inline-flex items-center gap-2"><input type="checkbox" name="f-docCheck" value="ทะเบียนบ้านบิดา" checked /> สำเนาทะเบียนบ้านของบิดาผู้ให้กำเนิด</label>
-              <label class="inline-flex items-center gap-2"><input type="checkbox" name="f-docCheck" value="ทะเบียนบ้านมารดา" checked /> สำเนาทะเบียนบ้านของมารดาผู้ให้กำเนิด</label>
-              <label class="inline-flex items-center gap-2"><input type="checkbox" name="f-docCheck" value="บัตรประชาชนนักเรียน" checked /> สำเนาบัตรประจำตัวประชาชนของนักเรียน</label>
-              <label class="inline-flex items-center gap-2"><input type="checkbox" name="f-docCheck" value="บัตรประชาชนบิดา" checked /> สำเนาบัตรประจำตัวประชาชนของบิดาผู้ให้กำเนิด</label>
-              <label class="inline-flex items-center gap-2"><input type="checkbox" name="f-docCheck" value="บัตรประชาชนมารดา" checked /> สำเนาบัตรประจำตัวประชาชนของมารดาผู้ให้กำเนิด</label>
-              <label class="inline-flex items-center gap-2"><input type="checkbox" name="f-docCheck" value="สูติบัตรนักเรียน" checked /> สำเนาใบสูติบัตรของนักเรียน</label>
-              <label class="inline-flex items-center gap-2"><input type="checkbox" name="f-docCheck" value="รูปถ่าย 1 นิ้ว 3 รูป" checked /> รูปถ่ายหน้าตรง ขนาด 1 นิ้ว จำนวน 3 รูป</label>
-            </div>
-          </div>
-
           <div class="flex flex-col sm:flex-row justify-end gap-3 pt-2 pb-6">
             <button type="button" onclick="showView('view-gate')" class="px-6 py-3 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold rounded-xl cursor-pointer">
               ยกเลิก
@@ -1016,7 +1012,7 @@
   </div>
 
   <!-- ================= พื้นที่พรีวิวและสั่งพิมพ์ A4 ================= -->
-  <div id="print-wrapper" class="hidden max-w-4xl mx-auto">
+  <div id="print-wrapper" class="hidden max-w-4xl mx-auto overflow-x-auto">
     <div class="no-print sticky top-3 z-40 bg-slate-900 text-white rounded-xl px-4 py-3 mb-4 shadow-lg flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-2">
         <button type="button" onclick="closePrintPreview()" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm font-semibold cursor-pointer">
@@ -1040,7 +1036,7 @@
     <div id="a4-render-target"></div>
   </div>
 
-  <script src="app.js"></script>
-  <script src="print.js"></script>
+  <script src="app.js?v=3"></script>
+  <script src="print.js?v=3"></script>
 </body>
 </html>
