@@ -11,8 +11,22 @@ function qDot(val, minWidthPx = 70, alignLeft = false) {
   return `<span class="dotted-val ${alignLeft ? 'left' : ''}" style="min-width:${minWidthPx}px;">${text}</span>`;
 }
 
+function qFlexDot(val, alignLeft = false) {
+  const text = (val !== undefined && val !== null && String(val).trim() !== '')
+    ? String(val).trim()
+    : '&nbsp;';
+  return `<span style="flex:1; border-bottom:1px dotted #000; padding:0 4px; text-align:${alignLeft ? 'left' : 'center'}; line-height:1.25; font-weight:500; min-width:24px;">${text}</span>`;
+}
+
 function qChk(checked) {
   return `<span class="chk-box">${checked ? '✓' : '&nbsp;'}</span>`;
+}
+
+function qIdBoxes(idStr) {
+  const digits = String(idStr || '').replace(/[^0-9]/g, '').padEnd(13, ' ').slice(0, 13).split('');
+  return `<span style="display:inline-flex; align-items:center; vertical-align:middle;">${
+    digits.map(d => `<span style="display:inline-flex; align-items:center; justify-content:center; width:17px; height:19px; border:1px solid #000; margin-right:-1px; font-size:11.5px; font-weight:600;">${d === ' ' ? '&nbsp;' : d}</span>`).join('')
+  }</span>`;
 }
 
 function qPhone(p) {
@@ -21,14 +35,6 @@ function qPhone(p) {
   if (digits.length === 9 && /^[689]/.test(digits)) return '0' + digits;
   if (digits.length === 8 && /^[23457]/.test(digits)) return '0' + digits;
   return digits;
-}
-
-function qFormatId(id) {
-  const clean = String(id || '').replace(/[^0-9A-Za-z]/g, '');
-  if (clean.length === 13 && /^\d+$/.test(clean)) {
-    return `${clean[0]}-${clean.slice(1, 5)}-${clean.slice(5, 10)}-${clean.slice(10, 12)}-${clean[12]}`;
-  }
-  return clean;
 }
 
 function qSplitThaiBirthDate(isoDate) {
@@ -59,7 +65,8 @@ function renderM4QuotaApplicationHTML(r) {
   const roomOnly = String(r.oldClassRoom || '').replace(/^(ม\.?\s*3\/|3\/)/i, '').trim();
 
   const bd = qSplitThaiBirthDate(r.birthDate);
-  const isCreditBank = r.creditBank === 'ใช่' || r.creditBank === true;
+  const isCreditBank = r.creditBank === 'ใช่' || r.creditBank === true || r.creditBank === 'เข้าร่วม';
+  const creditBankText = isCreditBank ? 'เข้าร่วม' : 'ไม่เข้าร่วม';
 
   // ใช้ที่อยู่ปัจจุบันเป็นหลัก หากว่างให้ดึงที่อยู่ตามทะเบียนบ้านมาแสดง
   const houseNo = r.curHouseNo || r.regHouseNo || '';
@@ -68,8 +75,6 @@ function renderM4QuotaApplicationHTML(r) {
   const subDistrict = r.curSubDistrict || r.regSubDistrict || '';
   const district = r.curDistrict || r.regDistrict || '';
   const province = r.curProvince || r.regProvince || '';
-
-  const plans = [r.plan1, r.plan2, r.plan3, r.plan4, r.plan5];
 
   const docItems = [
     '1. สำเนาใบ ปพ.1 : บ จำนวน 1 ฉบับ',
@@ -82,143 +87,222 @@ function renderM4QuotaApplicationHTML(r) {
     '8. สำเนาใบสูติบัตร จำนวน 1 ฉบับ'
   ];
 
-  // ================= แผ่นที่ 1 =================
+  // ================= แผ่นที่ 1 (ตรงตามต้นฉบับ) =================
   const page1 = `
-    <div class="a4-sheet" style="padding:10mm 13mm; font-size:13.2px; line-height:1.52; color:#000;">
-      <!-- ส่วนหัวกระดาษ 3 คอลัมน์ -->
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-        <!-- กล่องซ้ายบน: สำหรับเจ้าหน้าที่กรอก -->
-        <div style="border:1px solid #000; padding:6px 9px; width:175px; font-size:12.5px; line-height:1.55;">
-          <div style="text-align:center; font-weight:700;">(สำหรับเจ้าหน้าที่กรอก)</div>
-          <div>วันที่สมัคร ............................</div>
-          <div>ลำดับสมัคร ........${r.appNo ? `<strong>${r.appNo}</strong>` : '......'}............</div>
+    <div class="a4-sheet" style="padding:8mm 11mm; font-size:12.2px; line-height:1.48; color:#000;">
+      <!-- ส่วนหัวกระดาษ 3 ส่วน (ไม่มีกรอบซ้าย, ตราโรงเรียนตรงกลาง, กรอบรูปถ่ายขวา) -->
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
+        <div style="width:195px; padding-top:8px; font-size:11.8px; line-height:1.55;">
+          <div>(สำหรับเจ้าหน้าที่กรอก)</div>
+          <div>วันที่สมัคร .............................................</div>
+          <div>ลำดับสมัคร ${qDot(r.appNo || '', 120)}</div>
         </div>
 
-        <!-- ตรงกลาง: ตราโรงเรียน + ชื่อแบบฟอร์ม -->
-        <div style="text-align:center; flex:1; padding-top:2px;">
+        <div style="text-align:center; padding-top:2px;">
           <img
             src="logo.png"
             onerror="this.onerror=null; this.src='73100365_0_20240908-152549.jpeg';"
-            style="width:58px; height:58px; object-fit:contain; margin:0 auto 3px auto; display:block;"
+            style="width:68px; height:68px; object-fit:contain; display:block; margin:0 auto;"
           />
-          <div style="font-size:16px; font-weight:700; line-height:1.3;">โรงเรียนภัทรญาณวิทยา</div>
-          <div style="font-size:15px; font-weight:700; line-height:1.3;">ใบสมัครปีการศึกษา 2570</div>
-          <div style="font-size:13.8px; font-weight:700; line-height:1.35;">นักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 4 (นักเรียนชั้นมัธยมศึกษาปีที่ 3 เดิม)</div>
         </div>
 
-        <!-- กล่องขวาบน: ติดรูปถ่ายขนาด 1 นิ้ว -->
-        <div style="border:1px solid #000; width:25mm; height:32mm; display:flex; align-items:center; justify-content:center; text-align:center; font-size:11.5px; line-height:1.3; shrink:0;">
+        <div style="border:1px solid #000; width:24mm; height:30mm; display:flex; align-items:center; justify-content:center; text-align:center; font-size:11px; line-height:1.25;">
           ติดรูปถ่าย<br/>ชุดนักเรียน<br/>ขนาด 1 นิ้ว
         </div>
       </div>
 
+      <!-- กรอบสี่เหลี่ยมชื่อแบบฟอร์มเต็มความกว้าง -->
+      <div style="border:1.2px solid #000; padding:6px 10px; text-align:center; margin-bottom:6px;">
+        <div style="font-size:15.5px; font-weight:700; line-height:1.35;">ใบสมัครปีการศึกษา 2570</div>
+        <div style="font-size:14.2px; font-weight:700; line-height:1.35;">นักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 4 (นักเรียนชั้นมัธยมศึกษาปีที่ 3 เดิม)</div>
+      </div>
+
       <!-- วันที่เขียนใบสมัคร -->
-      <div style="text-align:right; margin-top:6px; margin-bottom:6px; padding-right:18px;">
-        วันที่ ${qDot('', 38)} เดือน ${qDot('', 85)} พ.ศ. ${qDot('', 45)}
+      <div style="text-align:right; margin-bottom:3px; padding-right:6px;">
+        วันที่ ${qDot('', 42)}เดือน ${qDot('', 95)} พ.ศ. ${qDot('2570', 45)}
       </div>
 
-      <!-- ส่วนข้อมูลผู้สมัคร -->
-      <div style="text-indent:36px;">
-        ข้าพเจ้า ${qDot(fullName, 255, true)} เลขประจำตัวนักเรียน ${qDot(r.oldStudentId, 115)}
-      </div>
-      <div>
-        นักเรียนชั้น ม.3/${qDot(roomOnly, 40)} เลขที่ ${qDot(r.oldRoomNo, 45)} โรงเรียนภัทรญาณวิทยา
-      </div>
-      <div>
-        เกิดวันที่ ${qDot(bd.day, 35)} เดือน ${qDot(bd.month, 85)} พ.ศ. ${qDot(bd.year, 48)}
-        อายุ ${qDot(r.age, 32)} ปี เลขประจำตัวประชาชน ${qDot(qFormatId(r.idNumber), 155)}
-      </div>
-      <div>
-        ชื่อ-สกุลบิดา ${qDot(fatherFullName, 250, true)} เลขประจำตัวประชาชน ${qDot(qFormatId(r.fatherIdCard), 165)}
-      </div>
-      <div>
-        ชื่อ-สกุลมารดา ${qDot(motherFullName, 245, true)} เลขประจำตัวประชาชน ${qDot(qFormatId(r.motherIdCard), 165)}
-      </div>
-      <div>
-        ที่อยู่ปัจจุบัน บ้านเลขที่ ${qDot(houseNo, 85)} หมู่ที่ ${qDot(moo, 55)} ถนน ${qDot(road, 235, true)}
-      </div>
-      <div>
-        ตำบล ${qDot(subDistrict, 145)} อำเภอ ${qDot(district, 145)} จังหวัด ${qDot(province, 145)}
-      </div>
-      <div>
-        โทรศัพท์ผู้ปกครอง ${qDot(qPhone(r.guardianPhone), 175)} โทรศัพท์นักเรียน ${qDot(qPhone(r.phone), 175)}
+      <!-- ข้อ 1 ข้อมูลส่วนตัว -->
+      <div style="display:flex; flex-direction:column; gap:3px;">
+        <div style="display:flex; align-items:baseline; gap:4px; padding-left:22px;">
+          <span style="white-space:nowrap;">1. ข้าพเจ้า</span>
+          ${qFlexDot(fullName, true)}
+          <span style="white-space:nowrap;">เลขประจำตัวนักเรียน</span>
+          ${qDot(r.oldStudentId || '', 95)}
+        </div>
+
+        <div style="display:flex; align-items:baseline; gap:4px;">
+          <span style="white-space:nowrap;">นักเรียนชั้น ม.3/</span>
+          ${qDot(roomOnly, 42)}
+          <span style="white-space:nowrap;">เลขที่</span>
+          ${qDot(r.oldRoomNo || '', 38)}
+          <span style="white-space:nowrap;">โรงเรียนภัทรญาณวิทยา &nbsp;&nbsp;เกิดวันที่</span>
+          ${qDot(bd.day, 38)}
+          <span style="white-space:nowrap;">เดือน</span>
+          ${qFlexDot(bd.month)}
+          <span style="white-space:nowrap;">พ.ศ.</span>
+          ${qDot(bd.year, 52)}
+        </div>
+
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span style="white-space:nowrap;">อายุ</span>
+          ${qDot(r.age, 48)}
+          <span style="white-space:nowrap;">ปี &nbsp;&nbsp;เลขประจำตัวประชาชน</span>
+          ${qIdBoxes(r.idNumber)}
+        </div>
+
+        <div style="display:flex; align-items:center; gap:4px;">
+          <span style="white-space:nowrap;">ชื่อ-สกุลบิดา</span>
+          ${qFlexDot(fatherFullName, true)}
+          <span style="white-space:nowrap;">เลขประจำตัวประชาชน</span>
+          ${qIdBoxes(r.fatherIdCard)}
+        </div>
+
+        <div style="display:flex; align-items:center; gap:4px;">
+          <span style="white-space:nowrap;">ชื่อ-สกุลมารดา</span>
+          ${qFlexDot(motherFullName, true)}
+          <span style="white-space:nowrap;">เลขประจำตัวประชาชน</span>
+          ${qIdBoxes(r.motherIdCard)}
+        </div>
+
+        <div style="display:flex; align-items:baseline; gap:4px;">
+          <span style="white-space:nowrap;">ที่อยู่ปัจจุบัน &nbsp;บ้านเลขที่</span>
+          ${qDot(houseNo, 58)}
+          <span style="white-space:nowrap;">หมู่ที่</span>
+          ${qDot(moo, 36)}
+          <span style="white-space:nowrap;">ถนน</span>
+          ${qFlexDot(road)}
+          <span style="white-space:nowrap;">ตำบล</span>
+          ${qFlexDot(subDistrict)}
+          <span style="white-space:nowrap;">อำเภอ</span>
+          ${qFlexDot(district)}
+        </div>
+
+        <div style="display:flex; align-items:baseline; gap:4px;">
+          <span style="white-space:nowrap;">จังหวัด</span>
+          ${qFlexDot(province)}
+          <span style="white-space:nowrap;">โทรศัพท์ผู้ปกครอง</span>
+          ${qFlexDot(qPhone(r.guardianPhone))}
+          <span style="white-space:nowrap;">โทรศัพท์นักเรียน</span>
+          ${qFlexDot(qPhone(r.phone))}
+        </div>
       </div>
 
-      <!-- ข้อ 2 ผลการเรียน + กล่องกรรมการตรวจเกรด -->
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-top:6px;">
-        <div style="flex:1;">
-          <div style="text-indent:24px;">
-            2. ข้าพเจ้ามีผลการเรียนสะสมในระดับชั้นมัธยมศึกษาปีที่ 1 – 3
+      <!-- ข้อ 2 ผลการเรียนและกล่องตรวจสอบเกรด -->
+      <div style="margin-top:4px;">
+        <div style="display:flex; align-items:baseline; gap:4px; padding-left:22px;">
+          <span style="white-space:nowrap;">2. ข้าพเจ้ามีผลการเรียนสะสมในระดับชั้นมัธยมศึกษาปีที่ 1 – 3 เฉลี่ยสะสม (GPA) 5 ภาคเรียน เท่ากับ</span>
+          ${qFlexDot(r.gpa5)}
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-top:3px;">
+          <div style="flex:1; line-height:1.6;">
+            <div>
+              วิทย์ ${qDot(r.gpaSci, 52)} &nbsp;คณิต ${qDot(r.gpaMath, 52)} &nbsp;ภาษาต่างประเทศ ${qDot(r.gpaEng, 65)}
+            </div>
+            <div>โดยเลือกแผนการเรียน ดังนี้</div>
           </div>
-          <div>
-            เฉลี่ยสะสม (GPA) 5 ภาคเรียน เท่ากับ ${qDot(r.gpa5, 55)}
+
+          <div style="border:1px solid #000; padding:4px 8px; font-size:11px; line-height:1.45; white-space:nowrap; shrink:0;">
+            <div>สำหรับกรรมการผู้ตรวจสอบความถูกต้องของเกรด</div>
+            <div style="margin-top:4px;">ลงชื่อตัวบรรจง ......................................................</div>
           </div>
-          <div>
-            วิทย์ ${qDot(r.gpaSci, 48)} คณิต ${qDot(r.gpaMath, 48)} ภาษาต่างประเทศ ${qDot(r.gpaEng, 48)}
+        </div>
+      </div>
+
+      <!-- แผนการเรียน 5 อันดับ (อันดับ 1 บน / อันดับ 2-4 กลาง / อันดับ 3-5 ล่าง) -->
+      <div style="padding-left:18px; margin-top:3px; display:flex; flex-direction:column; gap:3px;">
+        <div style="display:flex; align-items:baseline; gap:4px;">
+          ${qChk(Boolean(r.plan1))}
+          <span style="white-space:nowrap;">อันดับที่ 1 แผนการเรียน</span>
+          ${qFlexDot(r.plan1 || '', true)}
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div style="display:flex; align-items:baseline; gap:4px; overflow:hidden;">
+            ${qChk(Boolean(r.plan2))}
+            <span style="white-space:nowrap;">อันดับที่ 2 แผนการเรียน</span>
+            ${qFlexDot(r.plan2 || '', true)}
+          </div>
+          <div style="display:flex; align-items:baseline; gap:4px; overflow:hidden;">
+            ${qChk(Boolean(r.plan4))}
+            <span style="white-space:nowrap;">อันดับที่ 4 แผนการเรียน</span>
+            ${qFlexDot(r.plan4 || '', true)}
           </div>
         </div>
 
-        <div style="border:1px solid #000; padding:6px 10px; width:245px; font-size:12.2px; text-align:center; shrink:0;">
-          <div style="font-weight:700;">สำหรับกรรมการผู้ตรวจสอบความถูกต้องของเกรด</div>
-          <div style="margin-top:16px;">ลงชื่อตัวบรรจง....................................................</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div style="display:flex; align-items:baseline; gap:4px; overflow:hidden;">
+            ${qChk(Boolean(r.plan3))}
+            <span style="white-space:nowrap;">อันดับที่ 3 แผนการเรียน</span>
+            ${qFlexDot(r.plan3 || '', true)}
+          </div>
+          <div style="display:flex; align-items:baseline; gap:4px; overflow:hidden;">
+            ${qChk(Boolean(r.plan5))}
+            <span style="white-space:nowrap;">อันดับที่ 5 แผนการเรียน</span>
+            ${qFlexDot(r.plan5 || '', true)}
+          </div>
         </div>
       </div>
 
-      <!-- เลือกแผนการเรียน -->
-      <div style="margin-top:4px;">โดยเลือกแผนการเรียน ดังนี้</div>
-      <div style="padding-left:28px; line-height:1.62;">
-        ${plans.map((p, idx) => `
-          <div>
-            ${qChk(Boolean(p))} อันดับที่ ${idx + 1} แผนการเรียน ${qDot(p || '', 340, true)}
-          </div>
-        `).join('')}
+      <!-- ข้อ 3 ธนาคารหน่วยกิต (เข้าร่วม / ไม่เข้าร่วม) -->
+      <div style="display:flex; align-items:baseline; gap:6px; padding-left:22px; margin-top:4px;">
+        <span style="white-space:nowrap;">3. ขอสมัครเข้าร่วมโครงการธนาคารหน่วยกิต(เครดิตแบงก์)</span>
+        ${qDot(creditBankText, 180)}
       </div>
 
-      <!-- ข้อ 3 เครดิตแบงก์ + ลงชื่อนักเรียนผู้สมัคร -->
-      <div style="margin-top:6px; text-indent:24px;">
-        ${qChk(isCreditBank)} 3. ขอสมัครเข้าร่วมโครงการธนาคารหน่วยกิต (เครดิตแบงก์)
-      </div>
-
-      <div style="display:flex; justify-content:flex-end; margin-top:6px; padding-right:16px;">
-        <div style="text-align:center;">
-          <div>ลงชื่อ ............................................................ นักเรียนผู้สมัคร</div>
+      <!-- ส่วนลงชื่อนักเรียนผู้สมัคร -->
+      <div style="display:flex; justify-content:flex-end; margin-top:12px; margin-bottom:6px; padding-right:26px;">
+        <div style="text-align:center; line-height:1.45;">
+          <div>ลงชื่อ............................................................นักเรียนผู้สมัคร</div>
           <div>(${fullName || '............................................................'})</div>
         </div>
       </div>
 
-      <!-- ส่วนตรวจสอบเอกสารประกอบการสมัคร -->
-      <div style="margin-top:8px; border-top:1px solid #000; padding-top:6px;">
-        <div style="display:flex; justify-content:space-between; font-weight:700; margin-bottom:2px;">
-          <div>ข้าพเจ้าส่งเอกสารประกอบการสมัคร พร้อมรับรองสำเนาถูกต้องทุกฉบับ ดังนี้</div>
-          <div style="width:275px; text-align:left;">สำหรับกรรมการ</div>
-        </div>
-
-        <div style="line-height:1.58; font-size:12.8px;">
-          ${docItems.map(item => `
-            <div style="display:flex; justify-content:space-between; align-items:baseline;">
-              <div style="padding-left:14px;">${item}</div>
-              <div style="width:275px; shrink:0;">
-                <span class="chk-box">&nbsp;</span> มี &nbsp;&nbsp;
-                <span class="chk-box">&nbsp;</span> ไม่มี เพราะ......................................
-              </div>
-            </div>
-          `).join('')}
-        </div>
-
-        <!-- หมายเหตุ + ลงชื่อกรรมการตรวจเอกสาร -->
-        <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:12px; margin-top:8px;">
-          <div style="flex:1; font-size:11.5px; line-height:1.38;">
-            <strong>หมายเหตุ :</strong> ผู้สมัครและผู้ปกครองต้องตรวจสอบและรับรองความถูกต้องของเอกสารหลักฐานทุกฉบับ หากโรงเรียนตรวจพบ เอกสารหลักฐานที่ได้รับไม่ตรง หรือเป็นเท็จ ให้ถือว่าการสมัครเป็นโมฆะ และถือว่ามีความผิดทางกฎหมาย
+      <!-- ส่วนเอกสารประกอบการสมัคร และ กล่องสำหรับกรรมการ -->
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:flex-end;">
+          <div style="padding-bottom:2px;">ข้าพเจ้าส่งเอกสารประกอบการสมัคร พร้อมรับรองสำเนาถูกต้องทุกฉบับ ดังนี้</div>
+          <div style="border:1px solid #000; border-bottom:none; padding:1px 14px; font-size:11px; font-weight:600;">
+            สำหรับกรรมการ
           </div>
-          <div style="width:275px; text-align:center; font-size:12.5px; shrink:0;">
-            <div>ลงชื่อตัวบรรจง ............................................. กรรมการตรวจเอกสาร</div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:0.95fr 1.05fr; gap:10px; align-items:stretch;">
+          <!-- ฝั่งซ้าย: รายการเอกสาร 1-8 + กล่องหมายเหตุ -->
+          <div style="display:flex; flex-direction:column; justify-content:space-between; padding-top:4px;">
+            <div style="padding-left:18px; line-height:1.58; font-size:11.6px;">
+              ${docItems.map(item => `<div>${item}</div>`).join('')}
+            </div>
+
+            <div style="border:1px solid #000; padding:5px 7px; font-size:10.5px; line-height:1.38; margin-top:8px;">
+              <strong>หมายเหตุ :</strong> ผู้สมัครและผู้ปกครองต้องตรวจสอบและรับรองความถูกต้องของเอกสารหลักฐานทุกฉบับ หากโรงเรียนตรวจพบ เอกสารหลักฐานที่ได้รับไม่ตรงหรือเป็นเท็จ &nbsp;ให้ถือว่าการสมัครเป็นโมฆะ และถือว่ามีความผิดทางกฎหมาย
+            </div>
+          </div>
+
+          <!-- ฝั่งขวา: กล่องสี่เหลี่ยมใหญ่สำหรับกรรมการตรวจเอกสาร -->
+          <div style="border:1px solid #000; padding:6px 9px; display:flex; flex-direction:column; justify-content:space-between;">
+            <div style="line-height:1.58; font-size:11.5px;">
+              ${docItems.map(() => `
+                <div style="display:flex; align-items:baseline; gap:4px;">
+                  <span style="white-space:nowrap;">${qChk(false)} มี &nbsp;${qChk(false)} ไม่มี เพราะ</span>
+                  <span style="flex:1; border-bottom:1px dotted #000;">&nbsp;</span>
+                </div>
+              `).join('')}
+            </div>
+
+            <div style="margin-top:16px; padding-left:14px; font-size:11.6px; line-height:1.55;">
+              <div>ลงชื่อตัวบรรจง........................................................</div>
+              <div style="padding-left:62px;">..................../..................../....................</div>
+              <div style="padding-left:82px;">กรรมการตรวจเอกสาร</div>
+            </div>
           </div>
         </div>
       </div>
     </div>
   `;
 
-  // ================= แผ่นที่ 2 =================
+  // ================= แผ่นที่ 2 (คงรูปแบบเดิมของครูไว้ทั้งหมด) =================
   const page2 = `
     <div class="a4-sheet" style="padding:14mm 15mm; font-size:14.2px; line-height:1.68; color:#000; display:flex; flex-direction:column; gap:18px;">
       <!-- กล่องที่ 1: คณะกรรมการพิจารณาด้านความประพฤติ -->
