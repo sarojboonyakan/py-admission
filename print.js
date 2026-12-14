@@ -1,36 +1,33 @@
 /**
- * ระบบจัดหน้าเอกสารพิมพ์ขนาด A4 - โรงเรียนภัทรญาณวิทยา ปีการศึกษา 2570
- * อัปเดต:
- * 1. ใบสมัคร: โลโก้จัดกึ่งกลางบนสุดระหว่างกล่องเจ้าหน้าที่กับกรอบรูปถ่าย
- * 2. บัตรประจำตัวผู้เข้าสอบ: เพิ่มกรอบติดรูปถ่ายขนาด 1 นิ้วทั้ง 2 ท่อน และเว้นว่างช่องเลขประจำตัวสอบ
- * 3. เอกสารสรุปการมอบตัว: ปล่อยช่องเช็กเอกสารทั้ง 11 ข้อให้ว่าง (☐) เพื่อให้ผู้ปกครองติ๊กเองวันมอบตัว
+ * ระบบสั่งพิมพ์เอกสารขนาด A4 (ใบสมัครทั่วไป/เงื่อนไขพิเศษ, บัตรประจำตัวสอบ, เอกสารมอบตัว 3 แผ่น)
+ * โรงเรียนภัทรญาณวิทยา ปีการศึกษา 2570
  */
-
-const SCHOOL_LOGO_HTML = `
-  <img
-    src="logo.png"
-    onerror="this.onerror=null; this.src='73100365_0_20240908-152549.jpeg';"
-    alt="ตราโรงเรียนภัทรญาณวิทยา"
-    style="width: 66px; height: 66px; object-fit: contain;"
-  />
-`;
 
 function openPrintPreview(docType) {
   const r = state.currentRecordForPrint || state.existingRecord;
   if (!r) {
-    alert('ไม่พบข้อมูลผู้สมัครสำหรับสั่งพิมพ์');
+    alert('ไม่พบข้อมูลผู้สมัครสำหรับสั่งพิมพ์ กรุณาตรวจสอบข้อมูลอีกครั้ง');
     return;
   }
 
   const target = document.getElementById('a4-render-target');
+  if (!target) return;
+
+  let html = '';
   if (docType === 'application') {
-    target.innerHTML = buildApplicationFormHtml(r);
+    const isQuota = r.round === 'M4_Quota' || (state.selectedMenu && state.selectedMenu.key === 'M4_Quota');
+    if (isQuota && typeof renderM4QuotaApplicationHTML === 'function') {
+      html = renderM4QuotaApplicationHTML(r);
+    } else {
+      html = renderGeneralApplicationHTML(r);
+    }
   } else if (docType === 'examCard') {
-    target.innerHTML = buildExamCardHtml(r);
+    html = renderExamCardHTML(r);
   } else if (docType === 'enrollment') {
-    target.innerHTML = buildEnrollmentHtml(r);
+    html = renderEnrollmentSetHTML(r);
   }
 
+  target.innerHTML = html;
   document.getElementById('main-app').classList.add('hidden');
   document.getElementById('print-wrapper').classList.remove('hidden');
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -39,557 +36,699 @@ function openPrintPreview(docType) {
 function closePrintPreview() {
   document.getElementById('print-wrapper').classList.add('hidden');
   document.getElementById('main-app').classList.remove('hidden');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function valOrBlank(v, minWidth = 50, left = false) {
-  const text = (v !== undefined && v !== null && String(v).trim() !== '') ? escapeHtml(String(v).trim()) : '&nbsp;';
-  return `<span class="dotted-val ${left ? 'left' : ''}" style="min-width:${minWidth}px;">${text}</span>`;
+// ================= ฟังก์ชันช่วยจัดรูปแบบเอกสาร =================
+
+function pDot(val, minWidthPx = 85, alignLeft = false) {
+  const text = (val !== undefined && val !== null && String(val).trim() !== '')
+    ? String(val).trim()
+    : '&nbsp;';
+  return `<span class="dotted-val ${alignLeft ? 'left' : ''}" style="min-width:${minWidthPx}px;">${text}</span>`;
 }
 
-function chkBox(checked) {
+function pChk(checked) {
   return `<span class="chk-box">${checked ? '✓' : '&nbsp;'}</span>`;
 }
 
-function escapeHtml(str) {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+function pPhone(p) {
+  const digits = String(p || '').replace(/[^0-9]/g, '');
+  if (!digits) return '';
+  if (digits.length === 9 && /^[689]/.test(digits)) return '0' + digits;
+  if (digits.length === 8 && /^[23457]/.test(digits)) return '0' + digits;
+  return digits;
 }
 
-function parseThaiBirthParts(birthDateStr) {
-  if (!birthDateStr) return { day: '', month: '', year: '' };
-  const parts = String(birthDateStr).split('-');
-  if (parts.length !== 3) return { day: '', month: '', year: '' };
+function pFormatId(id) {
+  const clean = String(id || '').replace(/[^0-9A-Za-z]/g, '');
+  if (clean.length === 13 && /^\d+$/.test(clean)) {
+    return `${clean[0]}-${clean.slice(1, 5)}-${clean.slice(5, 10)}-${clean.slice(10, 12)}-${clean[12]}`;
+  }
+  return clean;
+}
+
+function pThaiDate(isoDate) {
+  if (!isoDate) return '';
+  const parts = String(isoDate).split('-');
+  if (parts.length !== 3) return isoDate;
+  const months = [
+    'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+    'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+  ];
   const y = parseInt(parts[0], 10);
   const m = parseInt(parts[1], 10);
   const d = parseInt(parts[2], 10);
-  return {
-    day: String(d),
-    month: THAI_MONTHS[m - 1] || '',
-    year: String(y + 543)
-  };
+  const thaiYear = y < 2400 ? y + 543 : y;
+  return `${d} ${months[m - 1] || ''} ${thaiYear}`;
 }
 
-function getTodayThaiParts() {
-  const now = new Date();
-  return {
-    day: String(now.getDate()),
-    month: THAI_MONTHS[now.getMonth()],
-    year: String(now.getFullYear() + 543)
-  };
+function getLevelLabel(r) {
+  const round = r.round || (state.selectedMenu && state.selectedMenu.key) || '';
+  return round.startsWith('M4') ? 'มัธยมศึกษาปีที่ 4' : 'มัธยมศึกษาปีที่ 1';
 }
 
-function getExamDateText(round) {
-  if (round === 'M4_Quota') return '23 มกราคม 2570';
-  if (round === 'M1_General') return '27 มีนาคม 2570';
-  if (round === 'M4_General') return '28 มีนาคม 2570';
-  return 'ตามประกาศโรงเรียน';
+function getRoundDisplayTitle(r) {
+  const round = r.round || (state.selectedMenu && state.selectedMenu.key) || '';
+  const subType = r.subType || (state.selectedMenu && state.selectedMenu.subType) || '';
+  if (round === 'M4_Quota') return 'ระดับชั้นมัธยมศึกษาปีที่ 4 (รอบโควตา นักเรียน ม.3 เดิม)';
+  if (round === 'M4_General') return `ระดับชั้นมัธยมศึกษาปีที่ 4 (ประเภท${subType || 'ทั่วไป'})`;
+  return `ระดับชั้นมัธยมศึกษาปีที่ 1 (ประเภท${subType || 'ทั่วไป'})`;
 }
 
-// ================= 1. แบบฟอร์มใบสมัครเข้าศึกษาต่อ (1 แผ่น A4) =================
-function buildApplicationFormHtml(r) {
-  const isM4 = String(r.round || '').startsWith('M4');
-  const isQuota = r.round === 'M4_Quota';
-  const bd = parseThaiBirthParts(r.birthDate);
-  const today = getTodayThaiParts();
+// ================= 1. ใบสมัคร ม.1 และ ม.4 (ทั่วไป / เงื่อนไขพิเศษ) =================
 
-  let subHeading = '';
-  if (isQuota) {
-    subHeading = 'นักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 4 (นักเรียนชั้นมัธยมศึกษาปีที่ 3 เดิม)';
-  } else if (isM4) {
-    subHeading = `นักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 4 (${r.subType || 'ประเภททั่วไป'})`;
-  } else {
-    subHeading = `นักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 1 (${r.subType || 'ประเภททั่วไป'})`;
-  }
-
-  const plans = [r.plan1, r.plan2, r.plan3, r.plan4, r.plan5].filter(Boolean);
-  const maxRank = isM4 ? (r.subType === 'เงื่อนไขพิเศษ' ? 2 : 5) : (r.subType === 'เงื่อนไขพิเศษ' ? 1 : 2);
-  let planRowsHtml = '';
-  for (let i = 0; i < maxRank; i++) {
-    const pName = plans[i] || '';
-    planRowsHtml += `
-      <div style="margin-bottom: 3px;">
-        ${chkBox(!!pName)} อันดับที่ ${i + 1} แผนการเรียน ${valOrBlank(pName, 215, true)}
-      </div>
-    `;
-  }
-
-  const studentFullName = `${r.firstName || ''} ${r.lastName || ''}`.trim();
+function renderGeneralApplicationHTML(r) {
+  const isM4 = (r.round || '').startsWith('M4');
+  const isSpecial = r.subType === 'เงื่อนไขพิเศษ';
+  const fullName = `${r.prefix || ''}${r.firstName || ''} ${r.lastName || ''}`.trim();
   const fatherFullName = `${r.fatherPrefix || ''}${r.fatherFirstName || ''} ${r.fatherLastName || ''}`.trim();
   const motherFullName = `${r.motherPrefix || ''}${r.motherFirstName || ''} ${r.motherLastName || ''}`.trim();
   const guardianFullName = `${r.guardianPrefix || ''}${r.guardianFirstName || ''} ${r.guardianLastName || ''}`.trim();
 
+  const planList = isM4
+    ? (isSpecial ? [r.plan1, r.plan2] : [r.plan1, r.plan2, r.plan3, r.plan4, r.plan5])
+    : (isSpecial ? [r.plan1] : [r.plan1, r.plan2]);
+
   return `
-    <div class="a4-sheet">
-      <!-- ส่วนหัว 3 คอลัมน์: กล่องเจ้าหน้าที่ (ซ้าย) | โลโก้+หัวเรื่องกึ่งกลาง (กลาง) | กรอบรูป 1 นิ้ว (ขวา) -->
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px;">
-        <div style="width: 155px; border: 1px solid #000; padding: 6px 8px; font-size: 12px; line-height: 1.45; shrink: 0;">
-          <div style="font-weight: bold; text-align: center;">(สำหรับเจ้าหน้าที่กรอก)</div>
-          <div>วันที่สมัคร .................................</div>
-          <div>ลำดับสมัคร ${valOrBlank(r.appNo, 72)}</div>
+    <div class="a4-sheet" style="font-size:12.8px; line-height:1.42; position:relative;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:4px;">
+        <div style="font-size:11.5px; color:#334155;">
+          <div><strong>ประเภทการสมัคร:</strong> ${getRoundDisplayTitle(r)}</div>
+          <div><strong>ลำดับกรอกออนไลน์ที่:</strong> ${pDot(r.appNo, 50)}</div>
         </div>
+        <table class="a4-table" style="width:auto; font-size:11.5px;">
+          <tr>
+            <td style="padding:2px 8px; background:#f8fafc;"><strong>เลขประจำตัวผู้สมัคร (จนท.)</strong></td>
+            <td style="padding:2px 10px; min-width:90px; text-align:center; font-weight:bold;">${r.officialNo || '&nbsp;'}</td>
+          </tr>
+          <tr>
+            <td style="padding:2px 8px; background:#f8fafc;"><strong>ห้องสอบ / เลขที่นั่งสอบ</strong></td>
+            <td style="padding:2px 10px; text-align:center;">${r.examRoom ? `${r.examRoom} / ${r.examSeatNo || '-'}` : '&nbsp;'}</td>
+          </tr>
+        </table>
+      </div>
 
-        <div style="flex: 1; text-align: center; padding: 0 4px;">
-          <div style="display: flex; justify-content: center; margin-bottom: 3px;">
-            ${SCHOOL_LOGO_HTML}
-          </div>
-          <div style="font-size: 16.5px; font-weight: bold; line-height: 1.3;">โรงเรียนภัทรญาณวิทยา</div>
-          <div style="font-size: 15px; font-weight: bold; line-height: 1.3;">ใบสมัครปีการศึกษา 2570</div>
-          <div style="font-size: 13.5px; font-weight: bold; line-height: 1.3;">${subHeading}</div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; border-bottom:2px solid #000; padding-bottom:6px; margin-bottom:8px;">
+        <img
+          src="logo.png"
+          onerror="this.onerror=null; this.src='73100365_0_20240908-152549.jpeg';"
+          style="width:60px; height:60px; object-fit:contain;"
+        />
+        <div style="text-align:center; flex:1;">
+          <div style="font-size:15.5px; font-weight:700;">ใบสมัครเข้าศึกษาต่อ${getRoundDisplayTitle(r)}</div>
+          <div style="font-size:14px; font-weight:700;">โรงเรียนภัทรญาณวิทยา อำเภอนครชัยศรี จังหวัดนครปฐม</div>
+          <div style="font-size:12.5px; font-weight:600;">สำนักงานเขตพื้นที่การศึกษามัธยมศึกษานครปฐม ประจำปีการศึกษา 2570</div>
         </div>
-
-        <div style="width: 26mm; height: 32mm; border: 1px solid #000; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11px; line-height: 1.35; shrink: 0;">
-          ติดรูปถ่าย<br/>ชุดนักเรียน<br/>ขนาด 1 นิ้ว
+        <div style="width:25mm; height:32mm; border:1px solid #000; display:flex; align-items:center; justify-content:center; text-align:center; font-size:10.5px; line-height:1.2;">
+          ติดรูปถ่าย<br/>1.5 นิ้ว<br/>(ไม่เกิน 6 เดือน)
         </div>
       </div>
 
-      <div style="text-align: right; margin-bottom: 6px;">
-        วันที่ ${valOrBlank(today.day, 32)} เดือน ${valOrBlank(today.month, 75)} พ.ศ. ${valOrBlank(today.year, 45)}
+      <div style="font-weight:700; background:#f1f5f9; border:1px solid #000; padding:2px 8px; margin-bottom:5px;">
+        1. ข้อมูลส่วนตัวผู้สมัคร
       </div>
-
-      <!-- ข้อ 1 ข้อมูลผู้สมัคร -->
-      <div style="line-height: 1.72;">
+      <div style="padding:0 4px; margin-bottom:6px;">
         <div>
-          1. ข้าพเจ้า (${escapeHtml(r.prefix || 'เด็กชาย/เด็กหญิง')}) ${valOrBlank(studentFullName, 195, true)}
-          ${isQuota ? `เลขประจำตัวนักเรียน ${valOrBlank(r.oldStudentId, 75)}` : ''}
+          ชื่อ - นามสกุล ${pDot(fullName, 240, true)}
+          ชื่อเล่น ${pDot(r.nickName || '-', 65)}
+          เพศ ${pDot(r.gender, 50)}
+          หมู่เลือด ${pDot(r.bloodGroup || '-', 40)}
         </div>
-        <div>
-          ${isQuota
-            ? `นักเรียนชั้น ${valOrBlank(r.oldClassRoom, 55)} เลขที่ ${valOrBlank(r.oldRoomNo, 35)} โรงเรียนภัทรญาณวิทยา`
-            : `จบการศึกษาจากโรงเรียน ${valOrBlank(r.oldSchool, 175, true)} จังหวัด ${valOrBlank(r.oldSchoolProvince, 85)}`
-          }
-          เกิดวันที่ ${valOrBlank(bd.day, 28)} เดือน ${valOrBlank(bd.month, 65)} พ.ศ. ${valOrBlank(bd.year, 42)} อายุ ${valOrBlank(r.age, 28)} ปี
+        <div style="margin-top:3px;">
+          เลขประจำตัวประชาชน / Passport ${pDot(pFormatId(r.idNumber), 165)}
+          เกิดวันที่ ${pDot(pThaiDate(r.birthDate), 135)}
+          อายุ ${pDot(r.age, 35)} ปี
         </div>
-        <div>
-          เลขประจำตัวประชาชน ${valOrBlank(r.idNumber, 145)} โทรศัพท์นักเรียน ${valOrBlank(r.phone, 105)}
-        </div>
-        <div>
-          ชื่อ-สกุลบิดา ${valOrBlank(fatherFullName, 175, true)} เลขประจำตัวประชาชน ${valOrBlank(r.fatherIdCard, 135)}
-        </div>
-        <div>
-          ชื่อ-สกุลมารดา ${valOrBlank(motherFullName, 170, true)} เลขประจำตัวประชาชน ${valOrBlank(r.motherIdCard, 135)}
-        </div>
-        <div>
-          ที่อยู่ปัจจุบัน บ้านเลขที่ ${valOrBlank(r.curHouseNo, 52)} หมู่ที่ ${valOrBlank(r.curMoo, 32)} ถนน ${valOrBlank(r.curRoad, 80)} ตำบล ${valOrBlank(r.curSubDistrict, 85)}
-        </div>
-        <div>
-          อำเภอ ${valOrBlank(r.curDistrict, 90)} จังหวัด ${valOrBlank(r.curProvince, 90)} โทรศัพท์ผู้ปกครอง ${valOrBlank(r.guardianPhone, 105)}
+        <div style="margin-top:3px;">
+          เชื้อชาติ ${pDot(r.race, 70)}
+          สัญชาติ ${pDot(r.nationality, 70)}
+          ศาสนา ${pDot(r.religion, 70)}
+          เบอร์มือถือผู้สมัคร ${pDot(pPhone(r.phone), 115)}
+          ความสามารถพิเศษ ${pDot(r.specialSkill || '-', 120, true)}
         </div>
       </div>
 
-      <!-- ข้อ 2 ผลการเรียนและแผนการเรียน -->
-      <div style="margin-top: 6px; line-height: 1.65;">
-        ${isM4 ? `
-          <div>
-            2. ข้าพเจ้ามีผลการเรียนสะสมในระดับชั้นมัธยมศึกษาปีที่ 1 – 3 เฉลี่ยสะสม (GPA) 5 ภาคเรียน เท่ากับ ${valOrBlank(r.gpa5, 42)}
-            วิทย์ ${valOrBlank(r.gpaSci, 40)} คณิต ${valOrBlank(r.gpaMath, 40)} ภาษาต่างประเทศ ${valOrBlank(r.gpaEng, 40)}
+      <div style="font-weight:700; background:#f1f5f9; border:1px solid #000; padding:2px 8px; margin-bottom:5px;">
+        2. ข้อมูลการศึกษาเดิมและประเภทเขตพื้นที่บริการ
+      </div>
+      <div style="padding:0 4px; margin-bottom:6px;">
+        <div>
+          สำเร็จการศึกษาชั้น ${isM4 ? 'มัธยมศึกษาปีที่ 3' : 'ประถมศึกษาปีที่ 6'} จากโรงเรียน ${pDot(r.oldSchool, 235, true)}
+          จังหวัด ${pDot(r.oldSchoolProvince, 115)}
+        </div>
+        ${!isM4 ? `
+          <div style="margin-top:3px;">
+            <strong>ประเภทเขตพื้นที่บริการ:</strong>
+            &nbsp;&nbsp;${pChk(r.serviceArea === 'IN_AREA')} นักเรียนในเขตพื้นที่บริการ
+            &nbsp;&nbsp;&nbsp;&nbsp;${pChk(r.serviceArea !== 'IN_AREA')} นักเรียนนอกเขตพื้นที่บริการ
           </div>
         ` : `
-          <div>
-            2. ข้าพเจ้าขอสมัครเข้าศึกษาต่อระดับชั้นมัธยมศึกษาปีที่ 1 (${r.serviceArea === 'IN_AREA' ? 'ในเขตพื้นที่บริการ' : 'นอกเขตพื้นที่บริการ'})
+          <div style="margin-top:3px;">
+            <strong>ผลการเรียนเฉลี่ย 5 ภาคเรียน:</strong>
+            GPAX รวม ${pDot(r.gpa5, 50)}
+            วิทย์ฯ ${pDot(r.gpaSci, 50)}
+            คณิตฯ ${pDot(r.gpaMath, 50)}
+            ภาษาต่างประเทศ ${pDot(r.gpaEng, 50)}
           </div>
         `}
-
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-top: 4px;">
-          <div style="flex: 1;">
-            <div style="font-weight: bold; margin-bottom: 2px;">โดยเลือกแผนการเรียน ดังนี้</div>
-            ${planRowsHtml}
-            ${isM4 && r.subType !== 'เงื่อนไขพิเศษ' ? `
-              <div style="margin-top: 3px;">
-                ${chkBox(r.creditBank === 'ใช่')} สมัครเข้าร่วมโครงการธนาคารหน่วยกิต (เครดิตแบงก์)
-              </div>
-            ` : ''}
+        ${isSpecial ? `
+          <div style="margin-top:3px;">
+            <strong>ประเภทเงื่อนไขพิเศษ:</strong> ${pDot(r.disabilityType, 320, true)}
           </div>
-
-          <div style="width: 185px; border: 1px solid #000; padding: 6px 8px; font-size: 12px; text-align: center;">
-            <div style="font-weight: bold;">สำหรับกรรมการผู้ตรวจสอบ</div>
-            <div>ความถูกต้องของเกรด</div>
-            <div style="margin-top: 22px;">ลงชื่อ........................................</div>
-            <div>(........................................)</div>
-            <div>กรรมการผู้ตรวจสอบ</div>
-          </div>
-        </div>
+        ` : ''}
       </div>
 
-      <!-- ข้อ 3 หลักฐานประกอบการสมัคร -->
-      <div style="margin-top: 6px; font-size: 12.5px; line-height: 1.55;">
-        <div style="font-weight: bold;">3. พร้อมใบสมัครนี้ ข้าพเจ้าได้แนบหลักฐานประกอบการสมัคร ดังนี้</div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; padding-left: 12px;">
-          <div>${chkBox(false)} สำเนาใบ ปพ.1 (ฉบับจบหลักสูตร)</div>
-          <div>${chkBox(false)} สำเนาทะเบียนบ้านของนักเรียน</div>
-          <div>${chkBox(false)} สำเนาใบ ปพ.1 (5 ภาคเรียน) หรือ ปพ.7</div>
-          <div>${chkBox(false)} สำเนาทะเบียนบ้านของบิดา</div>
-          <div>${chkBox(false)} สำเนาบัตรประจำตัวประชาชนของนักเรียน</div>
-          <div>${chkBox(false)} สำเนาทะเบียนบ้านของมารดา</div>
-          <div>${chkBox(false)} สำเนาสูติบัตรของนักเรียน</div>
-          <div>${chkBox(false)} รูปถ่ายขนาด 1 นิ้ว จำนวน 3 รูป</div>
+      <div style="font-weight:700; background:#f1f5f9; border:1px solid #000; padding:2px 8px; margin-bottom:5px;">
+        3. แผนการเรียนที่ประสงค์สมัครเข้าศึกษาต่อ
+      </div>
+      <div style="padding:0 4px; margin-bottom:6px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:3px 14px;">
+          ${planList.map((p, idx) => `
+            <div><strong>อันดับที่ ${idx + 1}:</strong> ${pDot(p || '-', 210, true)}</div>
+          `).join('')}
         </div>
+        ${isM4 && !isSpecial ? `
+          <div style="margin-top:3px;">
+            <strong>ธนาคารหน่วยกิต (Credit Bank):</strong>
+            ${pChk(r.creditBank === 'ใช่')} ประสงค์เข้าร่วม &nbsp;&nbsp; ${pChk(r.creditBank !== 'ใช่')} ไม่ประสงค์เข้าร่วม
+          </div>
+        ` : ''}
       </div>
 
-      <!-- ส่วนลงชื่อ -->
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; text-align: center; font-size: 13px;">
+      <div style="font-weight:700; background:#f1f5f9; border:1px solid #000; padding:2px 8px; margin-bottom:5px;">
+        4. ที่อยู่ตามทะเบียนบ้าน และที่อยู่ปัจจุบัน
+      </div>
+      <div style="padding:0 4px; margin-bottom:6px;">
         <div>
-          <div>ลงชื่อ......................................................ผู้สมัคร</div>
-          <div>(${valOrBlank(`${r.prefix || ''}${studentFullName}`, 160)})</div>
+          <strong>ทะเบียนบ้าน:</strong> เลขที่ ${pDot(r.regHouseNo, 55)} หมู่ ${pDot(r.regMoo, 35)} ซอย ${pDot(r.regSoi || '-', 65)} ถนน ${pDot(r.regRoad || '-', 75)}
+          ต.${pDot(r.regSubDistrict, 85)} อ.${pDot(r.regDistrict, 85)} จ.${pDot(r.regProvince, 85)} ${pDot(r.regZipcode, 50)}
         </div>
-        <div>
-          <div>ลงชื่อ......................................................ผู้ปกครอง</div>
-          <div>(${valOrBlank(guardianFullName, 160)})</div>
+        <div style="margin-top:3px;">
+          <strong>ที่อยู่ปัจจุบัน:</strong> เลขที่ ${pDot(r.curHouseNo, 55)} หมู่ ${pDot(r.curMoo, 35)} ซอย ${pDot(r.curSoi || '-', 65)} ถนน ${pDot(r.curRoad || '-', 75)}
+          ต.${pDot(r.curSubDistrict, 85)} อ.${pDot(r.curDistrict, 85)} จ.${pDot(r.curProvince, 85)} ${pDot(r.curZipcode, 50)}
         </div>
       </div>
 
-      <!-- ส่วนเจ้าหน้าที่รับสมัคร -->
-      <div style="border-top: 1.5px solid #000; margin-top: 12px; padding-top: 8px; font-size: 12.5px;">
-        <div style="font-weight: bold; margin-bottom: 4px;">สำหรับเจ้าหน้าที่รับสมัคร</div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+      <div style="font-weight:700; background:#f1f5f9; border:1px solid #000; padding:2px 8px; margin-bottom:5px;">
+        5. ข้อมูลบิดา มารดา และผู้ปกครอง
+      </div>
+      <div style="padding:0 4px; margin-bottom:6px;">
+        <div>
+          <strong>บิดา:</strong> ${pDot(fatherFullName, 200, true)} อาชีพ ${pDot(r.fatherJob || '-', 120)} โทร ${pDot(pPhone(r.fatherPhone) || '-', 105)}
+        </div>
+        <div style="margin-top:3px;">
+          <strong>มารดา:</strong> ${pDot(motherFullName, 195, true)} อาชีพ ${pDot(r.motherJob || '-', 120)} โทร ${pDot(pPhone(r.motherPhone) || '-', 105)}
+        </div>
+        <div style="margin-top:3px;">
+          <strong>ผู้ปกครอง:</strong> ${pDot(guardianFullName, 190, true)} เกี่ยวข้องเป็น ${pDot(r.guardianRel, 75)} โทร ${pDot(pPhone(r.guardianPhone), 105)}
+        </div>
+      </div>
+
+      <div style="border:1px solid #000; padding:7px 10px; margin-bottom:6px;">
+        <div style="font-size:12px;">
+          ข้าพเจ้าขอรับรองว่าข้อความข้างต้นเป็นความจริงทุกประการ หากตรวจสอบพบว่าขาดคุณสมบัติตามประกาศรับสมัคร ยินยอมให้ถือว่าการสมัครเป็นโมฆะ
+        </div>
+        <div style="display:flex; justify-content:space-around; text-align:center; margin-top:12px;">
           <div>
-            <div>${chkBox(false)} เอกสารหลักฐานครบถ้วนถูกต้อง</div>
-            <div>${chkBox(false)} เอกสารหลักฐานยังไม่ครบ (ขาด....................................)</div>
-            <div style="margin-top: 14px; text-align: center;">
-              ลงชื่อ......................................................เจ้าหน้าที่รับสมัคร<br/>
-              (......................................................)
-            </div>
+            <div>ลงชื่อ .................................................... ผู้สมัคร</div>
+            <div>(${fullName})</div>
           </div>
           <div>
-            <div>${chkBox(false)} ดำเนินการบันทึกข้อมูลในระบบแล้ว</div>
-            <div>เลขประจำตัวผู้เข้าสอบ......................................................</div>
-            <div style="margin-top: 14px; text-align: center;">
-              ลงชื่อ......................................................เจ้าหน้าที่ทะเบียน<br/>
-              (......................................................)
-            </div>
+            <div>ลงชื่อ .................................................... ผู้ปกครอง</div>
+            <div>(${guardianFullName})</div>
           </div>
+        </div>
+      </div>
+
+      <div style="border:1px solid #000; padding:7px 10px; background:#fafafa;">
+        <div style="font-weight:700; margin-bottom:4px;">สำหรับเจ้าหน้าที่รับสมัคร:</div>
+        <div style="font-size:12px;">
+          <span class="chk-box">&nbsp;</span> ใบสมัครติดรูปถ่าย &nbsp;&nbsp;
+          <span class="chk-box">&nbsp;</span> สำเนา ปพ.1 / ใบรับรอง &nbsp;&nbsp;
+          <span class="chk-box">&nbsp;</span> สำเนาทะเบียนบ้าน &nbsp;&nbsp;
+          <span class="chk-box">&nbsp;</span> สำเนาบัตรประชาชน
+          ${isSpecial ? '&nbsp;&nbsp;<span class="chk-box">&nbsp;</span> บัตรคนพิการ/ใบรับรองแพทย์' : ''}
+        </div>
+        <div style="display:flex; justify-content:space-between; margin-top:12px; font-size:12px;">
+          <div>ผลการตรวจ: <span class="chk-box">&nbsp;</span> ผ่าน &nbsp; <span class="chk-box">&nbsp;</span> ไม่ผ่าน .....................</div>
+          <div>ลงชื่อ .................................................... เจ้าหน้าที่รับสมัคร (วันที่ ......./......./2570)</div>
         </div>
       </div>
     </div>
   `;
 }
 
-// ================= 2. บัตรประจำตัวผู้เข้าสอบ (2 ส่วนใน 1 แผ่น A4) =================
-function buildExamCardHtml(r) {
-  const isM4 = String(r.round || '').startsWith('M4');
-  const levelText = r.round === 'M4_Quota'
-    ? 'ระดับชั้นมัธยมศึกษาปีที่ 4 (ม.3 เดิม)'
-    : (isM4 ? `ระดับชั้นมัธยมศึกษาปีที่ 4 (${r.subType || 'ทั่วไป'})` : `ระดับชั้นมัธยมศึกษาปีที่ 1 (${r.subType || 'ทั่วไป'})`);
+// ================= 2. บัตรประจำตัวผู้เข้าสอบ (A4 แผ่นเดียว 2 ส่วน) =================
+
+function renderExamCardHTML(r) {
   const fullName = `${r.prefix || ''}${r.firstName || ''} ${r.lastName || ''}`.trim();
-  const examDateText = getExamDateText(r.round);
+  const cfg = (state.config && state.config[r.round]) || {};
+  const examDateText = cfg.examDate || 'ตามกำหนดการประกาศรับสมัคร ปีการศึกษา 2570';
 
-  const renderHalfCard = (copyLabel) => `
-    <div style="border: 1.5px solid #000; border-radius: 6px; padding: 12px 16px; margin-bottom: 10px;">
-      <!-- ส่วนหัว + ป้ายมุมขวา + กรอบติดรูปถ่าย 1 นิ้ว -->
-      <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; border-bottom: 1px solid #000; padding-bottom: 8px; margin-bottom: 10px;">
-        <div style="display: flex; align-items: center; gap: 12px; flex: 1;">
-          ${SCHOOL_LOGO_HTML}
+  const cardBlock = (partLabel, noteText) => `
+    <div style="border:1.5px solid #000; padding:12px 14px; position:relative;">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1.5px solid #000; padding-bottom:8px; margin-bottom:10px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <img
+            src="logo.png"
+            onerror="this.onerror=null; this.src='73100365_0_20240908-152549.jpeg';"
+            style="width:54px; height:54px; object-fit:contain;"
+          />
           <div>
-            <div style="font-size: 16px; font-weight: bold;">โรงเรียนภัทรญาณวิทยา</div>
-            <div style="font-size: 14px; font-weight: bold;">บัตรประจำตัวผู้เข้าสอบ ปีการศึกษา 2570</div>
-            <div style="font-size: 13px; font-weight: 600;">${levelText}</div>
+            <div style="font-size:16px; font-weight:700;">บัตรประจำตัวผู้เข้าสอบคัดเลือก ปีการศึกษา 2570</div>
+            <div style="font-size:14px; font-weight:600;">โรงเรียนภัทรญาณวิทยา อำเภอนครชัยศรี จังหวัดนครปฐม</div>
+            <div style="font-size:12.5px; color:#be185d; font-weight:700;">${getRoundDisplayTitle(r)}</div>
           </div>
         </div>
-
-        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 5px; shrink: 0;">
-          <div style="border: 1px solid #000; padding: 2px 10px; font-weight: bold; font-size: 12px;">
-            ${copyLabel}
-          </div>
-          <div style="width: 25mm; height: 31mm; border: 1px solid #000; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 10.5px; line-height: 1.3;">
-            ติดรูปถ่าย<br/>ชุดนักเรียน<br/>ขนาด 1 นิ้ว
-          </div>
+        <div style="text-align:right;">
+          <span style="display:inline-block; border:1px solid #000; padding:2px 8px; font-size:11.5px; font-weight:700; background:#f1f5f9;">
+            ${partLabel}
+          </span>
+          <div style="font-size:12px; margin-top:4px;">ลำดับออนไลน์: <strong>${r.appNo || '-'}</strong></div>
         </div>
       </div>
 
-      <div style="line-height: 1.9; font-size: 13.5px;">
-        <div>
-          เลขประจำตัวสอบ ${valOrBlank('', 140)}
-          &nbsp;&nbsp;&nbsp;
-          เลขที่ผู้สมัคร ${valOrBlank(r.appNo, 70)}
+      <div style="display:flex; justify-content:space-between; gap:14px;">
+        <div style="flex:1; font-size:13.2px; line-height:1.55;">
+          <div>
+            <strong>เลขประจำตัวผู้เข้าสอบ:</strong> ${pDot(r.officialNo || '', 120)}
+            &nbsp;&nbsp;<strong>ห้องสอบที่:</strong> ${pDot(r.examRoom || '', 65)}
+            &nbsp;&nbsp;<strong>เลขที่นั่งสอบ:</strong> ${pDot(r.examSeatNo || '', 65)}
+          </div>
+          <div style="margin-top:4px;">
+            <strong>ชื่อ - นามสกุล ผู้เข้าสอบ:</strong> ${pDot(fullName, 290, true)}
+          </div>
+          <div style="margin-top:4px;">
+            <strong>เลขประจำตัวประชาชน / Passport:</strong> ${pDot(pFormatId(r.idNumber), 175)}
+            &nbsp;&nbsp;<strong>เบอร์โทร:</strong> ${pDot(pPhone(r.phone), 110)}
+          </div>
+          <div style="margin-top:4px;">
+            <strong>สถานศึกษาเดิม:</strong> ${pDot(r.oldSchool, 240, true)}
+            &nbsp;&nbsp;<strong>วันสอบ:</strong> ${pDot(examDateText, 120)}
+          </div>
+          <div style="margin-top:4px;">
+            <strong>แผนการเรียนอันดับ 1:</strong> ${pDot(r.plan1 || '-', 295, true)}
+          </div>
         </div>
-        <div>
-          ชื่อ - นามสกุล ${valOrBlank(fullName, 260, true)}
-        </div>
-        <div>
-          วันที่สอบ ${valOrBlank(examDateText, 110)}
-          &nbsp;&nbsp;&nbsp;
-          ห้องสอบที่ ${valOrBlank('', 110)}
+
+        <div style="width:27mm; height:34mm; border:1px solid #000; display:flex; align-items:center; justify-content:center; text-align:center; font-size:11px; line-height:1.25; shrink:0;">
+          ติดรูปถ่าย<br/>ขนาด 1.5 นิ้ว<br/>(รูปเดียวกับ<br/>ใบสมัคร)
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; text-align: center; font-size: 12.5px;">
+      <div style="display:flex; justify-content:space-around; text-align:center; margin-top:18px; font-size:12.5px;">
         <div>
-          <div>ลงชื่อ......................................................</div>
-          <div>(......................................................)</div>
-          <div>เจ้าหน้าที่ออกบัตร</div>
+          <div>ลงชื่อ ............................................................ ผู้เข้าสอบ</div>
+          <div>(${fullName})</div>
         </div>
         <div>
-          <div>ลงชื่อ......................................................</div>
-          <div>(${valOrBlank(fullName, 160)})</div>
-          <div>ผู้สมัคร</div>
+          <div>ลงชื่อ ............................................................ เจ้าหน้าที่รับสมัคร</div>
+          <div>(............................................................)</div>
         </div>
+      </div>
+
+      <div style="margin-top:10px; padding-top:6px; border-top:1px dashed #64748b; font-size:11.5px; color:#334155;">
+        ${noteText}
       </div>
     </div>
   `;
 
   return `
-    <div class="a4-sheet" style="display: flex; flex-direction: column; justify-content: space-between;">
-      ${renderHalfCard('สำหรับโรงเรียน')}
-      <div style="border-top: 1.5px dashed #666; text-align: center; font-size: 11px; color: #555; margin: 4px 0;">
-        ตัดตามรอยประ
+    <div class="a4-sheet" style="display:flex; flex-direction:column; justify-content:space-between;">
+      ${cardBlock(
+        'ส่วนที่ 1 : สำหรับผู้เข้าสอบเก็บไว้แสดงวันสอบ',
+        '<strong>คำแนะนำ:</strong> 1) ผู้เข้าสอบต้องนำบัตรประจำตัวผู้เข้าสอบฉบับนี้พร้อมบัตรประจำตัวประชาชนตัวจริงมาแสดงในวันสอบ 2) แต่งกายชุดนักเรียนโรงเรียนเดิมให้เรียบร้อย และมาถึงสนามสอบก่อนเวลาเริ่มสอบอย่างน้อย 30 นาที'
+      )}
+
+      <div style="text-align:center; font-size:11px; color:#64748b; letter-spacing:2px; margin:6px 0;">
+        ✂ --------------------------------------- รอยตัดสำหรับเจ้าหน้าที่รับสมัคร / กรรมการคุมสอบ --------------------------------------- ✂
       </div>
-      ${renderHalfCard('สำหรับผู้สมัคร')}
+
+      ${cardBlock(
+        'ส่วนที่ 2 : ต้นขั้วสำหรับกรรมการคุมสอบ / งานรับนักเรียน',
+        '<strong>บันทึกกรรมการคุมสอบ:</strong> <span class="chk-box">&nbsp;</span> มาสอบ &nbsp;&nbsp;&nbsp; <span class="chk-box">&nbsp;</span> ขาดสอบ &nbsp;&nbsp;&nbsp;&nbsp; ลงชื่อกรรมการคุมสอบ ..........................................................'
+      )}
     </div>
   `;
 }
 
-// ================= 3. ชุดเอกสารมอบตัว (หน้า 1: สรุปการมอบตัว + หน้า 2: ใบมอบตัวนักเรียน) =================
-function buildEnrollmentHtml(r) {
-  const isM4 = String(r.round || '').startsWith('M4');
-  const bd = parseThaiBirthParts(r.birthDate);
+// ================= 3. ชุดเอกสารมอบตัวนักเรียน (3 แผ่น A4) =================
+
+function renderEnrollmentSetHTML(r) {
+  const levelLabel = getLevelLabel(r);
   const fullName = `${r.prefix || ''}${r.firstName || ''} ${r.lastName || ''}`.trim();
   const fatherFullName = `${r.fatherPrefix || ''}${r.fatherFirstName || ''} ${r.fatherLastName || ''}`.trim();
   const motherFullName = `${r.motherPrefix || ''}${r.motherFirstName || ''} ${r.motherLastName || ''}`.trim();
   const guardianFullName = `${r.guardianPrefix || ''}${r.guardianFirstName || ''} ${r.guardianLastName || ''}`.trim();
+  const statusStr = String(r.parentsStatus || '');
+  const hasStatus = (label) => statusStr.includes(label);
 
-  const statusList = String(r.parentsStatus || '');
-  const hasStatus = (label) => statusList.includes(label);
+  // แผ่นที่ 1: ใบมอบตัวนักเรียน
+  const enrollPage1 = `
+    <div class="a4-sheet" style="font-size:13.5px; line-height:1.52; position:relative;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
+        <div style="font-size:12px;">
+          <div><strong>ระดับชั้นที่มอบตัว:</strong> ${levelLabel} ปีการศึกษา 2570</div>
+          <div><strong>ลำดับออนไลน์:</strong> ${pDot(r.appNo, 50)} | <strong>เลขประจำตัวผู้สมัคร:</strong> ${pDot(r.officialNo || '', 75)}</div>
+        </div>
+        <div style="border:1px solid #000; padding:4px 10px; font-size:12px;">
+          <strong>เลขประจำตัวนักเรียนใหม่ (งานทะเบียนกรอก):</strong> ..............................
+        </div>
+      </div>
 
-  // แผ่นที่ 1: เอกสารสรุปการมอบตัว (ปล่อยช่องเช็กเอกสารทั้ง 11 ข้อให้ว่างเพื่อให้ผู้ปกครองติ๊กเองวันมอบตัว)
-  const page1Summary = `
-    <div class="a4-sheet">
-      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 6px;">
-        ${SCHOOL_LOGO_HTML}
-        <div style="flex: 1; text-align: center; padding-right: 60px;">
-          <div style="font-size: 16.5px; font-weight: bold;">เอกสารสรุปการมอบตัว ปีการศึกษา 2570</div>
-          <div style="font-size: 15.5px; font-weight: bold;">โรงเรียนภัทรญาณวิทยา</div>
-          <div style="font-size: 13.5px; margin-top: 2px;">
-            ${chkBox(!isM4)} ม.ต้น &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ${chkBox(isM4)} ม.ปลาย
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; border-bottom:2px solid #000; padding-bottom:8px; margin-bottom:10px;">
+        <img
+          src="logo.png"
+          onerror="this.onerror=null; this.src='73100365_0_20240908-152549.jpeg';"
+          style="width:66px; height:66px; object-fit:contain;"
+        />
+        <div style="text-align:center; flex:1;">
+          <div style="font-size:18px; font-weight:700;">ใบมอบตัวนักเรียนเข้าศึกษาต่อ ปีการศึกษา 2570</div>
+          <div style="font-size:15px; font-weight:700;">โรงเรียนภัทรญาณวิทยา อำเภอนครชัยศรี จังหวัดนครปฐม</div>
+          <div style="font-size:13px;">สำนักงานเขตพื้นที่การศึกษามัธยมศึกษานครปฐม</div>
+        </div>
+        <div style="width:27mm; height:34mm; border:1px solid #000; display:flex; align-items:center; justify-content:center; text-align:center; font-size:11px; line-height:1.25;">
+          ติดรูปถ่าย<br/>เครื่องแบบ<br/>ภัทรญาณวิทยา<br/>1.5 นิ้ว
+        </div>
+      </div>
+
+      <div style="text-align:right; margin-bottom:8px;">
+        เขียนที่ โรงเรียนภัทรญาณวิทยา<br/>
+        วันที่ .......... เดือน .............................. พ.ศ. 2570
+      </div>
+
+      <div style="margin-bottom:8px;">
+        <strong>เรื่อง</strong> ขอมอบตัวนักเรียนเข้าเป็นนักเรียนโรงเรียนภัทรญาณวิทยา<br/>
+        <strong>เรียน</strong> ผู้อำนวยการโรงเรียนภัทรญาณวิทยา
+      </div>
+
+      <div style="text-indent:32px; margin-bottom:6px;">
+        ข้าพเจ้า ${pDot(guardianFullName, 235, true)} อายุ ${pDot('', 35)} ปี
+        เลขประจำตัวประชาชน ${pDot(pFormatId(r.guardianIdCard) || '', 155)}
+        อาชีพ ${pDot(r.guardianJob || '-', 135)}
+        รายได้/เดือน ${pDot(r.guardianIncome ? Number(r.guardianIncome).toLocaleString() : '0', 70)} บาท
+        โทรศัพท์ ${pDot(pPhone(r.guardianPhone), 115)}
+        เกี่ยวข้องเป็น ${pDot(r.guardianRel, 75)} ของนักเรียน
+      </div>
+
+      <div style="text-indent:32px; margin-bottom:8px;">
+        ขอมอบตัว ${pDot(fullName, 240, true)} ชื่อเล่น ${pDot(r.nickName || '-', 75)}
+        เลขประจำตัวประชาชน ${pDot(pFormatId(r.idNumber), 165)}
+        เกิดวันที่ ${pDot(pThaiDate(r.birthDate), 135)} อายุ ${pDot(r.age, 35)} ปี
+        เชื้อชาติ ${pDot(r.race, 65)} สัญชาติ ${pDot(r.nationality, 65)} ศาสนา ${pDot(r.religion, 65)}
+        หมู่เลือด ${pDot(r.bloodGroup || '-', 45)} น้ำหนัก ${pDot(r.weight || '-', 40)} กก. ส่วนสูง ${pDot(r.height || '-', 40)} ซม.
+        จบการศึกษาจากโรงเรียน ${pDot(r.oldSchool, 215, true)} จังหวัด ${pDot(r.oldSchoolProvince, 105)}
+        เข้าศึกษาต่อในระดับชั้น <strong>${levelLabel}</strong> แผนการเรียน ${pDot(r.plan1 || '-', 220, true)}
+      </div>
+
+      <div style="border:1px solid #000; padding:10px 12px; margin-bottom:14px; background:#f8fafc;">
+        <div style="font-weight:700; margin-bottom:4px;">คำรับรองของผู้ปกครองในการมอบตัวนักเรียน:</div>
+        <p style="text-indent:28px; margin:0; text-align:justify;">
+          ข้าพเจ้าในฐานะผู้ปกครองของนักเรียน ขอรับรองว่าจะคอยดูแล อบรม สั่งสอน และกำชับให้นักเรียนในปกครองปฏิบัติตามระเบียบ ข้อบังคับ และแนวปฏิบัติของโรงเรียนภัทรญาณวิทยาอย่างเคร่งครัด หากนักเรียนประพฤติตนฝ่าฝืนระเบียบวินัยของโรงเรียน ข้าพเจ้ายินดีให้ความร่วมมือกับทางโรงเรียนในการว่ากล่าวตักเตือน ปรับพฤติกรรม หรือดำเนินการตามระเบียบของกระทรวงศึกษาธิการทุกประการ
+        </p>
+      </div>
+
+      <div style="display:flex; justify-content:space-around; text-align:center; margin-top:24px;">
+        <div>
+          <div>ลงชื่อ ............................................................ ผู้ปกครองผู้มอบตัว</div>
+          <div style="margin-top:4px;">(${guardianFullName})</div>
+        </div>
+        <div>
+          <div>ลงชื่อ ............................................................ นักเรียนผู้เข้ามอบตัว</div>
+          <div style="margin-top:4px;">(${fullName})</div>
+        </div>
+      </div>
+
+      <div style="border-top:1.5px solid #000; margin-top:24px; padding-top:10px;">
+        <div style="font-weight:700; margin-bottom:6px;">สำหรับเจ้าหน้าที่รับมอบตัว โรงเรียนภัทรญาณวิทยา:</div>
+        <div>
+          ได้ตรวจสอบหลักฐานการมอบตัวเรียบร้อยแล้ว:
+          &nbsp;&nbsp;<span class="chk-box">&nbsp;</span> หลักฐานครบถ้วน สมบูรณ์
+          &nbsp;&nbsp;<span class="chk-box">&nbsp;</span> ผ่อนผันเอกสาร ..................................................
+        </div>
+        <div style="display:flex; justify-content:space-around; text-align:center; margin-top:22px;">
+          <div>
+            <div>ลงชื่อ ............................................................ ครูผู้รับมอบตัว</div>
+            <div style="margin-top:3px;">(............................................................)</div>
+          </div>
+          <div>
+            <div>ลงชื่อ ............................................................ หัวหน้างานรับนักเรียน</div>
+            <div style="margin-top:3px;">(............................................................)</div>
           </div>
         </div>
       </div>
 
-      <div style="line-height: 1.75; margin-bottom: 6px;">
-        <div>
-          ชื่อ - นามสกุลนักเรียน ${valOrBlank(fullName, 210, true)}
-          เข้าเรียนชั้น ม.${valOrBlank(isM4 ? '4' : '1', 35)} แผนการเรียน ${valOrBlank(r.plan1, 145, true)}
-        </div>
-        <div>
-          เลขประจำตัวนักเรียน ${valOrBlank(r.oldStudentId, 110)}
-          <span style="font-size: 11.5px; color: #333;">(นักเรียน ม.3 เดิมกรอกเลขประจำตัวนักเรียนเดิม นักเรียนใหม่ให้เจ้าหน้าที่ทะเบียนกรอกให้)</span>
-        </div>
-      </div>
-
-      <table class="a4-table">
-        <thead>
-          <tr>
-            <th style="width: 50%; text-align: center; font-size: 13px;">ผู้ปกครองจัดเอกสารทั้งฉบับจริงและถ่ายเอกสารเรียงลำดับ ดังนี้</th>
-            <th style="width: 50%; text-align: center; font-size: 13px;">สำหรับเจ้าหน้าที่ตรวจสอบเอกสาร</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td style="vertical-align: top; line-height: 1.72; padding: 8px;">
-              <div>${chkBox(false)} 1. เอกสารสรุปการมอบตัว</div>
-              <div>${chkBox(false)} 2. ใบมอบตัวนักเรียน</div>
-              <div>${chkBox(false)} 3. สำเนาหลักฐานการจบหลักสูตร (ปพ.1:ป หรือ ปพ.1:บ)</div>
-              <div>${chkBox(false)} 4. สำเนาทะเบียนบ้านของนักเรียน</div>
-              <div>${chkBox(false)} 5. สำเนาทะเบียนบ้านของบิดา</div>
-              <div>${chkBox(false)} 6. สำเนาทะเบียนบ้านของมารดา</div>
-              <div>${chkBox(false)} 7. สำเนาบัตรประจำตัวประชาชนของนักเรียน</div>
-              <div>${chkBox(false)} 8. สำเนาบัตรประจำตัวประชาชนของบิดา</div>
-              <div>${chkBox(false)} 9. สำเนาบัตรประจำตัวประชาชนของมารดา</div>
-              <div>${chkBox(false)} 10. สำเนาใบสูติบัตรของนักเรียน</div>
-              <div>${chkBox(false)} 11. สำเนาหลักฐานการเปลี่ยนชื่อ/ชื่อสกุล (ถ้ามี)</div>
-              <div style="font-size: 11.5px; margin-top: 6px;">
-                * เอกสารทุกฉบับให้ผู้ปกครองลงชื่อรับรองสำเนาถูกต้อง พร้อมนำตัวจริงมาตรวจสอบ
-              </div>
-              <div style="text-align: center; margin-top: 16px;">
-                ลงชื่อ......................................................<br/>
-                (${valOrBlank(guardianFullName, 155)})<br/>
-                ลงชื่อผู้ปกครอง
-              </div>
-            </td>
-            <td style="vertical-align: top; line-height: 1.72; padding: 8px;">
-              <div>${chkBox(false)} 1. ใบมอบตัวนักเรียน (ติดรูปถ่าย 1 นิ้ว จำนวน 1 รูป)</div>
-              <div>${chkBox(false)} 2. หลักฐานการจบหลักสูตร (ปพ.1:ป หรือ ปพ.1:บ)</div>
-              <div>${chkBox(false)} 3. สำเนาทะเบียนบ้านของนักเรียน</div>
-              <div>${chkBox(false)} 4. สำเนาทะเบียนบ้านของบิดา</div>
-              <div>${chkBox(false)} 5. สำเนาทะเบียนบ้านของมารดา</div>
-              <div>${chkBox(false)} 6. สำเนาบัตรประจำตัวประชาชนของนักเรียน</div>
-              <div>${chkBox(false)} 7. สำเนาบัตรประจำตัวประชาชนของบิดา</div>
-              <div>${chkBox(false)} 8. สำเนาบัตรประจำตัวประชาชนของมารดา</div>
-              <div>${chkBox(false)} 9. สำเนาสูติบัตรของนักเรียน</div>
-              <div>${chkBox(false)} 10. อื่น ๆ .................................................................</div>
-              <div style="font-size: 11.5px; margin-top: 6px; visibility: hidden;">* เว้นระยะให้ตรงกับฝั่งซ้าย</div>
-              <div style="text-align: center; margin-top: 16px;">
-                ลงชื่อ......................................................<br/>
-                (......................................................)<br/>
-                เจ้าหน้าที่ตรวจสอบเอกสาร
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div style="font-size: 11.5px; margin-top: 6px; line-height: 1.45;">
-        <strong>หมายเหตุ การกรอกเอกสารในข้อที่ 2 ใบมอบตัวนักเรียน :</strong>
-        1. คำนำหน้าบิดา, มารดา, ผู้ปกครอง กรณีที่มียศให้เขียนยศเต็ม ไม่ใช้อักษรย่อ
-        2. นักเรียนต้องทราบหมู่เลือดก่อนมอบตัว
-      </div>
-
-      <table class="a4-table" style="margin-top: 6px;">
-        <thead>
-          <tr>
-            <th style="width: 33.3%; text-align: center;">1. จุดตรวจรับเอกสาร</th>
-            <th style="width: 33.3%; text-align: center;">2. จุดบันทึกข้อมูล</th>
-            <th style="width: 33.3%; text-align: center;">3. จุดงานอนามัยโรงเรียน</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr style="height: 82px; text-align: center; vertical-align: bottom;">
-            <td style="padding-bottom: 6px;">
-              ลงชื่อ.........................................<br/>
-              (.........................................)<br/>
-              ผู้รับรองเอกสาร
-            </td>
-            <td style="padding-bottom: 6px;">
-              ลงชื่อ.........................................<br/>
-              (.........................................)<br/>
-              ผู้รับรองการกรอกข้อมูล
-            </td>
-            <td style="padding-bottom: 6px;">
-              ลงชื่อ.........................................<br/>
-              (.........................................)<br/>
-              ผู้ตรวจสุขภาพนักเรียน
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  `;
-
-  // แผ่นที่ 2: ใบมอบตัวนักเรียน
-  const page2EnrollmentForm = `
-    <div class="a4-sheet" style="font-size: 12.8px; line-height: 1.56;">
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px;">
-        <div style="width: 110px;">
-          ${SCHOOL_LOGO_HTML}
-        </div>
-        <div style="text-align: center; flex: 1;">
-          <div style="font-size: 16px; font-weight: bold;">ใบมอบตัวนักเรียน</div>
-          <div style="font-size: 14.5px; font-weight: bold;">ปีการศึกษา 2570 โรงเรียนภัทรญาณวิทยา</div>
-          <div style="font-size: 13px;">
-            เข้าศึกษาต่อระดับชั้นมัธยมศึกษาปีที่ ${valOrBlank(isM4 ? '4' : '1', 30)}
-            แผนการเรียน ${valOrBlank(r.plan1, 145, true)}
-          </div>
-          <div style="font-size: 12.5px;">
-            เลขประจำตัวนักเรียน ${valOrBlank(r.oldStudentId, 95)}
-            ชั้น ม.${valOrBlank(isM4 ? '4' : '1', 25)}/......... เลขที่.........
-          </div>
-        </div>
-        <div style="width: 25mm; height: 31mm; border: 1px solid #000; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11px;">
-          ติดรูปถ่าย<br/>ชุดนักเรียน<br/>ขนาด 1 นิ้ว
-        </div>
-      </div>
-
-      <div>
-        <strong>1. ข้อมูลนักเรียน</strong>
-        ชื่อ - สกุล ${valOrBlank(fullName, 185, true)} ชื่อเล่น ${valOrBlank(r.nickName, 60)}
-        เพศ ${chkBox(r.gender === 'ชาย')} ชาย ${chkBox(r.gender === 'หญิง')} หญิง
-      </div>
-      <div>
-        เลขประจำตัวประชาชน ${valOrBlank(r.idNumber, 130)}
-        เกิดวันที่ ${valOrBlank(bd.day, 25)} เดือน ${valOrBlank(bd.month, 60)} พ.ศ. ${valOrBlank(bd.year, 40)} อายุ ${valOrBlank(r.age, 25)} ปี
-      </div>
-      <div>
-        เชื้อชาติ ${valOrBlank(r.race, 45)} สัญชาติ ${valOrBlank(r.nationality, 45)} ศาสนา ${valOrBlank(r.religion, 45)}
-        หมู่เลือด ${valOrBlank(r.bloodGroup, 35)} น้ำหนัก ${valOrBlank(r.weight, 35)} กก. ส่วนสูง ${valOrBlank(r.height, 35)} ซม.
-      </div>
-      <div>
-        ความพิการ ${chkBox(r.disabilityStatus !== 'มี')} ไม่มี ${chkBox(r.disabilityStatus === 'มี')} มี (ระบุ ${valOrBlank(r.disabilityType, 120)})
-        ความสามารถพิเศษ ${valOrBlank(r.specialSkill, 120)}
-      </div>
-      <div>
-        จบการศึกษาชั้น ${isM4 ? 'ม.3' : 'ป.6'} จากโรงเรียน ${valOrBlank(r.oldSchool, 175, true)} จังหวัด ${valOrBlank(r.oldSchoolProvince, 80)}
-        เบอร์โทรนักเรียน ${valOrBlank(r.phone, 95)}
-      </div>
-
-      <div style="margin-top: 3px;">
-        <strong>2. สถานที่เกิดตามสูติบัตร</strong>
-        โรงพยาบาล/สถานที่เกิด ${valOrBlank(r.birthHospital, 175, true)}
-        ตำบล ${valOrBlank(r.birthSubDistrict, 75)} อำเภอ ${valOrBlank(r.birthDistrict, 75)} จังหวัด ${valOrBlank(r.birthProvince, 75)}
-      </div>
-
-      <div style="margin-top: 3px;">
-        <strong>3. ที่อยู่ตามทะเบียนบ้าน</strong>
-        รหัสประจำบ้าน ${valOrBlank(r.houseCode, 105)} ชื่อหมู่บ้าน ${valOrBlank(r.villageName, 90)}
-        บ้านเลขที่ ${valOrBlank(r.regHouseNo, 45)} หมู่ที่ ${valOrBlank(r.regMoo, 28)}
-      </div>
-      <div>
-        ซอย ${valOrBlank(r.regSoi, 65)} ถนน ${valOrBlank(r.regRoad, 75)} ตำบล ${valOrBlank(r.regSubDistrict, 75)}
-        อำเภอ ${valOrBlank(r.regDistrict, 75)} จังหวัด ${valOrBlank(r.regProvince, 75)} รหัสไปรษณีย์ ${valOrBlank(r.regZipcode, 48)}
-      </div>
-
-      <div style="margin-top: 3px;">
-        <strong>4. ที่อยู่ปัจจุบันที่ติดต่อได้สะดวก</strong>
-        บ้านเลขที่ ${valOrBlank(r.curHouseNo, 45)} หมู่ที่ ${valOrBlank(r.curMoo, 28)} ซอย ${valOrBlank(r.curSoi, 65)} ถนน ${valOrBlank(r.curRoad, 75)}
-      </div>
-      <div>
-        ตำบล ${valOrBlank(r.curSubDistrict, 75)} อำเภอ ${valOrBlank(r.curDistrict, 75)} จังหวัด ${valOrBlank(r.curProvince, 75)} รหัสไปรษณีย์ ${valOrBlank(r.curZipcode, 48)}
-      </div>
-      <div>
-        ระยะทางมาโรงเรียน ${valOrBlank(r.distanceKm, 35)} กม. เดินทางโดย ${valOrBlank(r.transportMode, 95)}
-        ค่าเดินทาง ${chkBox(r.transportCostType !== 'เสียค่าเดินทาง')} ฟรี ${chkBox(r.transportCostType === 'เสียค่าเดินทาง')} วันละ ${valOrBlank(r.transportCostAmount, 35)} บาท
-      </div>
-      <div>
-        มีพี่น้องรวม ${valOrBlank(r.siblingTotal, 25)} คน (พี่ชาย ${valOrBlank(r.siblingBrothers, 20)} พี่สาว ${valOrBlank(r.siblingSisters, 20)} น้องชาย ${valOrBlank(r.siblingYoungerBrothers, 20)} น้องสาว ${valOrBlank(r.siblingYoungerSisters, 20)})
-        เรียนที่ รร.นี้ ${valOrBlank(r.siblingInSchool, 20)} คน
-        พักอาศัยอยู่กับ ${valOrBlank(r.liveWith === 'อื่นๆ' ? r.liveWithOther : r.liveWith, 80)}
-      </div>
-
-      <div style="margin-top: 3px;">
-        <strong>5. ข้อมูลบิดาผู้ให้กำเนิด</strong>
-        ชื่อ - สกุล ${valOrBlank(fatherFullName, 175, true)} เลขบัตรประชาชน ${valOrBlank(r.fatherIdCard, 120)} หมู่เลือด ${valOrBlank(r.fatherBlood, 28)}
-      </div>
-      <div>
-        อาชีพ ${valOrBlank(r.fatherJob, 95)} สถานที่ทำงาน ${valOrBlank(r.fatherWorkplace, 115)} รายได้ ${valOrBlank(r.fatherIncome, 55)} บาท/เดือน โทร ${valOrBlank(r.fatherPhone, 85)}
-      </div>
-
-      <div style="margin-top: 3px;">
-        <strong>6. ข้อมูลมารดาผู้ให้กำเนิด</strong>
-        ชื่อ - สกุล ${valOrBlank(motherFullName, 175, true)} เลขบัตรประชาชน ${valOrBlank(r.motherIdCard, 120)} หมู่เลือด ${valOrBlank(r.motherBlood, 28)}
-      </div>
-      <div>
-        อาชีพ ${valOrBlank(r.motherJob, 95)} สถานที่ทำงาน ${valOrBlank(r.motherWorkplace, 115)} รายได้ ${valOrBlank(r.motherIncome, 55)} บาท/เดือน โทร ${valOrBlank(r.motherPhone, 85)}
-      </div>
-      <div>
-        รายได้รวมบิดา-มารดา ${valOrBlank(r.parentsTotalIncome, 65)} บาท/เดือน
-        สถานภาพ: ${chkBox(hasStatus('มีทะเบียนสมรส'))} อยู่ด้วยกัน(จดทะเบียน) ${chkBox(hasStatus('ไม่มีทะเบียนสมรส'))} อยู่ด้วยกัน(ไม่จดทะเบียน)
-        ${chkBox(hasStatus('หย่าร้าง'))} หย่าร้าง ${chkBox(hasStatus('แยกกันอยู่'))} แยกกันอยู่
-      </div>
-
-      <div style="margin-top: 3px;">
-        <strong>7. ข้อมูลผู้ปกครอง (ผู้ทำใบมอบตัว)</strong>
-        ชื่อ - สกุล ${valOrBlank(guardianFullName, 170, true)} ความสัมพันธ์เป็น ${valOrBlank(r.guardianRel, 65)} เลขบัตร ${valOrBlank(r.guardianIdCard, 115)}
-      </div>
-      <div>
-        อาชีพ ${valOrBlank(r.guardianJob, 100)} รายได้ ${valOrBlank(r.guardianIncome, 55)} บาท/เดือน เบอร์โทรติดต่อสะดวก ${valOrBlank(r.guardianPhone, 95)}
-      </div>
-
-      <div style="margin-top: 6px; text-indent: 24px; font-size: 12.2px;">
-        ข้าพเจ้าขอรับรองว่าข้อความข้างต้นเป็นความจริงทุกประการ และยินดีปฏิบัติตามระเบียบข้อบังคับของโรงเรียนภัทรญาณวิทยาทุกประการ
-      </div>
-
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; text-align: center;">
-        <div>
-          <div>ลงชื่อ......................................................นักเรียน</div>
-          <div>(${valOrBlank(fullName, 155)})</div>
-        </div>
-        <div>
-          <div>ลงชื่อ......................................................ผู้ปกครอง</div>
-          <div>(${valOrBlank(guardianFullName, 155)})</div>
-        </div>
+      <div style="position:absolute; bottom:10mm; right:14mm; font-size:11px; color:#475569;">
+        ชุดเอกสารมอบตัว แผ่นที่ 1 / 3 — โรงเรียนภัทรญาณวิทยา
       </div>
     </div>
   `;
 
-  return page1Summary + page2EnrollmentForm;
+  // แผ่นที่ 2: แบบกรอกประวัตินักเรียนรายบุคคล (ระบบ DMC / งานทะเบียน)
+  const enrollPage2 = `
+    <div class="a4-sheet" style="font-size:13px; line-height:1.48; position:relative;">
+      <div style="display:flex; justify-content:space-between; border-bottom:2px solid #000; padding-bottom:6px; margin-bottom:10px;">
+        <div>
+          <div style="font-size:16px; font-weight:700;">แบบบันทึกประวัตินักเรียนรายบุคคล (สำหรับระบบฐานข้อมูล DMC และงานทะเบียน)</div>
+          <div style="font-size:13px;">โรงเรียนภัทรญาณวิทยา ปีการศึกษา 2570 — ระดับชั้น ${levelLabel}</div>
+        </div>
+        <div style="text-align:right; font-size:12px;">
+          <div><strong>ผู้สมัคร:</strong> ${fullName}</div>
+          <div><strong>ลำดับที่:</strong> ${r.appNo || '-'}</div>
+        </div>
+      </div>
+
+      <div style="font-weight:700; background:#f1f5f9; border:1px solid #000; padding:3px 8px; margin-bottom:6px;">
+        ตอนที่ 1 ข้อมูลการเกิดและข้อมูลสุขภาพพื้นฐาน
+      </div>
+      <div style="padding:0 4px; margin-bottom:8px;">
+        <div>
+          สถานที่เกิดตามสูติบัตร: โรงพยาบาล/สถานที่เกิด ${pDot(r.birthHospital || '-', 230, true)}
+          ตำบล/แขวง ${pDot(r.birthSubDistrict || '-', 110)}
+        </div>
+        <div style="margin-top:4px;">
+          อำเภอ/เขต ${pDot(r.birthDistrict || '-', 125)}
+          จังหวัด ${pDot(r.birthProvince || '-', 125)}
+          ความพิการ/ความต้องการพิเศษ: ${pChk(r.disabilityStatus === 'ไม่มี' || !r.disabilityStatus)} ไม่มี &nbsp; ${pChk(r.disabilityStatus === 'มี')} มี (${r.disabilityType || '-'})
+        </div>
+        <div style="margin-top:4px;">
+          ความสามารถพิเศษ ${pDot(r.specialSkill || '-', 230, true)}
+          โทรศัพท์มือถือของนักเรียน ${pDot(pPhone(r.phone), 130)}
+        </div>
+      </div>
+
+      <div style="font-weight:700; background:#f1f5f9; border:1px solid #000; padding:3px 8px; margin-bottom:6px;">
+        ตอนที่ 2 ข้อมูลที่อยู่ตามทะเบียนบ้าน ที่อยู่ปัจจุบัน และการเดินทางมาโรงเรียน
+      </div>
+      <div style="padding:0 4px; margin-bottom:8px;">
+        <div>
+          <strong>รหัสประจำบ้าน (11 หลัก ตามสำเนาทะเบียนบ้าน):</strong> ${pDot(r.houseCode || '-', 155)}
+          ชื่อหมู่บ้าน/อาคาร ${pDot(r.villageName || r.houseName || '-', 170, true)}
+        </div>
+        <div style="margin-top:4px;">
+          <strong>ที่อยู่ตามทะเบียนบ้าน:</strong> บ้านเลขที่ ${pDot(r.regHouseNo, 60)} หมู่ที่ ${pDot(r.regMoo, 35)} ซอย ${pDot(r.regSoi || '-', 80)} ถนน ${pDot(r.regRoad || '-', 95)}
+        </div>
+        <div style="margin-top:4px;">
+          ตำบล/แขวง ${pDot(r.regSubDistrict, 120)} อำเภอ/เขต ${pDot(r.regDistrict, 120)} จังหวัด ${pDot(r.regProvince, 120)} รหัสไปรษณีย์ ${pDot(r.regZipcode, 65)}
+        </div>
+        <div style="margin-top:5px;">
+          <strong>ที่อยู่ปัจจุบันที่พักอาศัย:</strong> บ้านเลขที่ ${pDot(r.curHouseNo, 60)} หมู่ที่ ${pDot(r.curMoo, 35)} ซอย ${pDot(r.curSoi || '-', 80)} ถนน ${pDot(r.curRoad || '-', 95)}
+        </div>
+        <div style="margin-top:4px;">
+          ตำบล/แขวง ${pDot(r.curSubDistrict, 120)} อำเภอ/เขต ${pDot(r.curDistrict, 120)} จังหวัด ${pDot(r.curProvince, 120)} รหัสไปรษณีย์ ${pDot(r.curZipcode, 65)}
+        </div>
+        <div style="margin-top:5px;">
+          <strong>การเดินทางมาโรงเรียน:</strong> ระยะทางจากบ้านถึงโรงเรียน ${pDot(r.distanceKm || '-', 50)} กม.
+          พาหนะที่ใช้เดินทาง ${pDot(r.transportMode || '-', 140)}
+          ค่าเดินทาง ${pDot(r.transportCostType === 'เสียค่าเดินทาง' ? `${r.transportCostAmount || 0} บาท/วัน` : 'ฟรี', 95)}
+        </div>
+        <div style="margin-top:4px;">
+          <strong>ขณะเรียนพักอาศัยอยู่กับ:</strong> ${pDot(r.liveWith === 'อื่นๆ' ? (r.liveWithOther || 'อื่นๆ') : (r.liveWith || 'บิดา-มารดา'), 180)}
+          &nbsp;&nbsp;<strong>จำนวนพี่น้องร่วมบิดามารดา:</strong> พี่ชาย ${r.siblingBrothers || 0} คน, พี่สาว ${r.siblingSisters || 0} คน, น้องชาย ${r.siblingYoungerBrothers || 0} คน, น้องสาว ${r.siblingYoungerSisters || 0} คน (รวม ${r.siblingTotal || 0} คน / เรียนที่โรงเรียนนี้ ${r.siblingInSchool || 0} คน)
+        </div>
+      </div>
+
+      <div style="font-weight:700; background:#f1f5f9; border:1px solid #000; padding:3px 8px; margin-bottom:6px;">
+        ตอนที่ 3 ข้อมูลบิดา มารดา และผู้ปกครอง (ข้อมูลครบถ้วนตามทะเบียนราษฎร์)
+      </div>
+      <div style="padding:0 4px;">
+        <div>
+          <strong>1. บิดา:</strong> ชื่อ-สกุล ${pDot(fatherFullName, 210, true)}
+          เลขบัตรประชาชน ${pDot(pFormatId(r.fatherIdCard) || '-', 155)}
+          หมู่เลือด ${pDot(r.fatherBlood || '-', 40)}
+        </div>
+        <div style="margin-top:4px;">
+          อาชีพ ${pDot(r.fatherJob || '-', 140)}
+          สถานที่ทำงาน ${pDot(r.fatherWorkplace || '-', 145)}
+          รายได้/เดือน ${pDot(r.fatherIncome ? Number(r.fatherIncome).toLocaleString() : '0', 70)} บาท
+          โทร ${pDot(pPhone(r.fatherPhone) || '-', 105)}
+        </div>
+
+        <div style="margin-top:8px;">
+          <strong>2. มารดา:</strong> ชื่อ-สกุล ${pDot(motherFullName, 205, true)}
+          เลขบัตรประชาชน ${pDot(pFormatId(r.motherIdCard) || '-', 155)}
+          หมู่เลือด ${pDot(r.motherBlood || '-', 40)}
+        </div>
+        <div style="margin-top:4px;">
+          อาชีพ ${pDot(r.motherJob || '-', 140)}
+          สถานที่ทำงาน ${pDot(r.motherWorkplace || '-', 145)}
+          รายได้/เดือน ${pDot(r.motherIncome ? Number(r.motherIncome).toLocaleString() : '0', 70)} บาท
+          โทร ${pDot(pPhone(r.motherPhone) || '-', 105)}
+        </div>
+
+        <div style="margin-top:6px;">
+          <strong>รายได้รวมของบิดา - มารดา:</strong> ${pDot(r.parentsTotalIncome ? Number(r.parentsTotalIncome).toLocaleString() : '0', 95)} บาท/เดือน
+        </div>
+
+        <div style="margin-top:6px;">
+          <strong>3. สถานภาพบิดา - มารดา:</strong>
+          &nbsp;${pChk(hasStatus('อยู่ด้วยกัน (มีทะเบียนสมรส)'))} อยู่ด้วยกัน (มีทะเบียนสมรส)
+          &nbsp;&nbsp;${pChk(hasStatus('อยู่ด้วยกัน (ไม่มีทะเบียนสมรส)'))} อยู่ด้วยกัน (ไม่มีทะเบียนสมรส)
+          &nbsp;&nbsp;${pChk(hasStatus('หย่าร้าง'))} หย่าร้าง
+          &nbsp;&nbsp;${pChk(hasStatus('แยกกันอยู่'))} แยกกันอยู่
+          <div style="margin-top:3px; padding-left:18px;">
+            ${pChk(hasStatus('บิดาถึงแก่กรรม'))} บิดาถึงแก่กรรม
+            &nbsp;&nbsp;${pChk(hasStatus('มารดาถึงแก่กรรม'))} มารดาถึงแก่กรรม
+            &nbsp;&nbsp;${pChk(hasStatus('บิดาสมรสใหม่'))} บิดาสมรสใหม่
+            &nbsp;&nbsp;${pChk(hasStatus('มารดาสมรสใหม่'))} มารดาสมรสใหม่
+            &nbsp;&nbsp;${pChk(hasStatus('อื่นๆ'))} อื่นๆ ${pDot(r.parentsStatusOther || '', 110, true)}
+          </div>
+        </div>
+
+        <div style="margin-top:8px;">
+          <strong>4. ผู้ปกครองที่ดูแลนักเรียน:</strong> ชื่อ-สกุล ${pDot(guardianFullName, 205, true)}
+          ความสัมพันธ์ ${pDot(r.guardianRel, 80)}
+          หมู่เลือด ${pDot(r.guardianBlood || '-', 40)}
+        </div>
+        <div style="margin-top:4px;">
+          เลขบัตรประชาชน ${pDot(pFormatId(r.guardianIdCard) || '-', 155)}
+          อาชีพ ${pDot(r.guardianJob || '-', 135)}
+          รายได้/เดือน ${pDot(r.guardianIncome ? Number(r.guardianIncome).toLocaleString() : '0', 70)} บาท
+          โทร ${pDot(pPhone(r.guardianPhone), 105)}
+        </div>
+
+        <div style="text-align:right; margin-top:20px;">
+          <div>ลงชื่อ ............................................................ ผู้ปกครองผู้ให้ข้อมูล</div>
+          <div style="margin-top:3px; padding-right:36px;">(${guardianFullName})</div>
+        </div>
+      </div>
+
+      <div style="position:absolute; bottom:10mm; right:14mm; font-size:11px; color:#475569;">
+        ชุดเอกสารมอบตัว แผ่นที่ 2 / 3 — โรงเรียนภัทรญาณวิทยา
+      </div>
+    </div>
+  `;
+
+  // แผ่นที่ 3: บันทึกข้อตกลงความร่วมมือและรายการตรวจสอบหลักฐานวันมอบตัว
+  const enrollPage3 = `
+    <div class="a4-sheet" style="font-size:13.2px; line-height:1.5; position:relative;">
+      <div style="border-bottom:2px solid #000; padding-bottom:6px; margin-bottom:10px; text-align:center;">
+        <div style="font-size:16.5px; font-weight:700;">บันทึกข้อตกลงความร่วมมือระหว่างผู้ปกครองกับโรงเรียน และรายการตรวจหลักฐานมอบตัว</div>
+        <div style="font-size:13.5px; font-weight:600;">โรงเรียนภัทรญาณวิทยา อำเภอนครชัยศรี จังหวัดนครปฐม ปีการศึกษา 2570</div>
+      </div>
+
+      <div style="margin-bottom:8px;">
+        <strong>ชื่อ - นามสกุล นักเรียน:</strong> ${pDot(fullName, 235, true)}
+        <strong>ระดับชั้น:</strong> ${levelLabel}
+        <strong>แผนการเรียน:</strong> ${pDot(r.plan1 || '-', 180, true)}
+      </div>
+
+      <div style="border:1px solid #000; padding:10px 14px; margin-bottom:12px;">
+        <div style="font-weight:700; margin-bottom:6px; text-decoration:underline;">ข้อตกลงความร่วมมือในการดูแลช่วยเหลือนักเรียน:</div>
+        <ol style="margin:0; padding-left:20px; space-y:4px;">
+          <li><strong>ด้านการมาเรียนและเวลาเรียน:</strong> ผู้ปกครองจะกำกับดูแลให้นักเรียนมาโรงเรียนทันเวลาเข้าแถวเคารพธงชาติ (ก่อนเวลา 07.50 น.) และแจ้งครูที่ปรึกษาทุกครั้งหากนักเรียนมีความจำเป็นต้องลาเรียน</li>
+          <li><strong>ด้านการแต่งกายและทรงผม:</strong> นักเรียนต้องแต่งกายด้วยเครื่องแบบนักเรียนโรงเรียนภัทรญาณวิทยา และไว้ทรงผมให้ถูกต้องตามระเบียบของโรงเรียนอย่างเคร่งครัด</li>
+          <li><strong>ด้านพฤติกรรมและความปลอดภัย:</strong> นักเรียนต้องไม่เกี่ยวข้องกับสารเสพติด บุหรี่ บุหรี่ไฟฟ้า การพนัน การทะเลาะวิวาท หรือพกพาอาวุธและสิ่งผิดกฎหมายทุกชนิด รวมถึงปฏิบัติตามกฎจราจรเมื่อขับขี่ยานพาหนะมาโรงเรียน</li>
+          <li><strong>ด้านการใช้เครื่องมือสื่อสาร:</strong> นักเรียนต้องปฏิบัติตามข้อตกลงการใช้โทรศัพท์มือถือในห้องเรียนและในสถานศึกษาของโรงเรียน</li>
+          <li><strong>ด้านการประสานงานร่วมกัน:</strong> ผู้ปกครองยินดีเข้าร่วมประชุมผู้ปกครอง และให้ความร่วมมือกับครูที่ปรึกษาและฝ่ายบริหารงานกิจการนักเรียนในการดูแลช่วยเหลือนักเรียน</li>
+        </ol>
+
+        <div style="display:flex; justify-content:space-around; text-align:center; margin-top:20px;">
+          <div>
+            <div>ลงชื่อ ............................................................ ผู้ปกครอง</div>
+            <div style="margin-top:3px;">(${guardianFullName})</div>
+          </div>
+          <div>
+            <div>ลงชื่อ ............................................................ นักเรียน</div>
+            <div style="margin-top:3px;">(${fullName})</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="font-weight:700; background:#f1f5f9; border:1px solid #000; padding:4px 8px; margin-bottom:6px;">
+        รายการตรวจสอบเอกสารหลักฐานวันมอบตัว (สำหรับเจ้าหน้าที่ตรวจสอบ)
+      </div>
+      <table class="a4-table" style="font-size:12.5px;">
+        <tr style="background:#f8fafc;">
+          <th style="padding:5px; width:45px;">ที่</th>
+          <th style="padding:5px; text-align:left; padding-left:10px;">รายการเอกสารหลักฐานประกอบการมอบตัว</th>
+          <th style="padding:5px; width:75px;">มีครบ</th>
+          <th style="padding:5px; width:75px;">ขาดส่ง</th>
+          <th style="padding:5px; width:130px;">หมายเหตุ</th>
+        </tr>
+        <tr>
+          <td style="padding:5px; text-align:center;">1</td>
+          <td style="padding:5px 10px;">ใบมอบตัวนักเรียน และแบบประวัตินักเรียน (ติดรูปถ่าย 1.5 นิ้ว)</td>
+          <td style="padding:5px; text-align:center;">[ &nbsp; ]</td>
+          <td style="padding:5px; text-align:center;">[ &nbsp; ]</td>
+          <td style="padding:5px;">&nbsp;</td>
+        </tr>
+        <tr>
+          <td style="padding:5px; text-align:center;">2</td>
+          <td style="padding:5px 10px;">สำเนาระเบียนแสดงผลการเรียน (ปพ.1) ฉบับสำเร็จการศึกษา จำนวน 1 ฉบับ</td>
+          <td style="padding:5px; text-align:center;">[ &nbsp; ]</td>
+          <td style="padding:5px; text-align:center;">[ &nbsp; ]</td>
+          <td style="padding:5px;">&nbsp;</td>
+        </tr>
+        <tr>
+          <td style="padding:5px; text-align:center;">3</td>
+          <td style="padding:5px 10px;">สำเนาทะเบียนบ้านของนักเรียน (แสดงหน้าบ้านเลขที่และชื่อนักเรียน)</td>
+          <td style="padding:5px; text-align:center;">[ &nbsp; ]</td>
+          <td style="padding:5px; text-align:center;">[ &nbsp; ]</td>
+          <td style="padding:5px;">&nbsp;</td>
+        </tr>
+        <tr>
+          <td style="padding:5px; text-align:center;">4</td>
+          <td style="padding:5px 10px;">สำเนาทะเบียนบ้านของบิดา และมารดา (หรือผู้ปกครอง)</td>
+          <td style="padding:5px; text-align:center;">[ &nbsp; ]</td>
+          <td style="padding:5px; text-align:center;">[ &nbsp; ]</td>
+          <td style="padding:5px;">&nbsp;</td>
+        </tr>
+        <tr>
+          <td style="padding:5px; text-align:center;">5</td>
+          <td style="padding:5px 10px;">สำเนาบัตรประจำตัวประชาชนของนักเรียน บิดา มารดา และผู้ปกครอง</td>
+          <td style="padding:5px; text-align:center;">[ &nbsp; ]</td>
+          <td style="padding:5px; text-align:center;">[ &nbsp; ]</td>
+          <td style="padding:5px;">&nbsp;</td>
+        </tr>
+        <tr>
+          <td style="padding:5px; text-align:center;">6</td>
+          <td style="padding:5px 10px;">สำเนาสูติบัตรของนักเรียน (ใช้ตรวจสอบสถานที่เกิดและชื่อบิดา-มารดา)</td>
+          <td style="padding:5px; text-align:center;">[ &nbsp; ]</td>
+          <td style="padding:5px; text-align:center;">[ &nbsp; ]</td>
+          <td style="padding:5px;">&nbsp;</td>
+        </tr>
+        <tr>
+          <td style="padding:5px; text-align:center;">7</td>
+          <td style="padding:5px 10px;">หลักฐานอื่นๆ (เช่น ใบเปลี่ยนชื่อ-สกุล / บัตรประจำตัวคนพิการ กรณีเงื่อนไขพิเศษ)</td>
+          <td style="padding:5px; text-align:center;">[ &nbsp; ]</td>
+          <td style="padding:5px; text-align:center;">[ &nbsp; ]</td>
+          <td style="padding:5px;">&nbsp;</td>
+        </tr>
+      </table>
+
+      <div style="text-align:right; margin-top:20px;">
+        <div>ลงชื่อ ............................................................ เจ้าหน้าที่ตรวจหลักฐานการมอบตัว</div>
+        <div style="margin-top:3px; padding-right:48px;">(............................................................)</div>
+        <div style="margin-top:3px; padding-right:42px;">วันที่ .......... / .................... / 2570</div>
+      </div>
+
+      <div style="position:absolute; bottom:10mm; right:14mm; font-size:11px; color:#475569;">
+        ชุดเอกสารมอบตัว แผ่นที่ 3 / 3 — โรงเรียนภัทรญาณวิทยา
+      </div>
+    </div>
+  `;
+
+  return enrollPage1 + enrollPage2 + enrollPage3;
 }
