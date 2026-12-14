@@ -1,6 +1,6 @@
 /**
  * ระบบรับสมัครนักเรียน Online ปีการศึกษา 2570 - โรงเรียนภัทรญาณวิทยา
- * อัปเดต: โหลดข้อมูล 77 จังหวัด 928 อำเภอ 7,436 ตำบล + รหัสไปรษณีย์ครบทุกจังหวัด (v2/v3 API)
+ * อัปเดต: โหลดสถานะเปิด-ปิดหน้าแรกทันที (Cache Config), โหลดข้อมูล 77 จังหวัดครบทุกช่อง, เติมเลข 0 หน้าเบอร์โทร/เลขบัตรอัตโนมัติ
  */
 
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzP17ytiivgnmxrmRcW0Yoc_IedwKfGGvWnBeRZl4JY7xJsKyxlvL2l_ENgs3GBU0kL-g/exec';
@@ -259,17 +259,25 @@ function normalizeRecordPhones(rec) {
 }
 
 // ================= เริ่มต้นระบบ =================
-document.addEventListener('DOMContentLoaded', async () => {
+document.addEventListener('DOMContentLoaded', () => {
+  // โหลดสถานะล่าสุดที่เคยจำไว้ในเครื่องมาแสดงทันที (ถ้ามี)
+  try {
+    const cachedCfg = localStorage.getItem('py70_cached_config');
+    if (cachedCfg) state.config = JSON.parse(cachedCfg);
+  } catch (e) {}
+
   initBirthDateDropdowns();
   initStandardDropdowns();
   initHospitalDropdown();
   initM1SchoolDropdown();
   initAutoSaveListeners();
+
+  // วาดเมนูทันที และยิงดึงสถานะล่าสุดจาก Google Sheets พร้อมกันโดยไม่ต้องรอโหลดจังหวัด
   renderPortalMenus();
-  initAllGeoSelects();
-  await loadThaiGeoData();
-  refreshGeoDropdownsAfterLoad();
   fetchRemoteConfig();
+
+  initAllGeoSelects();
+  loadThaiGeoData().then(() => refreshGeoDropdownsAfterLoad());
 });
 
 function showLoading(show, text = 'กำลังเชื่อมต่อฐานข้อมูล...') {
@@ -500,22 +508,35 @@ async function fetchRemoteConfig() {
     const json = await res.json();
     if (json.status === 'SUCCESS' && json.config) {
       state.config = json.config;
+      try {
+        localStorage.setItem('py70_cached_config', JSON.stringify(json.config));
+      } catch (e) {}
       renderPortalMenus();
     }
   } catch (e) {
     console.warn('ใช้ค่าตั้งต้น Config:', e);
+    renderPortalMenus(true);
   }
 }
 
-function renderPortalMenus() {
+function renderPortalMenus(isFallback = false) {
   const container = document.getElementById('portal-menu-list');
   container.innerHTML = '';
+  const hasConfig = Object.keys(state.config).length > 0;
 
   ADMISSION_MENUS.forEach((menu, idx) => {
     const cfg = state.config[menu.key] || {};
     const status = cfg.status || menu.defaultStatus;
     const period = cfg.periodText || menu.defaultPeriod;
     const isOpen = status === 'OPEN';
+
+    let badgeText = isOpen ? 'เปิดรับสมัคร' : 'ปิดรับสมัคร / ดูข้อมูล';
+    let badgeClass = isOpen ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500';
+
+    if (!hasConfig && !isFallback) {
+      badgeText = 'กำลังตรวจสอบ...';
+      badgeClass = 'bg-amber-50 text-amber-700';
+    }
 
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -530,8 +551,8 @@ function renderPortalMenus() {
           <div class="text-xs text-slate-500 mt-0.5">${period}</div>
         </div>
       </div>
-      <span class="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold ${isOpen ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}">
-        ${isOpen ? 'เปิดรับสมัคร' : 'ปิดรับสมัคร / ดูข้อมูล'}
+      <span class="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold ${badgeClass}">
+        ${badgeText}
       </span>
     `;
     container.appendChild(btn);
@@ -1372,6 +1393,9 @@ async function submitApplicationForm(event) {
     return;
   }
 
+  const submitBtn = event.target.querySelector('button[type="submit"]');
+  if (submitBtn) submitBtn.disabled = true;
+
   const hospIdx = parseInt(document.getElementById('f-birthHospitalPreset').value, 10) || 0;
   const hospObj = BIRTH_HOSPITALS[hospIdx];
   const hasHospital = hospObj && hospObj.name !== '';
@@ -1526,5 +1550,7 @@ async function submitApplicationForm(event) {
   } catch (err) {
     showLoading(false);
     alert('เกิดข้อผิดพลาดในการบันทึกข้อมูล: ' + err.message);
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
   }
 }
