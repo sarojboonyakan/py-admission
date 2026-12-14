@@ -1,6 +1,6 @@
 /**
  * ระบบรับสมัครนักเรียน Online ปีการศึกษา 2570 - โรงเรียนภัทรญาณวิทยา
- * อัปเดต: ชุด Dropdown สำเร็จรูปป้องกันพิมพ์ผิด, Auto-Save Draft ในเครื่อง และปลดล็อกช่องฝั่งใบมอบตัว
+ * อัปเดต: Dropdown สำเร็จรูป, Auto-Save Draft ในเครื่อง และปลดล็อกช่องฝั่งใบมอบตัว
  */
 
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzP17ytiivgnmxrmRcW0Yoc_IedwKfGGvWnBeRZl4JY7xJsKyxlvL2l_ENgs3GBU0kL-g/exec';
@@ -43,7 +43,6 @@ const ADMISSION_MENUS = [
   }
 ];
 
-// รายการตัวเลือก Dropdown สำเร็จรูป
 const DROPDOWN_OPTIONS = {
   race: ['ไทย', 'จีน', 'เมียนมา', 'ลาว', 'กัมพูชา', 'อื่นๆ'],
   nationality: ['ไทย', 'เมียนมา', 'ลาว', 'กัมพูชา', 'จีน', 'อื่นๆ'],
@@ -358,7 +357,12 @@ function saveDraftToLocalStorage() {
   const key = getDraftStorageKey();
   if (!key) return;
   const form = document.getElementById('admission-form');
-  const draft = { savedAt: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }), fields: {}, radios: {}, checkboxes: {} };
+  const draft = {
+    savedAt: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }),
+    fields: {},
+    radios: {},
+    checkboxes: {}
+  };
 
   form.querySelectorAll('input[id], select[id]').forEach(el => {
     if (el.readOnly) return;
@@ -374,7 +378,7 @@ function saveDraftToLocalStorage() {
     if (checked) draft.radios[name] = checked.value;
   });
 
-  ['f-parentsStatus', 'f-docCheck'].forEach(name => {
+  ['f-parentsStatus'].forEach(name => {
     draft.checkboxes[name] = Array.from(form.querySelectorAll(`input[name="${name}"]:checked`)).map(c => c.value);
   });
 
@@ -399,7 +403,6 @@ function restoreDraftFromLocalStorage() {
     const draft = JSON.parse(raw);
     const f = draft.fields || {};
 
-    // กู้คืนภูมิศาสตร์ก่อนเพื่อให้ Dropdown อำเภอ/ตำบลพร้อมรับค่า
     if (f['f-regProvince']) setGeoValues('reg', f['f-regProvince'], f['f-regDistrict'], f['f-regSubDistrict']);
     if (f['f-curProvince']) setGeoValues('cur', f['f-curProvince'], f['f-curDistrict'], f['f-curSubDistrict']);
     if (f['f-birthProvince']) setGeoValues('birth', f['f-birthProvince'], f['f-birthDistrict'], f['f-birthSubDistrict']);
@@ -415,7 +418,6 @@ function restoreDraftFromLocalStorage() {
       }
     });
 
-    // อัปเดตสถานะช่องอื่นๆ และเกณฑ์คะแนน
     ['f-race', 'f-nationality', 'f-religion', 'f-fatherPrefix', 'f-motherPrefix', 'f-guardianPrefix', 'f-guardianRel', 'f-fatherJob', 'f-motherJob', 'f-guardianJob'].forEach(selId => {
       toggleOtherInput(selId, `${selId}Other`);
     });
@@ -729,7 +731,6 @@ function setupFormForCurrentSelection(record, skipDraftRestore = false) {
   populateSelectOptions('f-prefix', studentPrefixes, null, isM4 ? 'นาย' : 'เด็กชาย');
   syncGenderFromPrefix();
 
-  // เติมเลขบัตร + วันเกิด + อายุ
   document.getElementById('f-idNumber').value = state.gateIdNumber;
   const [y, m, d] = state.gateBirthDate.split('-');
   document.getElementById('f-birthDateDisplay').value = `${parseInt(d, 10)} ${THAI_MONTHS[parseInt(m, 10) - 1]} ${parseInt(y, 10) + 543}`;
@@ -737,7 +738,6 @@ function setupFormForCurrentSelection(record, skipDraftRestore = false) {
 
   initAllGeoSelects();
 
-  // แสดง/ซ่อนส่วนเฉพาะแต่ละรอบ และกำหนด required เฉพาะส่วนที่แสดง
   document.getElementById('m3-lookup-box').classList.toggle('hidden', !isQuota);
   document.getElementById('m3-room-row').classList.toggle('hidden', !isQuota);
   document.getElementById('m4-student-type-box').classList.toggle('hidden', !isM4 || isQuota);
@@ -769,7 +769,6 @@ function setupFormForCurrentSelection(record, skipDraftRestore = false) {
     populateFormFromRecord(record);
   }
 
-  // กู้คืนข้อมูลร่างที่กรอกค้างไว้ในเครื่อง (ถ้ามี)
   const restored = !skipDraftRestore && restoreDraftFromLocalStorage();
   document.getElementById('draft-restored-banner').classList.toggle('hidden', !restored);
 }
@@ -861,7 +860,6 @@ function onM4StudentTypeChange() {
   }
 }
 
-// ดึงประวัติ ม.3 เดิมจากมาสเตอร์ชีทผ่าน Apps Script
 async function fetchMasterM3Student() {
   const studentId = document.getElementById('f-oldStudentId').value.trim();
   if (!studentId) {
@@ -1252,7 +1250,6 @@ async function submitApplicationForm(event) {
   const serviceRadio = document.querySelector('input[name="f-serviceArea"]:checked');
 
   const statusChecked = Array.from(document.querySelectorAll('input[name="f-parentsStatus"]:checked')).map(c => c.value).join(', ');
-  const docsChecked = Array.from(document.querySelectorAll('input[name="f-docCheck"]:checked')).map(c => c.value).join(', ');
 
   const formData = {
     round: state.selectedMenu.key,
@@ -1361,7 +1358,7 @@ async function submitApplicationForm(event) {
     guardianIncome: document.getElementById('f-guardianIncome').value,
     guardianPhone: document.getElementById('f-guardianPhone').value.trim(),
     guardianBlood: '',
-    docChecklist: docsChecked,
+    docChecklist: '',
     docOther: '',
     staffRemark: ''
   };
@@ -1382,7 +1379,6 @@ async function submitApplicationForm(event) {
     showLoading(false);
 
     if (json.status === 'SUCCESS') {
-      // ล้างร่างในเบราว์เซอร์เมื่อส่งสำเร็จ
       const draftKey = getDraftStorageKey();
       if (draftKey) localStorage.removeItem(draftKey);
       document.getElementById('draft-restored-banner').classList.add('hidden');
