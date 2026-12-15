@@ -4,7 +4,13 @@
 
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzP17ytiivgnmxrmRcW0Yoc_IedwKfGGvWnBeRZl4JY7xJsKyxlvL2l_ENgs3GBU0kL-g/exec';
 
-// ตัวแปร state กลางเพื่อให้ print.js และ print-examcard.js ทำงานร่วมกันได้ทันที
+// ค่าคงที่สำรองเผื่อไฟล์ print-*.js เรียกใช้
+const THAI_MONTHS = [
+  'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+  'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+];
+
+// ตัวแปร state กลางเพื่อให้ไฟล์ print-*.js ทั้ง 5 ไฟล์ทำงานร่วมกันได้ทันที
 let state = {
   config: {},
   selectedMenu: null,
@@ -18,6 +24,14 @@ let adminState = {
   filteredRecords: [],
   editingRecord: null
 };
+
+function normalizePhoneStr(p) {
+  const digits = String(p || '').replace(/[^0-9]/g, '');
+  if (!digits) return '';
+  if (digits.length === 9 && /^[689]/.test(digits)) return '0' + digits;
+  if (digits.length === 8 && /^[23457]/.test(digits)) return '0' + digits;
+  return digits;
+}
 
 document.addEventListener('DOMContentLoaded', () => {
   if (adminState.token) {
@@ -131,7 +145,7 @@ function switchAdminTab(tabName) {
     document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
     const btn = document.getElementById(`tab-btn-${t}`);
     if (t === tabName) {
-      btn.className = 'tab-btn px-4 py-2 rounded-xl text-sm font-bold bg-pink-700 text-white cursor-pointer';
+      btn.className = 'tab-btn px-4 py-2 rounded-xl text-sm font-bold bg-pink-600 text-white cursor-pointer';
     } else {
       btn.className = 'tab-btn px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 cursor-pointer';
     }
@@ -255,16 +269,16 @@ function renderApplicantsTable(list) {
         </td>
         <td class="py-2.5 px-3">
           <div class="flex flex-wrap items-center justify-center gap-1">
-            <button type="button" onclick="openEditModalByIndex(${idx})" class="px-2.5 py-1 rounded-lg bg-pink-700 hover:bg-pink-800 text-white text-xs font-bold cursor-pointer" title="แก้ไขข้อมูล / ออกเลขสอบ">
+            <button type="button" onclick="openEditModalByIndex(${idx})" class="px-2.5 py-1 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer" title="แก้ไขข้อมูล / ออกเลขสอบ">
               ✏️ แก้ไข
             </button>
             <button type="button" onclick="adminPrintDoc(${idx}, 'application')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer" title="พิมพ์ใบสมัคร">
               ใบสมัคร
             </button>
-            <button type="button" onclick="adminPrintDoc(${idx}, 'examCard')" class="px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold cursor-pointer" title="พิมพ์บัตรประจำตัวสอบ">
+            <button type="button" onclick="adminPrintDoc(${idx}, 'examCard')" class="px-2 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 text-xs font-semibold cursor-pointer" title="พิมพ์บัตรประจำตัวสอบ">
               บัตรสอบ
             </button>
-            <button type="button" onclick="adminPrintDoc(${idx}, 'enrollment')" class="px-2 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 text-xs font-semibold cursor-pointer" title="พิมพ์ชุดมอบตัว 3 แผ่น">
+            <button type="button" onclick="adminPrintDoc(${idx}, 'enrollment')" class="px-2 py-1 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-xs font-semibold cursor-pointer" title="พิมพ์ชุดมอบตัว 3 แผ่น">
               มอบตัว
             </button>
           </div>
@@ -276,12 +290,20 @@ function renderApplicantsTable(list) {
 
 // ================= สั่งพิมพ์เอกสาร (รายคน & ยกห้อง) =================
 
+function setBatchPreviewButtonsVisible(visible) {
+  ['btn-preview-app', 'btn-preview-card', 'btn-preview-enroll'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('hidden', !visible);
+  });
+}
+
 function adminPrintDoc(filteredIndex, docType) {
   const rec = adminState.filteredRecords[filteredIndex];
   if (!rec) return;
   state.currentRecordForPrint = rec;
   state.existingRecord = rec;
   state.selectedMenu = { key: rec.round, subType: rec.subType || 'ทั่วไป' };
+  setBatchPreviewButtonsVisible(true);
   openPrintPreview(docType);
 }
 
@@ -295,7 +317,11 @@ function printBatchExamCardsFiltered() {
     return;
   }
   const target = document.getElementById('a4-render-target');
-  target.innerHTML = list.map(r => renderExamCardHTML(r)).join('');
+  target.innerHTML = list.map(r => {
+    state.selectedMenu = { key: r.round, subType: r.subType || 'ทั่วไป' };
+    return renderExamCardHTML(r);
+  }).join('');
+  setBatchPreviewButtonsVisible(false);
   document.getElementById('main-app').classList.add('hidden');
   document.getElementById('print-wrapper').classList.remove('hidden');
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -658,7 +684,7 @@ function exportFilteredToCSV() {
     const row = cols.map(c => {
       let v = r[c.key];
       if (['idNumber', 'phone', 'guardianPhone', 'officialNo'].includes(c.key) && v) {
-        return `"\t${v}"`; // ป้องกัน Excel ตัดเลข 0 หน้าหรือแปลงเลขบัตร 13 หลักเป็น E+12
+        return `"\t${v}"`;
       }
       return escapeCsv(v);
     });
