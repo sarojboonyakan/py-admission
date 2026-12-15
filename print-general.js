@@ -10,6 +10,13 @@ function gDot(val, minWidthPx = 65, alignLeft = false) {
   return `<span class="dotted-val ${alignLeft ? 'left' : ''}" style="min-width:${minWidthPx}px;">${text}</span>`;
 }
 
+function gFlexDot(val, alignLeft = false, minWidthPx = 45) {
+  const text = (val !== undefined && val !== null && String(val).trim() !== '')
+    ? String(val).trim()
+    : '&nbsp;';
+  return `<span style="flex:1; border-bottom:1px dotted #000; padding:0 4px; text-align:${alignLeft ? 'left' : 'center'}; line-height:1.25; font-weight:500; min-width:${minWidthPx}px; white-space:nowrap;">${text}</span>`;
+}
+
 function gChk(checked) {
   return `<span class="chk-box">${checked ? '✓' : '&nbsp;'}</span>`;
 }
@@ -20,6 +27,10 @@ function gPhone(p) {
   if (digits.length === 9 && /^[689]/.test(digits)) return '0' + digits;
   if (digits.length === 8 && /^[23457]/.test(digits)) return '0' + digits;
   return digits;
+}
+
+function gCleanDistrict(d) {
+  return String(d || '').replace(/^อำเภอ\s*/, '').trim();
 }
 
 function gFormatId(id) {
@@ -65,25 +76,29 @@ function renderGeneralApplicationHTML(r) {
   const pfx = String(r.prefix || '').trim();
   const isCreditBank = r.creditBank === 'ใช่' || r.creditBank === true;
 
-  const regAddrLine = [
-    r.regHouseNo ? `บ้านเลขที่ ${gDot(r.regHouseNo, 55)}` : `บ้านเลขที่ ${gDot('', 55)}`,
-    `หมู่ที่ ${gDot(r.regMoo || '-', 32)}`,
-    `ตำบล ${gDot(r.regSubDistrict, 110)}`,
-    `อำเภอ ${gDot(r.regDistrict, 110)}`,
-    `จังหวัด ${gDot(r.regProvince, 110)}`
-  ].join(' ');
+  const regAddrLine = `
+    <div style="display:flex; align-items:baseline; gap:4px; white-space:nowrap;">
+      <span>ที่อยู่ตามทะเบียนบ้าน บ้านเลขที่</span>${gDot(r.regHouseNo || '', 42)}
+      <span>หมู่ที่</span>${gDot(r.regMoo || '-', 24)}
+      <span>ตำบล</span>${gFlexDot(r.regSubDistrict, false, 65)}
+      <span>อำเภอ</span>${gFlexDot(gCleanDistrict(r.regDistrict), false, 65)}
+      <span>จังหวัด</span>${gFlexDot(r.regProvince, false, 65)}
+    </div>
+  `;
 
-  const curAddrLine = [
-    r.curHouseNo ? `บ้านเลขที่ ${gDot(r.curHouseNo, 55)}` : `บ้านเลขที่ ${gDot('', 55)}`,
-    `หมู่ที่ ${gDot(r.curMoo || '-', 32)}`,
-    `ตำบล ${gDot(r.curSubDistrict, 110)}`,
-    `อำเภอ ${gDot(r.curDistrict, 110)}`,
-    `จังหวัด ${gDot(r.curProvince, 110)}`
-  ].join(' ');
+  const curAddrLine = `
+    <div style="display:flex; align-items:baseline; gap:4px; white-space:nowrap;">
+      <span>ที่อยู่ที่ติดต่อได้สะดวก บ้านเลขที่</span>${gDot(r.curHouseNo || '', 42)}
+      <span>หมู่ที่</span>${gDot(r.curMoo || '-', 24)}
+      <span>ตำบล</span>${gFlexDot(r.curSubDistrict, false, 65)}
+      <span>อำเภอ</span>${gFlexDot(gCleanDistrict(r.curDistrict), false, 65)}
+      <span>จังหวัด</span>${gFlexDot(r.curProvince, false, 65)}
+    </div>
+  `;
 
   const levelHeading = isM4
-    ? 'เข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 4 โรงเรียนภัทรญาณวิทยา ปีการศึกษา 2570'
-    : 'เข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 1 โรงเรียนภัทรญาณวิทยา ปีการศึกษา 2570';
+    ? 'เข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 4 โรงเรียนภัทรญาณวิทยา <span style="white-space:nowrap;">ปีการศึกษา 2570</span>'
+    : 'เข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 1 โรงเรียนภัทรญาณวิทยา <span style="white-space:nowrap;">ปีการศึกษา 2570</span>';
 
   const typeHeading = isSpecial ? 'ใบสมัคร (ประเภทเงื่อนไขพิเศษ)' : 'ใบสมัคร (ประเภททั่วไป)';
 
@@ -188,13 +203,9 @@ function renderGeneralApplicationHTML(r) {
           &nbsp;&nbsp;โทรศัพท์ ${gDot(gPhone(r.guardianPhone), 195)}
         </div>
 
-        <div>
-          ที่อยู่ตามทะเบียนบ้าน ${regAddrLine}
-        </div>
+        ${regAddrLine}
 
-        <div>
-          ที่อยู่ที่ติดต่อได้สะดวก ${curAddrLine}
-        </div>
+        ${curAddrLine}
 
         <div>
           กำลังศึกษาหรือจบชั้น${isM4 ? 'มัธยมศึกษาปีที่ 3' : 'ประถมศึกษาปีที่ 6'}
@@ -204,25 +215,26 @@ function renderGeneralApplicationHTML(r) {
       </div>
 
       <!-- ส่วนข้อความสมัคร ผลการเรียน และเลือกแผนการเรียน -->
-      <div style="margin-top:6px; line-height:1.56;">
+      <div style="margin-top:6px; line-height:1.54;">
         ${!isM4 ? `
           <div style="text-indent:28px;">
             ข้าพเจ้าขอสมัครเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 1 โรงเรียนภัทรญาณวิทยา ปีการศึกษา 2570
           </div>
           ${!isSpecial ? `
-            <div>
-              โดยเลือกแผนการเรียน ดังนี้
-              &nbsp;&nbsp;${gChk(Boolean(r.plan1))} อันดับที่ 1 แผนการเรียน ${gDot(r.plan1 || '', 155, true)}
-              &nbsp;&nbsp;${gChk(Boolean(r.plan2))} อันดับที่ 2 แผนการเรียน ${gDot(r.plan2 || '', 155, true)}
+            <div>โดยเลือกแผนการเรียน ดังนี้</div>
+            <div style="padding-left:28px; display:flex; flex-direction:column; gap:2px;">
+              <div>${gChk(Boolean(r.plan1))} อันดับที่ 1 แผนการเรียน ${gDot(r.plan1 || '', 240, true)}</div>
+              <div>${gChk(Boolean(r.plan2))} อันดับที่ 2 แผนการเรียน ${gDot(r.plan2 || '', 240, true)}</div>
             </div>
-            <div style="text-indent:28px; margin-top:2px;">
+            <div style="text-indent:28px; margin-top:3px;">
               2. ข้าพเจ้ามีคุณสมบัติครบถ้วนตามประกาศของโรงเรียนภัทรญาณวิทยา เรื่อง การรับนักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 1 ปีการศึกษา 2570 ทุกประการ
             </div>
           ` : `
-            <div>
-              โดยเลือกแผนการเรียน ดังนี้ อันดับที่ 1 แผนการเรียน ${gDot(r.plan1 || '', 260, true)}
+            <div>โดยเลือกแผนการเรียน ดังนี้</div>
+            <div style="padding-left:28px;">
+              ${gChk(Boolean(r.plan1))} อันดับที่ 1 แผนการเรียน ${gDot(r.plan1 || '', 260, true)}
             </div>
-            <div>
+            <div style="margin-top:2px;">
               โดยสมัครประเภทเงื่อนไขพิเศษ ตามหลักเกณฑ์ข้อที่ (2) นักเรียนที่เป็นผู้ยากไร้ และด้อยโอกาส โดยเป็นนักเรียนที่มีความบกพร่อง ทางด้าน ${gDot(r.disabilityType || '', 245, true)}
             </div>
             <div style="text-indent:28px; margin-top:2px;">
@@ -236,26 +248,26 @@ function renderGeneralApplicationHTML(r) {
           </div>
           ${!isSpecial ? `
             <div>โดยเลือกแผนการเรียน ดังนี้</div>
-            <div style="padding-left:18px; display:grid; grid-template-columns:1fr 1fr; gap:2px 10px;">
-              <div>${gChk(Boolean(r.plan1))} อันดับที่ 1 แผนการเรียน ${gDot(r.plan1 || '', 175, true)}</div>
-              <div>${gChk(Boolean(r.plan2))} อันดับที่ 2 แผนการเรียน ${gDot(r.plan2 || '', 175, true)}</div>
-              <div>${gChk(Boolean(r.plan3))} อันดับที่ 3 แผนการเรียน ${gDot(r.plan3 || '', 175, true)}</div>
-              <div>${gChk(Boolean(r.plan4))} อันดับที่ 4 แผนการเรียน ${gDot(r.plan4 || '', 175, true)}</div>
-              <div style="grid-column:1 / -1;">${gChk(Boolean(r.plan5))} อันดับที่ 5 แผนการเรียน ${gDot(r.plan5 || '', 250, true)}</div>
+            <div style="padding-left:28px; display:flex; flex-direction:column; gap:1px; line-height:1.44;">
+              <div>${gChk(Boolean(r.plan1))} อันดับที่ 1 แผนการเรียน ${gDot(r.plan1 || '', 340, true)}</div>
+              <div>${gChk(Boolean(r.plan2))} อันดับที่ 2 แผนการเรียน ${gDot(r.plan2 || '', 340, true)}</div>
+              <div>${gChk(Boolean(r.plan3))} อันดับที่ 3 แผนการเรียน ${gDot(r.plan3 || '', 340, true)}</div>
+              <div>${gChk(Boolean(r.plan4))} อันดับที่ 4 แผนการเรียน ${gDot(r.plan4 || '', 340, true)}</div>
+              <div>${gChk(Boolean(r.plan5))} อันดับที่ 5 แผนการเรียน ${gDot(r.plan5 || '', 340, true)}</div>
             </div>
-            <div style="text-indent:28px; margin-top:2px;">
+            <div style="text-indent:28px; margin-top:3px;">
               ${gChk(isCreditBank)} 2. ขอสมัครเข้าร่วมโครงการธนาคารหน่วยกิต (เครดิตแบงก์)
             </div>
             <div style="text-indent:28px;">
               3. ข้าพเจ้ามีคุณสมบัติครบถ้วนตามประกาศของโรงเรียนภัทรญาณวิทยา เรื่อง การรับนักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 4 ปีการศึกษา 2570 ทุกประการ
             </div>
           ` : `
-            <div>
-              โดยเลือกแผนการเรียน
-              &nbsp;${gChk(Boolean(r.plan1))} อันดับที่ 1 แผนการเรียน ${gDot(r.plan1 || '', 175, true)}
-              &nbsp;${gChk(Boolean(r.plan2))} อันดับที่ 2 แผนการเรียน ${gDot(r.plan2 || '', 175, true)}
+            <div>โดยเลือกแผนการเรียน ดังนี้</div>
+            <div style="padding-left:28px; display:flex; flex-direction:column; gap:2px;">
+              <div>${gChk(Boolean(r.plan1))} อันดับที่ 1 แผนการเรียน ${gDot(r.plan1 || '', 340, true)}</div>
+              <div>${gChk(Boolean(r.plan2))} อันดับที่ 2 แผนการเรียน ${gDot(r.plan2 || '', 340, true)}</div>
             </div>
-            <div>
+            <div style="margin-top:2px;">
               โดยสมัครประเภทเงื่อนไขพิเศษ ตามหลักเกณฑ์ข้อที่ (2) นักเรียนที่เป็นผู้ยากไร้ และด้อยโอกาส โดยเป็นนักเรียนที่มีความบกพร่อง ทางด้าน ${gDot(r.disabilityType || '', 245, true)}
             </div>
             <div style="text-indent:28px; margin-top:2px;">
