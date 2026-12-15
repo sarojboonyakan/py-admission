@@ -7,15 +7,12 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     body {
       font-family: 'Sarabun', sans-serif;
-      background-color: #f8fafc;
+      background-color: #f1f5f9;
       color: #1e293b;
-    }
-    h1, h2, h3, .font-heading {
-      font-family: 'Prompt', sans-serif;
     }
     input[type="text"], input[type="number"], input[type="password"], input[type="date"], select, textarea {
       width: 100%;
@@ -23,13 +20,14 @@
       border-radius: 0.5rem;
       padding: 0.45rem 0.65rem;
       font-size: 0.92rem;
-      background-color: #fff;
-      transition: all 0.15s;
+      background-color: #ffffff;
+      color: #0f172a;
+      transition: border-color 0.15s, box-shadow 0.15s;
     }
     input:focus, select:focus, textarea:focus {
       outline: none;
-      border-color: #be185d;
-      box-shadow: 0 0 0 3px rgba(190, 24, 93, 0.12);
+      border-color: #db2777;
+      box-shadow: 0 0 0 3px rgba(219, 39, 119, 0.14);
     }
     .field-label {
       display: block;
@@ -38,20 +36,21 @@
       color: #334155;
       margin-bottom: 0.2rem;
     }
+
+    /* สไตล์กระดาษ A4 สำหรับแสดงตัวอย่างและสั่งพิมพ์ */
     .a4-sheet {
       width: 210mm;
       min-height: 297mm;
-      padding: 12mm 14mm;
-      margin: 0 auto 16px auto;
       background: #ffffff;
-      box-shadow: 0 8px 25px rgba(0,0,0,0.12);
-      color: #000000;
+      margin: 0 auto 20px auto;
+      padding: 12mm 14mm;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.25);
       box-sizing: border-box;
-      page-break-after: always;
+      color: #000000;
     }
     .dotted-val {
       display: inline-block;
-      border-bottom: 1px dotted #000;
+      border-bottom: 1px dotted #000000;
       padding: 0 5px;
       text-align: center;
       line-height: 1.25;
@@ -66,26 +65,28 @@
       justify-content: center;
       width: 13px;
       height: 13px;
-      border: 1px solid #000;
+      border: 1px solid #000000;
       font-size: 11px;
       line-height: 1;
+      margin-right: 3px;
       vertical-align: middle;
-      margin-right: 2px;
     }
     .a4-table {
       width: 100%;
       border-collapse: collapse;
     }
-    .a4-table th, .a4-table td {
-      border: 1px solid #000;
+    .a4-table th,
+    .a4-table td {
+      border: 1px solid #000000;
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 0;
     }
     @media print {
-      @page {
-        size: A4 portrait;
-        margin: 0;
-      }
       body {
-        background: #fff !important;
+        background: #ffffff !important;
         margin: 0 !important;
         padding: 0 !important;
       }
@@ -93,15 +94,17 @@
         display: none !important;
       }
       #print-wrapper {
-        display: block !important;
+        background: #ffffff !important;
         padding: 0 !important;
-        background: #fff !important;
+      }
+      #a4-render-target {
+        padding: 0 !important;
       }
       .a4-sheet {
-        box-shadow: none !important;
-        margin: 0 !important;
         width: 210mm !important;
-        min-height: 296mm !important;
+        min-height: 297mm !important;
+        margin: 0 !important;
+        box-shadow: none !important;
         page-break-after: always;
       }
       .a4-sheet:last-child {
@@ -110,38 +113,64 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="antialiased min-h-screen flex flex-col">
 
-  <!-- Loading Overlay -->
-  <div id="loading-overlay" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center no-print">
-    <div class="bg-white rounded-2xl p-6 shadow-xl flex flex-col items-center gap-3 max-w-xs w-full mx-4">
-      <div class="w-10 h-10 border-4 border-pink-600 border-t-transparent rounded-full animate-spin"></div>
-      <p id="loading-text" class="text-sm font-semibold text-slate-700 text-center">กำลังประมวลผล...</p>
+  <!-- หน้าจอโหลดข้อมูล -->
+  <div id="loading-overlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center no-print">
+    <div class="bg-white rounded-2xl px-6 py-5 shadow-xl flex items-center gap-4 max-w-sm mx-4">
+      <div class="w-8 h-8 border-4 border-pink-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+      <div id="loading-text" class="text-sm font-semibold text-slate-700">กำลังเชื่อมต่อฐานข้อมูล...</div>
     </div>
   </div>
 
-  <!-- พื้นที่หลัก (ซ่อนอัตโนมัติเวลาเปิดหน้าตัวอย่างพิมพ์ A4) -->
+  <!-- หน้าจอแสดงตัวอย่างและสั่งพิมพ์เอกสาร A4 -->
+  <div id="print-wrapper" class="hidden min-h-screen bg-slate-700 pb-12">
+    <div class="no-print sticky top-0 z-40 bg-slate-900 text-white px-4 py-3 shadow-lg">
+      <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="closePrintPreview()" class="px-3.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-semibold cursor-pointer">
+            ← กลับหน้าแอดมิน
+          </button>
+          <button type="button" id="btn-preview-app" onclick="openPrintPreview('application')" class="px-3.5 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-sm font-semibold cursor-pointer">
+            ใบสมัคร
+          </button>
+          <button type="button" id="btn-preview-card" onclick="openPrintPreview('examCard')" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-sm font-semibold cursor-pointer">
+            บัตรประจำตัวสอบ
+          </button>
+          <button type="button" id="btn-preview-enroll" onclick="openPrintPreview('enrollment')" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold cursor-pointer">
+            เอกสารมอบตัว
+          </button>
+        </div>
+        <button type="button" onclick="window.print()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-bold shadow cursor-pointer">
+          🖨️ สั่งพิมพ์เอกสารชุดนี้ / บันทึกเป็น PDF
+        </button>
+      </div>
+    </div>
+    <div id="a4-render-target" class="pt-6 px-2 overflow-x-auto"></div>
+  </div>
+
+  <!-- พื้นที่หลักหน้าแอดมิน -->
   <div id="main-app" class="flex-1 flex flex-col no-print">
-    <!-- Header -->
-    <header class="bg-gradient-to-r from-pink-800 via-rose-700 to-pink-700 text-white shadow-md">
+    <!-- แถบหัวเว็บไซต์ -->
+    <header class="bg-gradient-to-r from-pink-700 via-pink-600 to-sky-700 text-white shadow-md">
       <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <img
             src="logo.png"
             onerror="this.onerror=null; this.src='73100365_0_20240908-152549.jpeg';"
             alt="ตราโรงเรียนภัทรญาณวิทยา"
-            class="w-11 h-11 object-contain bg-white rounded-full p-1 shadow-xs"
+            class="w-12 h-12 object-contain bg-white rounded-full p-1 shadow shrink-0"
           />
           <div>
-            <h1 class="text-base sm:text-lg font-bold leading-tight">ระบบจัดการรับสมัครนักเรียน (Admin / เจ้าหน้าที่)</h1>
-            <p class="text-xs text-pink-100">โรงเรียนภัทรญาณวิทยา ปีการศึกษา 2570</p>
+            <h1 class="text-base sm:text-lg font-bold leading-tight">ระบบจัดการรับสมัครนักเรียน (เจ้าหน้าที่ / Admin)</h1>
+            <p class="text-xs text-pink-100">โรงเรียนภัทรญาณวิทยา อำเภอนครชัยศรี จังหวัดนครปฐม ปีการศึกษา 2570</p>
           </div>
         </div>
         <div class="flex items-center gap-2">
-          <a href="index.html" target="_blank" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold transition">
-            ↗ หน้าเว็บรับสมัคร
+          <a href="index.html" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-semibold text-white transition">
+            ← กลับหน้าเว็บรับสมัครนักเรียน
           </a>
-          <button id="btn-logout" onclick="adminLogout()" class="hidden px-3 py-1.5 rounded-lg bg-slate-900/40 hover:bg-slate-900/60 text-xs font-semibold transition cursor-pointer">
+          <button id="btn-logout" onclick="adminLogout()" class="hidden px-3 py-1.5 rounded-lg bg-slate-900/45 hover:bg-slate-900/70 text-xs font-semibold text-white transition cursor-pointer">
             ออกจากระบบ
           </button>
         </div>
@@ -164,7 +193,7 @@
             <label class="field-label">รหัสผ่านเจ้าหน้าที่ / ผู้ดูแลระบบ</label>
             <input type="password" id="admin-password-input" required placeholder="กรอกรหัสผ่าน..." autocomplete="current-password" />
           </div>
-          <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-pink-700 hover:bg-pink-800 text-white font-bold text-sm shadow-sm transition cursor-pointer">
+          <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-sm shadow-sm transition cursor-pointer">
             เข้าสู่ระบบจัดการข้อมูล
           </button>
         </form>
@@ -172,12 +201,12 @@
     </main>
 
     <!-- 2. หน้า Dashboard หลัก -->
-    <main id="view-dashboard" class="hidden max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+    <main id="view-dashboard" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
 
       <!-- แถบเมนูย่อย (Tabs) -->
       <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-2 rounded-2xl border border-slate-200 shadow-xs">
         <div class="flex flex-wrap gap-1.5">
-          <button type="button" onclick="switchAdminTab('applicants')" id="tab-btn-applicants" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold bg-pink-700 text-white cursor-pointer">
+          <button type="button" onclick="switchAdminTab('applicants')" id="tab-btn-applicants" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold bg-pink-600 text-white cursor-pointer">
             📋 รายชื่อผู้สมัคร & พิมพ์เอกสาร
           </button>
           <button type="button" onclick="switchAdminTab('exam-assign')" id="tab-btn-exam-assign" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">
@@ -235,7 +264,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-600">
             <div>แสดงผล <strong id="filtered-count" class="text-pink-700">0</strong> รายการ จากทั้งหมด <strong id="total-count">0</strong> รายการ</div>
             <div class="flex flex-wrap gap-2">
-              <button type="button" onclick="printBatchExamCardsFiltered()" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-bold cursor-pointer">
+              <button type="button" onclick="printBatchExamCardsFiltered()" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-300 font-bold cursor-pointer">
                 🖨️ พิมพ์บัตรสอบทุกรายการที่กรองอยู่ (Batch A4)
               </button>
             </div>
@@ -247,7 +276,7 @@
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-sm">
               <thead>
-                <tr class="bg-slate-100 border-b border-slate-200 text-slate-700 text-xs uppercase">
+                <tr class="bg-slate-100 border-b border-slate-200 text-slate-700 text-xs">
                   <th class="py-3 px-3 text-center w-14">ลำดับ</th>
                   <th class="py-3 px-3">เลขสอบ / ห้องสอบ</th>
                   <th class="py-3 px-3">ชื่อ - นามสกุล / เลขบัตร</th>
@@ -331,7 +360,7 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-3">
-            <button type="button" onclick="executeBulkAssignExam()" class="px-5 py-2.5 rounded-xl bg-pink-700 hover:bg-pink-800 text-white font-bold text-sm shadow-xs cursor-pointer">
+            <button type="button" onclick="executeBulkAssignExam()" class="px-5 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-sm shadow-xs cursor-pointer">
               ⚡ ยืนยันจัดเลขประจำตัวสอบและห้องสอบ
             </button>
             <span class="text-xs text-slate-500">* หลังจากจัดเลขสอบแล้ว สามารถไปที่แท็บ "รายชื่อผู้สมัคร" เพื่อแก้ไขรายบุคคลหรือพิมพ์บัตรประจำตัวสอบยกชุดได้ทันที</span>
@@ -375,15 +404,19 @@
       </section>
 
     </main>
+
+    <footer class="bg-slate-800 text-slate-300 text-xs text-center py-4 px-4">
+      งานรับนักเรียน กลุ่มบริหารวิชาการ โรงเรียนภัทรญาณวิทยา อำเภอนครชัยศรี จังหวัดนครปฐม
+    </footer>
   </div>
 
   <!-- Modal แก้ไขข้อมูลผู้สมัคร & บันทึกผลตรวจเอกสารเจ้าหน้าที่ -->
   <div id="edit-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden items-center justify-center p-3 sm:p-5 overflow-y-auto no-print">
     <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden">
-      <div class="bg-pink-800 text-white px-5 py-3.5 flex items-center justify-between">
+      <div class="bg-pink-700 text-white px-5 py-3.5 flex items-center justify-between">
         <div>
           <h3 class="font-bold text-base" id="edit-modal-title">แก้ไขข้อมูลผู้สมัคร & บันทึกเจ้าหน้าที่</h3>
-          <p class="text-xs text-pink-200" id="edit-modal-subtitle"></p>
+          <p class="text-xs text-pink-100" id="edit-modal-subtitle"></p>
         </div>
         <button type="button" onclick="closeEditModal()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center font-bold cursor-pointer">✕</button>
       </div>
@@ -391,8 +424,8 @@
       <form id="edit-applicant-form" onsubmit="saveEditedApplicant(event)" class="p-5 overflow-y-auto space-y-5 text-sm">
         <!-- กล่องสำหรับเจ้าหน้าที่ -->
         <div class="bg-amber-50 border border-amber-300 rounded-xl p-4 space-y-3">
-          <div class="font-bold text-amber-900 text-sm flex items-center gap-1.5">
-            <span>🛡️ ส่วนบันทึกสำหรับเจ้าหน้าที่รับสมัคร (ออกเลขสอบ / ห้องสอบ / ตรวจหลักฐาน)</span>
+          <div class="font-bold text-amber-900 text-sm">
+            🛡️ ส่วนบันทึกสำหรับเจ้าหน้าที่รับสมัคร (ออกเลขสอบ / ห้องสอบ / ตรวจหลักฐาน)
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
@@ -412,12 +445,12 @@
           <div>
             <label class="field-label">รายการตรวจสอบเอกสารหลักฐาน</label>
             <div class="flex flex-wrap gap-3 text-xs pt-1">
-              <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="ed-doc" value="รูปถ่าย 1.5 นิ้ว" class="w-4 h-4" /> รูปถ่าย 1.5 นิ้ว</label>
-              <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="ed-doc" value="สำเนา ปพ.1" class="w-4 h-4" /> สำเนา ปพ.1</label>
-              <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="ed-doc" value="สำเนาทะเบียนบ้าน" class="w-4 h-4" /> สำเนาทะเบียนบ้าน</label>
-              <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="ed-doc" value="สำเนาบัตรประชาชน" class="w-4 h-4" /> สำเนาบัตรประชาชน</label>
-              <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="ed-doc" value="เอกสารเงื่อนไขพิเศษ" class="w-4 h-4" /> เอกสารเงื่อนไขพิเศษ</label>
-              <label class="inline-flex items-center gap-1.5 cursor-pointer font-bold text-emerald-800"><input type="checkbox" name="ed-doc" value="ผ่านการตรวจสอบครบถ้วน" class="w-4 h-4" /> ✓ ผ่านการตรวจสอบครบถ้วน</label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="ed-doc" value="รูปถ่าย 1.5 นิ้ว" class="w-4 h-4 accent-pink-600" /> รูปถ่าย 1.5 นิ้ว</label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="ed-doc" value="สำเนา ปพ.1" class="w-4 h-4 accent-pink-600" /> สำเนา ปพ.1</label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="ed-doc" value="สำเนาทะเบียนบ้าน" class="w-4 h-4 accent-pink-600" /> สำเนาทะเบียนบ้าน</label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="ed-doc" value="สำเนาบัตรประชาชน" class="w-4 h-4 accent-pink-600" /> สำเนาบัตรประชาชน</label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="ed-doc" value="เอกสารเงื่อนไขพิเศษ" class="w-4 h-4 accent-pink-600" /> เอกสารเงื่อนไขพิเศษ</label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer font-bold text-emerald-800"><input type="checkbox" name="ed-doc" value="ผ่านการตรวจสอบครบถ้วน" class="w-4 h-4 accent-emerald-600" /> ✓ ผ่านการตรวจสอบครบถ้วน</label>
             </div>
           </div>
 
@@ -518,26 +551,36 @@
             </div>
           </div>
 
+          <datalist id="study-plan-suggestions">
+            <option value="(ห้องเพชรภัทร) วิทยาศาสตร์และคณิตศาสตร์"></option>
+            <option value="วิทยาศาสตร์ - คณิตศาสตร์"></option>
+            <option value="สถาปัตย์และนวัตกรรมเทคโนโลยี"></option>
+            <option value="ภาษาและสังคมศาสตร์"></option>
+            <option value="พหุศักยภาพ (อาหาร ดนตรี กีฬา ศิลปะ)"></option>
+            <option value="ห้องเพชรภัทร"></option>
+            <option value="ทั่วไป"></option>
+          </datalist>
+
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="field-label">แผนการเรียน อันดับ 1</label>
-              <input type="text" id="ed-plan1" />
+              <input type="text" id="ed-plan1" list="study-plan-suggestions" />
             </div>
             <div>
               <label class="field-label">แผนการเรียน อันดับ 2</label>
-              <input type="text" id="ed-plan2" />
+              <input type="text" id="ed-plan2" list="study-plan-suggestions" />
             </div>
             <div>
               <label class="field-label">แผนการเรียน อันดับ 3</label>
-              <input type="text" id="ed-plan3" />
+              <input type="text" id="ed-plan3" list="study-plan-suggestions" />
             </div>
             <div>
               <label class="field-label">แผนการเรียน อันดับ 4</label>
-              <input type="text" id="ed-plan4" />
+              <input type="text" id="ed-plan4" list="study-plan-suggestions" />
             </div>
             <div>
               <label class="field-label">แผนการเรียน อันดับ 5</label>
-              <input type="text" id="ed-plan5" />
+              <input type="text" id="ed-plan5" list="study-plan-suggestions" />
             </div>
             <div>
               <label class="field-label">ธนาคารหน่วยกิต (Credit Bank)</label>
@@ -614,7 +657,7 @@
             <button type="button" onclick="closeEditModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">
               ยกเลิก
             </button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-pink-700 hover:bg-pink-800 text-white font-bold text-xs shadow-xs cursor-pointer">
+            <button type="submit" class="px-5 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-xs shadow-xs cursor-pointer">
               💾 บันทึกการแก้ไขทั้งหมด
             </button>
           </div>
@@ -623,25 +666,12 @@
     </div>
   </div>
 
-  <!-- พื้นที่สั่งพิมพ์เอกสาร A4 (ใช้ร่วมกับ print.js และ print-examcard.js) -->
-  <div id="print-wrapper" class="hidden min-h-screen bg-slate-200 pb-10">
-    <div class="sticky top-0 z-30 bg-slate-900 text-white px-4 py-3 shadow-md flex items-center justify-between no-print">
-      <div class="text-sm font-semibold">ตัวอย่างเอกสารสำหรับสั่งพิมพ์ (ขนาด A4)</div>
-      <div class="flex items-center gap-2">
-        <button type="button" onclick="window.print()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer">
-          🖨️ สั่งพิมพ์ / บันทึกเป็น PDF
-        </button>
-        <button type="button" onclick="closePrintPreview()" class="px-4 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs cursor-pointer">
-          ← กลับหน้าแอดมิน
-        </button>
-      </div>
-    </div>
-    <div id="a4-render-target" class="pt-6"></div>
-  </div>
-
-  <!-- เชื่อมต่อไฟล์พิมพ์เอกสารชุดเดียวกับหน้าหลัก -->
-  <script src="print.js"></script>
-  <script src="print-examcard.js"></script>
-  <script src="admin.js"></script>
+  <!-- เชื่อมต่อไฟล์พิมพ์เอกสารครบทุกชุดเหมือนหน้าหลัก -->
+  <script src="print-quota.js?v=3"></script>
+  <script src="print.js?v=3"></script>
+  <script src="print-examcard.js?v=3"></script>
+  <script src="print-general.js?v=4"></script>
+  <script src="print-enroll.js?v=4"></script>
+  <script src="admin.js?v=1"></script>
 </body>
 </html>
