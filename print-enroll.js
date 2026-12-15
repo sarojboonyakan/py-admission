@@ -10,11 +10,11 @@ function eDot(val, minWidthPx = 60, alignLeft = false) {
   return `<span class="dotted-val ${alignLeft ? 'left' : ''}" style="min-width:${minWidthPx}px;">${text}</span>`;
 }
 
-function eFlexDot(val, alignLeft = false) {
+function eFlexDot(val, alignLeft = false, flexGrow = 1) {
   const text = (val !== undefined && val !== null && String(val).trim() !== '')
     ? String(val).trim()
     : '&nbsp;';
-  return `<span style="flex:1; border-bottom:1px dotted #000; padding:0 4px; text-align:${alignLeft ? 'left' : 'center'}; line-height:1.25; font-weight:500; min-width:24px;">${text}</span>`;
+  return `<span style="flex:${flexGrow}; border-bottom:1px dotted #000; padding:0 4px; text-align:${alignLeft ? 'left' : 'center'}; line-height:1.25; font-weight:500; min-width:24px; white-space:nowrap;">${text}</span>`;
 }
 
 function eChk(checked) {
@@ -207,7 +207,7 @@ function renderEnrollmentSetHTML(r) {
             </div>
 
             <div style="margin-top:6px; font-size:11px; line-height:1.35;">
-              * เอกสารทุกฉบับให้ผู้ปกครอง<span style="text-decoration:underline;">ลงชื่อรับรองสำเนาถูกต้อง</span> ลงในฉบับถ่ายเอกสารพร้อมทั้งนำเอกสารต้นฉบับ (ตัวจริง) มาให้ตรวจสอบด้วย
+              - เอกสารทุกฉบับให้ผู้ปกครอง<span style="text-decoration:underline;">ลงชื่อรับรองสำเนาถูกต้อง</span> ลงในฉบับถ่ายเอกสารพร้อมทั้งนำเอกสารต้นฉบับ (ตัวจริง) มาให้ตรวจสอบด้วย
             </div>
 
             <div style="display:flex; justify-content:flex-end; margin-top:14px; margin-bottom:8px; padding-right:8px;">
@@ -461,55 +461,99 @@ function renderEnrollmentSetHTML(r) {
     </div>
   `;
 
-  // ================= แผ่นที่ 4: ใบมอบตัวนักเรียน ปีการศึกษา 2570 (หน้า 2/2 - ลงนามเรียงซ้อนฝั่งขวาตามต้นฉบับ) =================
+  // ================= แผ่นที่ 4: ใบมอบตัวนักเรียน ปีการศึกษา 2570 (หน้า 2/2 - จัดเรียง 3 บรรทัดต่อคน ไม่ตัดคำขาดครึ่ง) =================
+  const flexLine = (innerHtml, extraStyle = '') => `
+    <div style="display:flex; align-items:baseline; gap:6px; ${extraStyle}">
+      ${innerHtml}
+    </div>
+  `;
+
   const page4 = `
-    <div class="a4-sheet" style="padding:10mm 13mm; font-size:12.6px; line-height:1.56; color:#000;">
-      <!-- ข้อมูลบิดา -->
-      <div>
-        ชื่อ - นามสกุลบิดา ${eDot(fatherFullName, 225, true)}
-        ประกอบอาชีพ ${eDot(r.fatherJob || '-', 140)}
-        สถานที่ทำงาน ${eDot(r.fatherWorkplace || '-', 140)}
-      </div>
-      <div>
-        รายได้เดือนละ ${eDot(r.fatherIncome ? Number(r.fatherIncome).toLocaleString() : '0', 75)} บาท
-        เบอร์โทรศัพท์มือถือหรือโทรศัพท์บ้าน ${eDot(ePhone(r.fatherPhone) || '-', 120)}
-        หมู่เลือด ${eDot(r.fatherBlood || '-', 45)}
-        เลขประจำตัวประชาชน (13 หลัก) ${eDot(r.fatherIdCard || '-', 145)}
-      </div>
-
-      <!-- ข้อมูลมารดา -->
-      <div style="margin-top:5px;">
-        ชื่อ - นามสกุลมารดา ${eDot(motherFullName, 220, true)}
-        ประกอบอาชีพ ${eDot(r.motherJob || '-', 140)}
-        สถานที่ทำงาน ${eDot(r.motherWorkplace || '-', 140)}
-      </div>
-      <div>
-        รายได้เดือนละ ${eDot(r.motherIncome ? Number(r.motherIncome).toLocaleString() : '0', 75)} บาท
-        เบอร์โทรศัพท์มือถือหรือโทรศัพท์บ้าน ${eDot(ePhone(r.motherPhone) || '-', 120)}
-        หมู่เลือด ${eDot(r.motherBlood || '-', 45)}
-        เลขประจำตัวประชาชน (13 หลัก) ${eDot(r.motherIdCard || '-', 145)}
-      </div>
-
-      <div style="margin-top:4px;">
-        รายได้รวมของบิดา – มารดา ${eDot(r.parentsTotalIncome ? Number(r.parentsTotalIncome).toLocaleString() : '0', 110)} บาท/เดือน
+    <div class="a4-sheet" style="padding:10mm 13mm; font-size:12.6px; line-height:1.54; color:#000;">
+      <!-- ข้อมูลบิดา (3 บรรทัดเต็มแนวหน้ากระดาษ) -->
+      <div style="display:flex; flex-direction:column; gap:2px;">
+        ${flexLine(`
+          <span style="white-space:nowrap;">ชื่อ - นามสกุลบิดา</span>
+          ${eFlexDot(fatherFullName, true, 1.4)}
+          <span style="white-space:nowrap;">ประกอบอาชีพ</span>
+          ${eFlexDot(r.fatherJob || '-', false, 1)}
+        `)}
+        ${flexLine(`
+          <span style="white-space:nowrap;">สถานที่ทำงาน</span>
+          ${eFlexDot(r.fatherWorkplace || '-', true, 1)}
+          <span style="white-space:nowrap;">รายได้เดือนละ</span>
+          ${eDot(r.fatherIncome ? Number(r.fatherIncome).toLocaleString() : '0', 80)}
+          <span style="white-space:nowrap;">บาท</span>
+          <span style="white-space:nowrap;">หมู่เลือด</span>
+          ${eDot(r.fatherBlood || '-', 50)}
+        `)}
+        ${flexLine(`
+          <span style="white-space:nowrap;">เบอร์โทรศัพท์มือถือหรือโทรศัพท์บ้าน</span>
+          ${eFlexDot(ePhone(r.fatherPhone) || '-', false, 1)}
+          <span style="white-space:nowrap;">เลขประจำตัวประชาชน (13 หลัก)</span>
+          ${eFlexDot(r.fatherIdCard || '-', false, 1.15)}
+        `)}
       </div>
 
-      <!-- กรณีผู้ปกครองมิใช่บิดา - มารดา -->
-      <div style="margin-top:6px; font-weight:700;">กรณีผู้ปกครองมิใช่บิดา – มารดา</div>
-      <div>
-        ชื่อ - นามสกุลผู้ปกครอง ${eDot(isOtherGuardian ? guardianFullName : '', 220, true)}
-        ประกอบอาชีพ ${eDot(isOtherGuardian ? r.guardianJob : '', 140)}
-        เกี่ยวข้องกับนักเรียนเป็น ${eDot(isOtherGuardian ? r.guardianRel : '', 110)}
+      <!-- ข้อมูลมารดา (3 บรรทัดเต็มแนวหน้ากระดาษ) -->
+      <div style="display:flex; flex-direction:column; gap:2px; margin-top:7px;">
+        ${flexLine(`
+          <span style="white-space:nowrap;">ชื่อ - นามสกุลมารดา</span>
+          ${eFlexDot(motherFullName, true, 1.4)}
+          <span style="white-space:nowrap;">ประกอบอาชีพ</span>
+          ${eFlexDot(r.motherJob || '-', false, 1)}
+        `)}
+        ${flexLine(`
+          <span style="white-space:nowrap;">สถานที่ทำงาน</span>
+          ${eFlexDot(r.motherWorkplace || '-', true, 1)}
+          <span style="white-space:nowrap;">รายได้เดือนละ</span>
+          ${eDot(r.motherIncome ? Number(r.motherIncome).toLocaleString() : '0', 80)}
+          <span style="white-space:nowrap;">บาท</span>
+          <span style="white-space:nowrap;">หมู่เลือด</span>
+          ${eDot(r.motherBlood || '-', 50)}
+        `)}
+        ${flexLine(`
+          <span style="white-space:nowrap;">เบอร์โทรศัพท์มือถือหรือโทรศัพท์บ้าน</span>
+          ${eFlexDot(ePhone(r.motherPhone) || '-', false, 1)}
+          <span style="white-space:nowrap;">เลขประจำตัวประชาชน (13 หลัก)</span>
+          ${eFlexDot(r.motherIdCard || '-', false, 1.15)}
+        `)}
       </div>
-      <div>
-        รายได้เดือนละ ${eDot(isOtherGuardian && r.guardianIncome ? Number(r.guardianIncome).toLocaleString() : '', 75)} บาท
-        เบอร์โทรศัพท์มือถือหรือโทรศัพท์บ้าน ${eDot(isOtherGuardian ? ePhone(r.guardianPhone) : '', 120)}
-        หมู่เลือด ${eDot(isOtherGuardian ? r.guardianBlood : '', 45)}
-        เลขประจำตัวประชาชน (13 หลัก) ${eDot(isOtherGuardian ? r.guardianIdCard : '', 145)}
+
+      ${flexLine(`
+        <span style="white-space:nowrap;">รายได้รวมของบิดา – มารดา</span>
+        ${eDot(r.parentsTotalIncome ? Number(r.parentsTotalIncome).toLocaleString() : '0', 120)}
+        <span style="white-space:nowrap;">บาท/เดือน</span>
+      `, 'margin-top:6px;')}
+
+      <!-- กรณีผู้ปกครองมิใช่บิดา - มารดา (3 บรรทัดเต็มแนวหน้ากระดาษ) -->
+      <div style="margin-top:8px; font-weight:700;">กรณีผู้ปกครองมิใช่บิดา – มารดา</div>
+      <div style="display:flex; flex-direction:column; gap:2px;">
+        ${flexLine(`
+          <span style="white-space:nowrap;">ชื่อ - นามสกุลผู้ปกครอง</span>
+          ${eFlexDot(isOtherGuardian ? guardianFullName : '', true, 1.4)}
+          <span style="white-space:nowrap;">ประกอบอาชีพ</span>
+          ${eFlexDot(isOtherGuardian ? r.guardianJob : '', false, 1)}
+        `)}
+        ${flexLine(`
+          <span style="white-space:nowrap;">เกี่ยวข้องกับนักเรียนเป็น</span>
+          ${eFlexDot(isOtherGuardian ? r.guardianRel : '', false, 1)}
+          <span style="white-space:nowrap;">รายได้เดือนละ</span>
+          ${eDot(isOtherGuardian && r.guardianIncome ? Number(r.guardianIncome).toLocaleString() : '', 80)}
+          <span style="white-space:nowrap;">บาท</span>
+          <span style="white-space:nowrap;">หมู่เลือด</span>
+          ${eDot(isOtherGuardian ? r.guardianBlood : '', 50)}
+        `)}
+        ${flexLine(`
+          <span style="white-space:nowrap;">เบอร์โทรศัพท์มือถือหรือโทรศัพท์บ้าน</span>
+          ${eFlexDot(isOtherGuardian ? ePhone(r.guardianPhone) : '', false, 1)}
+          <span style="white-space:nowrap;">เลขประจำตัวประชาชน (13 หลัก)</span>
+          ${eFlexDot(isOtherGuardian ? r.guardianIdCard : '', false, 1.15)}
+        `)}
       </div>
 
       <!-- สถานภาพ บิดา - มารดา -->
-      <div style="margin-top:6px;">
+      <div style="margin-top:8px;">
         <div style="font-weight:700;">สถานภาพ บิดา – มารดา (ตอบได้มากกว่า 1 ข้อ)</div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:2px 16px; padding-left:14px; line-height:1.62;">
           <div>${eChk(hasStatus('อยู่ด้วยกัน (มีทะเบียนสมรส)'))} อยู่ด้วยกัน (มีทะเบียนสมรส)</div>
@@ -521,17 +565,20 @@ function renderEnrollmentSetHTML(r) {
           <div>${eChk(hasStatus('บิดาสมรสใหม่'))} บิดาสมรสใหม่</div>
           <div>${eChk(hasStatus('มารดาสมรสใหม่'))} มารดาสมรสใหม่</div>
           <div>${eChk(hasStatus('ไม่สามารถติดต่อได้'))} ไม่สามารถติดต่อได้</div>
-          <div>${eChk(hasStatus('อื่นๆ'))} อื่นๆ ระบุ ${eDot(r.parentsStatusOther || '', 160, true)}</div>
+          <div style="display:flex; align-items:baseline; gap:4px;">
+            <span style="white-space:nowrap;">${eChk(hasStatus('อื่นๆ'))} อื่นๆ ระบุ</span>
+            ${eFlexDot(r.parentsStatusOther || '', true)}
+          </div>
         </div>
       </div>
 
       <!-- คำรับรองของผู้ปกครองในการมอบตัว -->
-      <div style="margin-top:10px; text-indent:36px; text-align:justify;">
+      <div style="margin-top:10px; text-indent:36px; text-align:left;">
         ข้าพเจ้าขอมอบนักเรียนเข้าศึกษาต่อระดับชั้นมัธยมศึกษาปีที่ ${eDot(levelDigit, 55)} ณ โรงเรียนภัทรญาณวิทยา ตั้งแต่วันนี้เป็นต้นไป ถ้านักเรียนในความปกครองของข้าพเจ้า ประพฤติผิดระเบียบของโรงเรียน ข้าพเจ้าขอมอบให้ทางโรงเรียนว่ากล่าวตักเตือนและลงโทษตามระเบียบของโรงเรียน ในกรณีที่นักเรียนในความปกครองของข้าพเจ้าได้กระทำให้ทรัพย์สินของโรงเรียนเสียหายในขณะที่อยู่โรงเรียน ข้าพเจ้าจะเป็นผู้รับผิดชอบ ชดใช้ค่าเสียหายให้ทั้งหมด
       </div>
 
-      <div style="margin-top:8px; text-indent:36px; text-align:justify;">
-        ข้าพเจ้าขอให้คำรับรองว่า ข้าพเจ้าจะเป็นผู้ปกครองคอยตักเตือนนักเรียนในความปกครองของข้าพเจ้าให้หมั่นศึกษาเล่าเรียนและประพฤติตนตามคำสั่งสอนของครู ข้อบังคับระเบียบวินัยของโรงเรียนทุกประการ ทั้งจะเป็นผู้อุปถัมภ์ค่าเล่าเรียนวัสดุอุปกรณ์การเรียนที่จำเป็นต้องใช้ในการเรียน และดูแลเรื่องการแต่งกาย ทรงผมของนักเรียนให้ถูกต้องตามระเบียบและข้อบังคับของโรงเรียนนี้
+      <div style="margin-top:8px; text-indent:36px; text-align:left;">
+        ข้าพเจ้าขอให้คำรับรองว่า ข้าพเจ้าจะเป็นผู้ปกครองคอยตักเตือนนักเรียนในความปกครองของข้าพเจ้าให้หมั่นศึกษาเล่าเรียนและประพฤติตนตามคำสั่งสอนของครู ข้อบังคับระเบียบวินัยของโรงเรียนทุกประการ ทั้งจะเป็นผู้อุปถัมภ์ค่าเล่าเรียน วัสดุอุปกรณ์การเรียนที่จำเป็นต้องใช้ในการเรียน และดูแลเรื่องการแต่งกาย ทรงผมของนักเรียนให้ถูกต้องตามระเบียบและข้อบังคับของโรงเรียนนี้
       </div>
 
       <!-- ส่วนลงนามท้ายใบมอบตัว: จัดเรียงซ้อนลงมาทางฝั่งขวา 3 ชุด ตรงตามต้นฉบับเป๊ะ -->
