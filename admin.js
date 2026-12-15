@@ -331,7 +331,7 @@ function renderAnalyticsDashboard() {
         <div class="text-xs text-slate-500 font-semibold">ออกเลขประจำตัวสอบแล้ว</div>
         <div class="text-lg font-bold text-sky-700">${hasOfficial.toLocaleString()} คน</div>
       </div>
-      <span class="text-xl">🪪</span>
+      <span class="text-xl">🎫</span>
     </div>
     <div class="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center justify-between">
       <div>
