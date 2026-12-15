@@ -185,7 +185,7 @@
             🔐
           </div>
           <h2 class="text-xl font-bold text-slate-800">เข้าสู่ระบบเจ้าหน้าที่รับสมัคร</h2>
-          <p class="text-xs text-slate-500 mt-1">สำหรับตรวจสอบรายชื่อ แก้ไขข้อมูล ออกเลขประจำตัวสอบ และพิมพ์เอกสาร</p>
+          <p class="text-xs text-slate-500 mt-1">สำหรับดูสรุปยอดรายวัน ตรวจสอบรายชื่อ แก้ไขข้อมูล ออกเลขสอบ และพิมพ์เอกสาร</p>
         </div>
 
         <form onsubmit="handleAdminLogin(event)" class="space-y-4">
@@ -206,7 +206,10 @@
       <!-- แถบเมนูย่อย (Tabs) -->
       <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-2 rounded-2xl border border-slate-200 shadow-xs">
         <div class="flex flex-wrap gap-1.5">
-          <button type="button" onclick="switchAdminTab('applicants')" id="tab-btn-applicants" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold bg-pink-600 text-white cursor-pointer">
+          <button type="button" onclick="switchAdminTab('dashboard')" id="tab-btn-dashboard" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold bg-pink-600 text-white cursor-pointer">
+            📊 แดชบอร์ดสรุปยอด
+          </button>
+          <button type="button" onclick="switchAdminTab('applicants')" id="tab-btn-applicants" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">
             📋 รายชื่อผู้สมัคร & พิมพ์เอกสาร
           </button>
           <button type="button" onclick="switchAdminTab('exam-assign')" id="tab-btn-exam-assign" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">
@@ -221,8 +224,120 @@
         </button>
       </div>
 
-      <!-- TAB 1: รายชื่อผู้สมัครทั้งหมด -->
-      <section id="tab-applicants" class="space-y-5">
+      <!-- ==================== TAB 1: แดชบอร์ดสรุปยอด ==================== -->
+      <section id="tab-dashboard" class="space-y-5">
+        <!-- แถบตัวกรองช่วงเวลา & รอบการสมัคร -->
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+          <div class="flex flex-wrap items-end justify-between gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1 min-w-[280px]">
+              <div>
+                <label class="field-label">ช่วงเวลาที่ต้องการดูสรุป</label>
+                <select id="dash-date-mode" onchange="onDashDateModeChange()">
+                  <option value="TODAY">📅 เฉพาะวันนี้ (อัปเดตล่าสุด)</option>
+                  <option value="CUSTOM">🗓️ เลือกวันที่ต้องการดูย้อนหลัง</option>
+                  <option value="ALL">📊 ยอดสะสมทั้งหมดตั้งแต่เปิดรับสมัคร</option>
+                </select>
+              </div>
+              <div id="dash-date-picker-wrap" class="hidden">
+                <label class="field-label">ระบุวันที่สมัคร (ค.ศ.)</label>
+                <input type="date" id="dash-date-input" onchange="renderAnalyticsDashboard()" />
+              </div>
+              <div>
+                <label class="field-label">กรองตามรอบ / ประเภทการสมัคร</label>
+                <select id="dash-round-filter" onchange="renderAnalyticsDashboard()">
+                  <option value="ALL">แสดงรวมทุกรอบ / ทุกประเภท</option>
+                  <option value="M4_Quota">ม.4 รอบโควตา (ม.3 เดิม)</option>
+                  <option value="M4_General|ทั่วไป">ม.4 ประเภททั่วไป</option>
+                  <option value="M4_General|เงื่อนไขพิเศษ">ม.4 ประเภทเงื่อนไขพิเศษ</option>
+                  <option value="M1_General|ทั่วไป">ม.1 ประเภททั่วไป</option>
+                  <option value="M1_General|เงื่อนไขพิเศษ">ม.1 ประเภทเงื่อนไขพิเศษ</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btn-copy-line-summary" onclick="copyLineSummaryReport()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer transition">
+                📋 คัดลอกสรุปยอดส่ง LINE
+              </button>
+            </div>
+          </div>
+
+          <div id="dash-period-banner" class="bg-pink-50 border border-pink-200 rounded-xl px-4 py-2.5 text-sm text-pink-950 flex flex-wrap items-center justify-between gap-2"></div>
+        </div>
+
+        <!-- กล่องที่ 1: สรุปยอดแยกตามประเภท & สถานะตรวจเอกสาร -->
+        <div class="space-y-3">
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3" id="dash-summary-cards"></div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="dash-status-cards"></div>
+        </div>
+
+        <!-- กล่องที่ 2 และ 3: แผนการเรียน + อันดับโรงเรียนเดิม -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- ซ้าย: สัดส่วนแผนการเรียน (อันดับ 1) & เขตพื้นที่ -->
+          <div class="lg:col-span-6 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+            <div class="border-b border-slate-100 pb-2.5">
+              <h3 class="font-bold text-slate-800 text-base">📚 จำนวนผู้สมัครแยกตามแผนการเรียน (อันดับ 1)</h3>
+              <p class="text-xs text-slate-500">แสดงสัดส่วนแผนการเรียนที่ผู้สมัครเลือกเป็นอันดับแรกตามตัวกรองด้านบน</p>
+            </div>
+            <div id="dash-plans-container" class="space-y-3"></div>
+            <div id="dash-service-area-box" class="hidden pt-3 border-t border-slate-100"></div>
+          </div>
+
+          <!-- ขวา: อันดับโรงเรียนเดิม -->
+          <div class="lg:col-span-6 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col">
+            <div class="border-b border-slate-100 pb-2.5 mb-3 flex items-center justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-slate-800 text-base">🏫 สถิติโรงเรียนเดิมของผู้สมัคร</h3>
+                <p class="text-xs text-slate-500">เรียงตามจำนวนผู้สมัครมากไปน้อย (คลิกชื่อโรงเรียนเพื่อดูรายชื่อนักเรียน)</p>
+              </div>
+              <span id="dash-school-count-badge" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">0 โรงเรียน</span>
+            </div>
+            <div class="overflow-x-auto max-h-[380px] overflow-y-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead class="sticky top-0 bg-slate-100 text-slate-700 text-xs">
+                  <tr>
+                    <th class="py-2 px-3 w-12 text-center">อันดับ</th>
+                    <th class="py-2 px-3">ชื่อโรงเรียนเดิม</th>
+                    <th class="py-2 px-3 text-right">ตามตัวกรอง</th>
+                    <th class="py-2 px-3 text-right">สะสมรวม</th>
+                  </tr>
+                </thead>
+                <tbody id="dash-schools-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- กล่องที่ 4: ตารางสรุปยอดรายวันตั้งแต่เปิดรับสมัคร -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+            <div>
+              <h3 class="font-bold text-slate-800 text-base">📆 ตารางสรุปยอดผู้สมัครรายวัน</h3>
+              <p class="text-xs text-slate-500">คลิกที่แถววันที่ใดก็ได้เพื่อเจาะดูรายละเอียดแผนการเรียนและโรงเรียนเดิมของวันนั้น</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-100 border-b border-slate-200 text-slate-700 text-xs">
+                  <th class="py-2.5 px-3">วันที่รับสมัคร</th>
+                  <th class="py-2.5 px-3 text-right">ม.4 โควตา</th>
+                  <th class="py-2.5 px-3 text-right">ม.4 ทั่วไป</th>
+                  <th class="py-2.5 px-3 text-right">ม.4 เงื่อนไขพิเศษ</th>
+                  <th class="py-2.5 px-3 text-right">ม.1 ทั่วไป</th>
+                  <th class="py-2.5 px-3 text-right">ม.1 เงื่อนไขพิเศษ</th>
+                  <th class="py-2.5 px-3 text-right font-bold text-pink-800">รวมวันนั้น</th>
+                  <th class="py-2.5 px-3 text-right font-bold text-slate-800">ยอดสะสม</th>
+                </tr>
+              </thead>
+              <tbody id="dash-daily-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: รายชื่อผู้สมัครทั้งหมด ==================== -->
+      <section id="tab-applicants" class="hidden space-y-5">
         <!-- การ์ดสรุปยอด -->
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3" id="summary-cards"></div>
 
@@ -231,7 +346,7 @@
           <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
             <div class="md:col-span-4">
               <label class="field-label">ค้นหาผู้สมัคร</label>
-              <input type="text" id="filter-search" oninput="applyApplicantFilters()" placeholder="ชื่อ-นามสกุล, เลขบัตร 13 หลัก, เลขสอบ, โรงเรียนเดิม..." />
+              <input type="text" id="filter-search" oninput="applyApplicantFilters()" placeholder="ชื่อ-สกุล, เลขบัตร, เลขสอบ, โรงเรียนเดิม, ผู้ปกครอง, เบอร์โทร..." />
             </div>
             <div class="md:col-span-3">
               <label class="field-label">รอบ / ประเภทการสมัคร</label>
@@ -244,6 +359,12 @@
                 <option value="M1_General|เงื่อนไขพิเศษ">ม.1 ประเภทเงื่อนไขพิเศษ</option>
               </select>
             </div>
+            <div class="md:col-span-2">
+              <label class="field-label">วันที่สมัคร</label>
+              <select id="filter-date" onchange="applyApplicantFilters()">
+                <option value="ALL">ทุกวันที่</option>
+              </select>
+            </div>
             <div class="md:col-span-3">
               <label class="field-label">สถานะเลขสอบ / ตรวจหลักฐาน</label>
               <select id="filter-status" onchange="applyApplicantFilters()">
@@ -254,18 +375,19 @@
                 <option value="DOC_PENDING">ยังไม่ตรวจหลักฐาน</option>
               </select>
             </div>
-            <div class="md:col-span-2 flex items-end">
-              <button type="button" onclick="exportFilteredToCSV()" class="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer">
-                📥 ส่งออก Excel (CSV)
-              </button>
-            </div>
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-600">
             <div>แสดงผล <strong id="filtered-count" class="text-pink-700">0</strong> รายการ จากทั้งหมด <strong id="total-count">0</strong> รายการ</div>
             <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="resetApplicantFilters()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer">
+                ล้างตัวกรอง
+              </button>
               <button type="button" onclick="printBatchExamCardsFiltered()" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-300 font-bold cursor-pointer">
                 🖨️ พิมพ์บัตรสอบทุกรายการที่กรองอยู่ (Batch A4)
+              </button>
+              <button type="button" onclick="exportFilteredToCSV()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs cursor-pointer">
+                📥 ส่งออก Excel (CSV)
               </button>
             </div>
           </div>
@@ -292,7 +414,7 @@
         </div>
       </section>
 
-      <!-- TAB 2: จัดเลขประจำตัวสอบและห้องสอบอัตโนมัติ -->
+      <!-- ==================== TAB 3: จัดเลขประจำตัวสอบและห้องสอบอัตโนมัติ ==================== -->
       <section id="tab-exam-assign" class="hidden space-y-5">
         <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-5">
           <div>
@@ -368,7 +490,7 @@
         </div>
       </section>
 
-      <!-- TAB 3: ตั้งค่าเปิด-ปิดระบบรับสมัคร & รหัสผ่าน -->
+      <!-- ==================== TAB 4: ตั้งค่าเปิด-ปิดระบบรับสมัคร & รหัสผ่าน ==================== -->
       <section id="tab-settings" class="hidden space-y-5">
         <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
           <div>
@@ -672,6 +794,6 @@
   <script src="print-examcard.js?v=3"></script>
   <script src="print-general.js?v=4"></script>
   <script src="print-enroll.js?v=4"></script>
-  <script src="admin.js?v=1"></script>
+  <script src="admin.js?v=2"></script>
 </body>
 </html>
