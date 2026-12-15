@@ -1,13 +1,18 @@
 /**
  * ระบบควบคุมหน้าแอดมินรับสมัครนักเรียน ปีการศึกษา 2570 - โรงเรียนภัทรญาณวิทยา
+ * อัปเดต: เพิ่มแดชบอร์ดสรุปยอดรายวัน/สะสม, สถิติโรงเรียนเดิม, แผนการเรียน และปุ่มคัดลอกส่ง LINE
  */
 
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzP17ytiivgnmxrmRcW0Yoc_IedwKfGGvWnBeRZl4JY7xJsKyxlvL2l_ENgs3GBU0kL-g/exec';
 
-// ค่าคงที่สำรองเผื่อไฟล์ print-*.js เรียกใช้
 const THAI_MONTHS = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
   'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+];
+
+const THAI_SHORT_MONTHS = [
+  'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
+  'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
 ];
 
 // ตัวแปร state กลางเพื่อให้ไฟล์ print-*.js ทั้ง 5 ไฟล์ทำงานร่วมกันได้ทันที
@@ -33,7 +38,54 @@ function normalizePhoneStr(p) {
   return digits;
 }
 
+// คืนค่าวันที่ปัจจุบันในรูปแบบ YYYY-MM-DD ตามเวลาประเทศไทย (Asia/Bangkok)
+function getBangkokTodayYMD() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Bangkok',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+  } catch (e) {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+// ดึงเฉพาะ YYYY-MM-DD จากฟิลด์ createdAt
+function extractRecordYMD(createdAt) {
+  const s = String(createdAt || '').trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  return '';
+}
+
+// แปลง YYYY-MM-DD เป็นรูปแบบวันที่ไทย พ.ศ.
+function formatThaiDateLabel(ymd, shortMonth = false) {
+  if (!ymd) return '-';
+  const parts = ymd.split('-');
+  if (parts.length !== 3) return ymd;
+  const yearBE = parseInt(parts[0], 10) + 543;
+  const monthIdx = parseInt(parts[1], 10) - 1;
+  const day = parseInt(parts[2], 10);
+  const monthName = shortMonth ? THAI_SHORT_MONTHS[monthIdx] : THAI_MONTHS[monthIdx];
+  return `${day} ${monthName || ''} ${yearBE}`;
+}
+
+function escapeHTML(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+  const dateInput = document.getElementById('dash-date-input');
+  if (dateInput) {
+    dateInput.value = getBangkokTodayYMD();
+  }
+
   if (adminState.token) {
     showDashboardView();
     loadDashboardData();
@@ -128,6 +180,8 @@ async function loadDashboardData() {
     if (json.status === 'SUCCESS') {
       state.config = json.config || {};
       adminState.allRecords = json.records || [];
+      populateDateFilterOptions();
+      renderAnalyticsDashboard();
       renderSummaryCards();
       applyApplicantFilters();
       renderConfigEditor();
@@ -141,7 +195,7 @@ async function loadDashboardData() {
 }
 
 function switchAdminTab(tabName) {
-  ['applicants', 'exam-assign', 'settings'].forEach(t => {
+  ['dashboard', 'applicants', 'exam-assign', 'settings'].forEach(t => {
     document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
     const btn = document.getElementById(`tab-btn-${t}`);
     if (t === tabName) {
@@ -152,7 +206,439 @@ function switchAdminTab(tabName) {
   });
 }
 
-// ================= การ์ดสรุปยอด & ตารางผู้สมัคร =================
+// ================= TAB 1: แดชบอร์ดสรุปยอด (รายวัน & สะสม) =================
+
+function onDashDateModeChange() {
+  const mode = document.getElementById('dash-date-mode').value;
+  const pickerWrap = document.getElementById('dash-date-picker-wrap');
+  pickerWrap.classList.toggle('hidden', mode !== 'CUSTOM');
+  if (mode === 'CUSTOM' && !document.getElementById('dash-date-input').value) {
+    document.getElementById('dash-date-input').value = getBangkokTodayYMD();
+  }
+  renderAnalyticsDashboard();
+}
+
+function getDashboardTargetDateYMD() {
+  const mode = document.getElementById('dash-date-mode').value;
+  if (mode === 'TODAY') return getBangkokTodayYMD();
+  if (mode === 'CUSTOM') return document.getElementById('dash-date-input').value || getBangkokTodayYMD();
+  return 'ALL';
+}
+
+function filterRecordsByRoundKey(records, roundFilter) {
+  if (!roundFilter || roundFilter === 'ALL') return records;
+  const [fRound, fSub] = roundFilter.split('|');
+  return records.filter(r => {
+    if (r.round !== fRound) return false;
+    if (fSub && (r.subType || 'ทั่วไป') !== fSub) return false;
+    return true;
+  });
+}
+
+function renderAnalyticsDashboard() {
+  const all = adminState.allRecords;
+  const mode = document.getElementById('dash-date-mode').value;
+  const targetYMD = getDashboardTargetDateYMD();
+  const roundFilter = document.getElementById('dash-round-filter').value;
+
+  // ชุดข้อมูลตามวันที่เลือก (ก่อนกรองรอบ เพื่อแสดงการ์ดแยกประเภทได้ครบ)
+  const dateScopedAllRounds = (targetYMD === 'ALL')
+    ? all
+    : all.filter(r => extractRecordYMD(r.createdAt) === targetYMD);
+
+  // ชุดข้อมูลที่กรองทั้งวันที่และรอบการสมัครแล้ว
+  const scopedRecords = filterRecordsByRoundKey(dateScopedAllRounds, roundFilter);
+  const cumulativeRoundRecords = filterRecordsByRoundKey(all, roundFilter);
+
+  // 1. อัปเดตแถบสถานะด้านบน
+  const banner = document.getElementById('dash-period-banner');
+  let periodTitle = '';
+  if (mode === 'TODAY') {
+    periodTitle = `📅 สรุปข้อมูลประจำวันนี้ (${formatThaiDateLabel(targetYMD)})`;
+  } else if (mode === 'CUSTOM') {
+    periodTitle = `🗓️ สรุปข้อมูลประจำวันที่ ${formatThaiDateLabel(targetYMD)}`;
+  } else {
+    periodTitle = `📊 สรุปยอดสะสมทั้งหมดตั้งแต่เปิดรับสมัคร`;
+  }
+  banner.innerHTML = `
+    <div class="font-bold">${periodTitle}</div>
+    <div class="text-xs text-pink-800">
+      พบผู้สมัครตามเงื่อนไขนี้ <strong>${scopedRecords.length.toLocaleString()}</strong> คน
+      ${targetYMD !== 'ALL' ? `(จากยอดสะสมทั้งหมด ${cumulativeRoundRecords.length.toLocaleString()} คน)` : ''}
+    </div>
+  `;
+
+  // 2. การ์ดสรุปยอดแยกตามรอบและประเภท (แสดงยอดช่วงที่เลือก + ยอดสะสมเปรียบเทียบ)
+  const countByType = (arr) => ({
+    total: arr.length,
+    m4Quota: arr.filter(r => r.round === 'M4_Quota').length,
+    m4Gen: arr.filter(r => r.round === 'M4_General' && r.subType !== 'เงื่อนไขพิเศษ').length,
+    m4Spec: arr.filter(r => r.round === 'M4_General' && r.subType === 'เงื่อนไขพิเศษ').length,
+    m1Gen: arr.filter(r => r.round === 'M1_General' && r.subType !== 'เงื่อนไขพิเศษ').length,
+    m1Spec: arr.filter(r => r.round === 'M1_General' && r.subType === 'เงื่อนไขพิเศษ').length
+  });
+
+  const periodCounts = countByType(dateScopedAllRounds);
+  const totalCounts = countByType(all);
+
+  const cardSpecs = [
+    { key: 'total', label: 'รวมทุกประเภท', color: 'border-pink-300 bg-pink-50 text-pink-950' },
+    { key: 'm4Quota', label: 'ม.4 โควตา (ม.3 เดิม)', color: 'border-indigo-200 bg-indigo-50 text-indigo-950' },
+    { key: 'm4Gen', label: 'ม.4 ประเภททั่วไป', color: 'border-sky-200 bg-sky-50 text-sky-950' },
+    { key: 'm4Spec', label: 'ม.4 เงื่อนไขพิเศษ', color: 'border-amber-200 bg-amber-50 text-amber-950' },
+    { key: 'm1Gen', label: 'ม.1 ประเภททั่วไป', color: 'border-emerald-200 bg-emerald-50 text-emerald-950' },
+    { key: 'm1Spec', label: 'ม.1 เงื่อนไขพิเศษ', color: 'border-purple-200 bg-purple-50 text-purple-950' }
+  ];
+
+  document.getElementById('dash-summary-cards').innerHTML = cardSpecs.map(c => {
+    const pVal = periodCounts[c.key];
+    const tVal = totalCounts[c.key];
+    const subLine = (targetYMD === 'ALL')
+      ? `<div class="text-[11px] opacity-75 mt-1">ยอดสะสมทั้งหมด</div>`
+      : `<div class="text-[11px] opacity-80 mt-1">สะสมรวม: <strong>${tVal.toLocaleString()}</strong> คน</div>`;
+    return `
+      <div class="p-3.5 rounded-2xl border ${c.color} shadow-2xs">
+        <div class="text-xs font-semibold opacity-85">${c.label}</div>
+        <div class="text-2xl font-bold mt-1">${pVal.toLocaleString()} <span class="text-xs font-normal">คน</span></div>
+        ${subLine}
+      </div>
+    `;
+  }).join('');
+
+  // 3. การ์ดสถานะตรวจหลักฐาน & ออกเลขสอบ (ตาม scopedRecords)
+  const docPassed = scopedRecords.filter(r => String(r.docChecklist || '').includes('ผ่านการตรวจสอบครบถ้วน')).length;
+  const docPending = scopedRecords.length - docPassed;
+  const hasOfficial = scopedRecords.filter(r => String(r.officialNo || '').trim() !== '').length;
+  const noOfficial = scopedRecords.length - hasOfficial;
+
+  document.getElementById('dash-status-cards').innerHTML = `
+    <div class="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center justify-between">
+      <div>
+        <div class="text-xs text-slate-500 font-semibold">ตรวจเอกสารผ่านแล้ว</div>
+        <div class="text-lg font-bold text-emerald-700">${docPassed.toLocaleString()} คน</div>
+      </div>
+      <span class="text-xl">✅</span>
+    </div>
+    <div class="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center justify-between">
+      <div>
+        <div class="text-xs text-slate-500 font-semibold">รอตรวจเอกสารหลักฐาน</div>
+        <div class="text-lg font-bold text-amber-600">${docPending.toLocaleString()} คน</div>
+      </div>
+      <span class="text-xl">⏳</span>
+    </div>
+    <div class="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center justify-between">
+      <div>
+        <div class="text-xs text-slate-500 font-semibold">ออกเลขประจำตัวสอบแล้ว</div>
+        <div class="text-lg font-bold text-sky-700">${hasOfficial.toLocaleString()} คน</div>
+      </div>
+      <span class="text-xl">🪪</span>
+    </div>
+    <div class="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center justify-between">
+      <div>
+        <div class="text-xs text-slate-500 font-semibold">ยังไม่ออกเลขสอบ</div>
+        <div class="text-lg font-bold text-slate-600">${noOfficial.toLocaleString()} คน</div>
+      </div>
+      <span class="text-xl">📝</span>
+    </div>
+  `;
+
+  // 4. สรุปแผนการเรียนอันดับ 1 & เขตพื้นที่ ม.1
+  renderDashboardPlans(scopedRecords);
+
+  // 5. สรุปโรงเรียนเดิม
+  renderDashboardSchools(scopedRecords, cumulativeRoundRecords);
+
+  // 6. ตารางสรุปยอดรายวัน
+  renderDashboardDailyTable(targetYMD);
+}
+
+function renderDashboardPlans(scopedRecords) {
+  const container = document.getElementById('dash-plans-container');
+  const areaBox = document.getElementById('dash-service-area-box');
+
+  if (!scopedRecords.length) {
+    container.innerHTML = `<div class="py-8 text-center text-sm text-slate-400">ไม่มีข้อมูลผู้สมัครในช่วงเวลาหรือรอบที่เลือก</div>`;
+    areaBox.classList.add('hidden');
+    return;
+  }
+
+  const planMap = {};
+  scopedRecords.forEach(r => {
+    const levelLabel = r.round === 'M1_General' ? '[ม.1]' : '[ม.4]';
+    const rawPlan = String(r.plan1 || 'ไม่ระบุแผนการเรียน').trim();
+    const key = `${levelLabel} ${rawPlan}`;
+    planMap[key] = (planMap[key] || 0) + 1;
+  });
+
+  const sortedPlans = Object.entries(planMap).sort((a, b) => b[1] - a[1]);
+  const total = scopedRecords.length;
+
+  container.innerHTML = sortedPlans.map(([planName, count]) => {
+    const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+    return `
+      <div class="space-y-1">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-semibold text-slate-700">${escapeHTML(planName)}</span>
+          <span class="font-bold text-pink-800">${count.toLocaleString()} คน <span class="text-slate-400 font-normal">(${pct}%)</span></span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+          <div class="h-full bg-gradient-to-r from-pink-600 to-sky-600 rounded-full" style="width: ${pct}%"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // แสดงสรุปในเขต/นอกเขตพื้นที่บริการ สำหรับ ม.1
+  const m1Records = scopedRecords.filter(r => r.round === 'M1_General');
+  if (m1Records.length > 0) {
+    const inArea = m1Records.filter(r => r.serviceArea === 'IN_AREA').length;
+    const outArea = m1Records.filter(r => r.serviceArea === 'OUT_AREA').length;
+    areaBox.classList.remove('hidden');
+    areaBox.innerHTML = `
+      <div class="text-xs font-bold text-slate-700 mb-2">📍 สัดส่วนเขตพื้นที่บริการ (เฉพาะผู้สมัครชั้น ม.1 จำนวน ${m1Records.length} คน)</div>
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+          <span class="text-emerald-900 font-semibold">ในเขตพื้นที่บริการ</span>
+          <strong class="text-emerald-800 text-sm">${inArea} คน</strong>
+        </div>
+        <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-between">
+          <span class="text-sky-900 font-semibold">นอกเขตพื้นที่บริการ</span>
+          <strong class="text-sky-800 text-sm">${outArea} คน</strong>
+        </div>
+      </div>
+    `;
+  } else {
+    areaBox.classList.add('hidden');
+  }
+}
+
+function renderDashboardSchools(scopedRecords, cumulativeRoundRecords) {
+  const tbody = document.getElementById('dash-schools-tbody');
+  const badge = document.getElementById('dash-school-count-badge');
+
+  // นับยอดสะสมของแต่ละโรงเรียนในรอบที่เลือก
+  const cumMap = {};
+  cumulativeRoundRecords.forEach(r => {
+    const name = String(r.oldSchool || 'ไม่ระบุโรงเรียนเดิม').trim();
+    cumMap[name] = (cumMap[name] || 0) + 1;
+  });
+
+  // นับยอดตามช่วงเวลาที่เลือก
+  const scopedMap = {};
+  const provMap = {};
+  scopedRecords.forEach(r => {
+    const name = String(r.oldSchool || 'ไม่ระบุโรงเรียนเดิม').trim();
+    scopedMap[name] = (scopedMap[name] || 0) + 1;
+    if (r.oldSchoolProvince && !provMap[name]) {
+      provMap[name] = String(r.oldSchoolProvince).trim();
+    }
+  });
+
+  const sortedSchools = Object.entries(scopedMap).sort((a, b) => b[1] - a[1]);
+  badge.textContent = `${sortedSchools.length.toLocaleString()} โรงเรียน`;
+
+  if (!sortedSchools.length) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="4" class="py-8 text-center text-slate-400 text-xs">ไม่มีข้อมูลโรงเรียนเดิมในช่วงเวลาที่เลือก</td>
+      </tr>
+    `;
+    return;
+  }
+
+  tbody.innerHTML = sortedSchools.map(([schoolName, count], idx) => {
+    const prov = provMap[schoolName] ? `<span class="text-[11px] text-slate-400 ml-1">(${escapeHTML(provMap[schoolName])})</span>` : '';
+    const cumCount = cumMap[schoolName] || count;
+    return `
+      <tr class="hover:bg-pink-50/60 transition cursor-pointer" onclick="jumpToSchoolApplicants('${escapeHTML(schoolName).replace(/'/g, "\\'")}')">
+        <td class="py-2 px-3 text-center text-xs font-bold text-slate-500">${idx + 1}</td>
+        <td class="py-2 px-3 text-xs font-semibold text-slate-800 hover:text-pink-700">
+          ${escapeHTML(schoolName)}${prov}
+        </td>
+        <td class="py-2 px-3 text-right text-xs font-bold text-pink-700">${count.toLocaleString()} คน</td>
+        <td class="py-2 px-3 text-right text-xs text-slate-600">${cumCount.toLocaleString()} คน</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function renderDashboardDailyTable(selectedYMD) {
+  const tbody = document.getElementById('dash-daily-tbody');
+  const all = adminState.allRecords;
+
+  if (!all.length) {
+    tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400 text-xs">ยังไม่มีข้อมูลการสมัครในระบบ</td></tr>`;
+    return;
+  }
+
+  const dailyMap = {};
+  all.forEach(r => {
+    const ymd = extractRecordYMD(r.createdAt) || 'ไม่ระบุวันที่';
+    if (!dailyMap[ymd]) {
+      dailyMap[ymd] = { m4Quota: 0, m4Gen: 0, m4Spec: 0, m1Gen: 0, m1Spec: 0, total: 0 };
+    }
+    if (r.round === 'M4_Quota') dailyMap[ymd].m4Quota++;
+    else if (r.round === 'M4_General' && r.subType !== 'เงื่อนไขพิเศษ') dailyMap[ymd].m4Gen++;
+    else if (r.round === 'M4_General' && r.subType === 'เงื่อนไขพิเศษ') dailyMap[ymd].m4Spec++;
+    else if (r.round === 'M1_General' && r.subType !== 'เงื่อนไขพิเศษ') dailyMap[ymd].m1Gen++;
+    else if (r.round === 'M1_General' && r.subType === 'เงื่อนไขพิเศษ') dailyMap[ymd].m1Spec++;
+    dailyMap[ymd].total++;
+  });
+
+  // เรียงวันที่จากเก่าไปใหม่เพื่อคำนวณยอดสะสม แล้วค่อยกลับด้านเป็นใหม่ไปเก่า
+  const ascDates = Object.keys(dailyMap).sort();
+  let runningTotal = 0;
+  const rowsWithCum = ascDates.map(ymd => {
+    runningTotal += dailyMap[ymd].total;
+    return { ymd, ...dailyMap[ymd], cumulative: runningTotal };
+  }).reverse();
+
+  const todayYMD = getBangkokTodayYMD();
+
+  tbody.innerHTML = rowsWithCum.map(row => {
+    const isSelected = row.ymd === selectedYMD;
+    const isToday = row.ymd === todayYMD;
+    const dateText = row.ymd === 'ไม่ระบุวันที่' ? row.ymd : formatThaiDateLabel(row.ymd, false);
+    return `
+      <tr onclick="selectDashboardDate('${row.ymd}')" class="cursor-pointer transition ${isSelected ? 'bg-pink-50 font-semibold' : 'hover:bg-slate-50'}">
+        <td class="py-2.5 px-3 text-xs text-slate-800">
+          ${dateText}
+          ${isToday ? '<span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-600 text-white">วันนี้</span>' : ''}
+        </td>
+        <td class="py-2.5 px-3 text-right text-xs text-slate-700">${row.m4Quota.toLocaleString()}</td>
+        <td class="py-2.5 px-3 text-right text-xs text-slate-700">${row.m4Gen.toLocaleString()}</td>
+        <td class="py-2.5 px-3 text-right text-xs text-slate-700">${row.m4Spec.toLocaleString()}</td>
+        <td class="py-2.5 px-3 text-right text-xs text-slate-700">${row.m1Gen.toLocaleString()}</td>
+        <td class="py-2.5 px-3 text-right text-xs text-slate-700">${row.m1Spec.toLocaleString()}</td>
+        <td class="py-2.5 px-3 text-right text-xs font-bold text-pink-700">+${row.total.toLocaleString()}</td>
+        <td class="py-2.5 px-3 text-right text-xs font-bold text-slate-900">${row.cumulative.toLocaleString()}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function selectDashboardDate(ymd) {
+  if (!ymd || ymd === 'ไม่ระบุวันที่') return;
+  const todayYMD = getBangkokTodayYMD();
+  if (ymd === todayYMD) {
+    document.getElementById('dash-date-mode').value = 'TODAY';
+    document.getElementById('dash-date-picker-wrap').classList.add('hidden');
+  } else {
+    document.getElementById('dash-date-mode').value = 'CUSTOM';
+    document.getElementById('dash-date-picker-wrap').classList.remove('hidden');
+    document.getElementById('dash-date-input').value = ymd;
+  }
+  renderAnalyticsDashboard();
+}
+
+function jumpToSchoolApplicants(schoolName) {
+  switchAdminTab('applicants');
+  document.getElementById('filter-search').value = schoolName;
+  const targetYMD = getDashboardTargetDateYMD();
+  const dateSelect = document.getElementById('filter-date');
+  if (targetYMD !== 'ALL' && Array.from(dateSelect.options).some(o => o.value === targetYMD)) {
+    dateSelect.value = targetYMD;
+  } else {
+    dateSelect.value = 'ALL';
+  }
+  applyApplicantFilters();
+}
+
+async function copyLineSummaryReport() {
+  const all = adminState.allRecords;
+  const mode = document.getElementById('dash-date-mode').value;
+  const targetYMD = getDashboardTargetDateYMD();
+  const dateScoped = (targetYMD === 'ALL')
+    ? all
+    : all.filter(r => extractRecordYMD(r.createdAt) === targetYMD);
+
+  const countSet = (arr) => ({
+    total: arr.length,
+    m4Quota: arr.filter(r => r.round === 'M4_Quota').length,
+    m4Gen: arr.filter(r => r.round === 'M4_General' && r.subType !== 'เงื่อนไขพิเศษ').length,
+    m4Spec: arr.filter(r => r.round === 'M4_General' && r.subType === 'เงื่อนไขพิเศษ').length,
+    m1Gen: arr.filter(r => r.round === 'M1_General' && r.subType !== 'เงื่อนไขพิเศษ').length,
+    m1Spec: arr.filter(r => r.round === 'M1_General' && r.subType === 'เงื่อนไขพิเศษ').length
+  });
+
+  const p = countSet(dateScoped);
+  const t = countSet(all);
+  const docPassed = all.filter(r => String(r.docChecklist || '').includes('ผ่านการตรวจสอบครบถ้วน')).length;
+
+  const schoolMap = {};
+  dateScoped.forEach(r => {
+    const s = String(r.oldSchool || 'ไม่ระบุโรงเรียนเดิม').trim();
+    schoolMap[s] = (schoolMap[s] || 0) + 1;
+  });
+  const topSchools = Object.entries(schoolMap)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([name, cnt], idx) => `  ${idx + 1}. ${name} (${cnt} คน)`)
+    .join('\n');
+
+  const headerDateText = (targetYMD === 'ALL')
+    ? `ยอดสะสมถึงวันที่ ${formatThaiDateLabel(getBangkokTodayYMD())}`
+    : `ประจำวันที่ ${formatThaiDateLabel(targetYMD)}${mode === 'TODAY' ? ' (วันนี้)' : ''}`;
+
+  const lines = [
+    `📊 รายงานสรุปยอดรับสมัครนักเรียน ปีการศึกษา 2570`,
+    `โรงเรียนภัทรญาณวิทยา`,
+    `📅 ${headerDateText}`,
+    `--------------------------------`,
+    targetYMD !== 'ALL'
+      ? `🔹 ยอดสมัครเพิ่มในวันนี้: ${p.total} คน\n  • ม.4 โควตา (ม.3 เดิม): ${p.m4Quota} คน\n  • ม.4 ประเภททั่วไป: ${p.m4Gen} คน\n  • ม.4 เงื่อนไขพิเศษ: ${p.m4Spec} คน\n  • ม.1 ประเภททั่วไป: ${p.m1Gen} คน\n  • ม.1 เงื่อนไขพิเศษ: ${p.m1Spec} คน\n--------------------------------`
+      : null,
+    `📌 ยอดสมัครสะสมรวมทั้งหมด: ${t.total} คน`,
+    `  • ม.4 โควตา (ม.3 เดิม): ${t.m4Quota} คน`,
+    `  • ม.4 ประเภททั่วไป: ${t.m4Gen} คน`,
+    `  • ม.4 เงื่อนไขพิเศษ: ${t.m4Spec} คน`,
+    `  • ม.1 ประเภททั่วไป: ${t.m1Gen} คน`,
+    `  • ม.1 เงื่อนไขพิเศษ: ${t.m1Spec} คน`,
+    `✅ ตรวจหลักฐานผ่านแล้ว: ${docPassed} / ${t.total} คน`,
+    topSchools ? `--------------------------------\n🏫 โรงเรียนเดิมที่สมัครเข้ามา (${targetYMD === 'ALL' ? 'สูงสุด 5 อันดับ' : 'วันนี้'}):\n${topSchools}` : null
+  ].filter(Boolean);
+
+  const text = lines.join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    const btn = document.getElementById('btn-copy-line-summary');
+    const orig = btn.innerHTML;
+    btn.innerHTML = '✅ คัดลอกข้อความเรียบร้อยแล้ว!';
+    setTimeout(() => { btn.innerHTML = orig; }, 2200);
+  } catch (err) {
+    prompt('คัดลอกข้อความสรุปยอดด้านล่างนี้เพื่อส่งใน LINE:', text);
+  }
+}
+
+// ================= การ์ดสรุปยอด & ตารางผู้สมัคร (TAB 2) =================
+
+function populateDateFilterOptions() {
+  const dateSelect = document.getElementById('filter-date');
+  if (!dateSelect) return;
+  const currentVal = dateSelect.value;
+  const uniqueDates = Array.from(new Set(
+    adminState.allRecords.map(r => extractRecordYMD(r.createdAt)).filter(Boolean)
+  )).sort().reverse();
+
+  const todayYMD = getBangkokTodayYMD();
+  dateSelect.innerHTML = `<option value="ALL">ทุกวันที่ (${uniqueDates.length} วัน)</option>` +
+    uniqueDates.map(ymd => {
+      const tag = ymd === todayYMD ? ' [วันนี้]' : '';
+      return `<option value="${ymd}">${formatThaiDateLabel(ymd, true)}${tag}</option>`;
+    }).join('');
+
+  if (Array.from(dateSelect.options).some(o => o.value === currentVal)) {
+    dateSelect.value = currentVal;
+  }
+}
+
+function resetApplicantFilters() {
+  document.getElementById('filter-search').value = '';
+  document.getElementById('filter-round').value = 'ALL';
+  document.getElementById('filter-date').value = 'ALL';
+  document.getElementById('filter-status').value = 'ALL';
+  applyApplicantFilters();
+}
 
 function renderSummaryCards() {
   const recs = adminState.allRecords;
@@ -198,6 +684,7 @@ function getRoundBadgeHTML(r) {
 function applyApplicantFilters() {
   const q = (document.getElementById('filter-search').value || '').trim().toLowerCase();
   const roundFilter = document.getElementById('filter-round').value;
+  const dateFilter = document.getElementById('filter-date').value;
   const statusFilter = document.getElementById('filter-status').value;
 
   const filtered = adminState.allRecords.filter(r => {
@@ -207,6 +694,10 @@ function applyApplicantFilters() {
       if (fSub && (r.subType || 'ทั่วไป') !== fSub) return false;
     }
 
+    if (dateFilter !== 'ALL') {
+      if (extractRecordYMD(r.createdAt) !== dateFilter) return false;
+    }
+
     if (statusFilter === 'HAS_OFFICIAL' && !r.officialNo) return false;
     if (statusFilter === 'NO_OFFICIAL' && r.officialNo) return false;
     const docPassed = String(r.docChecklist || '').includes('ผ่านการตรวจสอบครบถ้วน');
@@ -214,10 +705,15 @@ function applyApplicantFilters() {
     if (statusFilter === 'DOC_PENDING' && docPassed) return false;
 
     if (q) {
+      const fullWithPrefix = `${r.prefix || ''}${r.firstName || ''} ${r.lastName || ''}`;
+      const fullNoPrefix = `${r.firstName || ''} ${r.lastName || ''}`;
+      const guardianFull = `${r.guardianPrefix || ''}${r.guardianFirstName || ''} ${r.guardianLastName || ''}`;
       const hay = [
-        r.appNo, r.officialNo, r.examRoom, r.idNumber,
-        r.prefix, r.firstName, r.lastName, r.nickName,
-        r.oldSchool, r.plan1, r.phone
+        r.appNo, r.officialNo, r.examRoom, r.idNumber, r.oldStudentId,
+        fullWithPrefix, fullNoPrefix, r.nickName,
+        r.oldSchool, r.oldSchoolProvince,
+        r.plan1, r.plan2, r.plan3, r.plan4, r.plan5,
+        r.phone, guardianFull, r.guardianPhone, r.createdAt
       ].join(' ').toLowerCase();
       if (!hay.includes(q)) return false;
     }
@@ -245,6 +741,8 @@ function renderApplicantsTable(list) {
   tbody.innerHTML = list.map((r, idx) => {
     const fullName = `${r.prefix || ''}${r.firstName || ''} ${r.lastName || ''}`.trim();
     const docPassed = String(r.docChecklist || '').includes('ผ่านการตรวจสอบครบถ้วน');
+    const createdYMD = extractRecordYMD(r.createdAt);
+    const createdBadge = createdYMD ? `<span class="text-[11px] text-slate-400 ml-1">• สมัคร ${formatThaiDateLabel(createdYMD, true)}</span>` : '';
     const examInfo = r.officialNo
       ? `<div class="font-bold text-pink-800">${r.officialNo}</div><div class="text-xs text-slate-500">${r.examRoom || '-'} ${r.examSeatNo ? `(ที่นั่ง ${r.examSeatNo})` : ''}</div>`
       : `<span class="text-xs text-slate-400 italic">ยังไม่ออกเลขสอบ</span>`;
@@ -254,13 +752,13 @@ function renderApplicantsTable(list) {
         <td class="py-2.5 px-3 text-center font-bold text-slate-600">${r.appNo || '-'}</td>
         <td class="py-2.5 px-3">${examInfo}</td>
         <td class="py-2.5 px-3">
-          <div class="font-bold text-slate-800">${fullName}</div>
-          <div class="text-xs text-slate-500">เลขบัตร: ${r.idNumber || '-'} | โทร: ${r.phone || '-'}</div>
+          <div class="font-bold text-slate-800">${escapeHTML(fullName)}</div>
+          <div class="text-xs text-slate-500">เลขบัตร: ${escapeHTML(r.idNumber || '-')} | โทร: ${escapeHTML(r.phone || '-')}${createdBadge}</div>
         </td>
         <td class="py-2.5 px-3">${getRoundBadgeHTML(r)}</td>
         <td class="py-2.5 px-3">
-          <div class="text-xs font-semibold text-slate-700">${r.plan1 || '-'}</div>
-          <div class="text-xs text-slate-500">${r.oldSchool || '-'}</div>
+          <div class="text-xs font-semibold text-slate-700">${escapeHTML(r.plan1 || '-')}</div>
+          <div class="text-xs text-slate-500">${escapeHTML(r.oldSchool || '-')}</div>
         </td>
         <td class="py-2.5 px-3 text-center">
           ${docPassed
@@ -466,7 +964,7 @@ async function deleteCurrentEditingApplicant() {
   }
 }
 
-// ================= จัดเลขประจำตัวสอบ & ห้องสอบอัตโนมัติ =================
+// ================= จัดเลขประจำตัวสอบ & ห้องสอบอัตโนมัติ (TAB 3) =================
 
 async function executeBulkAssignExam() {
   const round = document.getElementById('bulk-round').value;
@@ -477,7 +975,7 @@ async function executeBulkAssignExam() {
   const officialDigits = parseInt(document.getElementById('bulk-official-digits').value, 10) || 4;
   const roomPrefix = document.getElementById('bulk-room-prefix').value;
   const startRoomNo = parseInt(document.getElementById('bulk-room-start').value, 10) || 1;
-  const seatsPerRoom = parseInt(document.getElementById('bulk-seats-per-room').value, 10) || 30;
+  const seatsPerRoom = Math.max(1, parseInt(document.getElementById('bulk-seats-per-room').value, 10) || 30);
 
   const sampleNo = `${officialPrefix}${String(startOfficialNo).padStart(officialDigits, '0')}`;
   const sampleRoom = `${roomPrefix}${startRoomNo}`;
@@ -522,7 +1020,7 @@ async function executeBulkAssignExam() {
   }
 }
 
-// ================= ตั้งค่าเปิด-ปิดรอบรับสมัคร & รหัสผ่าน =================
+// ================= ตั้งค่าเปิด-ปิดรอบรับสมัคร & รหัสผ่าน (TAB 4) =================
 
 function renderConfigEditor() {
   const keys = ['M4_Quota', 'M4_General', 'M1_General'];
@@ -533,7 +1031,7 @@ function renderConfigEditor() {
       <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
         <div class="md:col-span-4">
           <div class="text-xs font-bold text-pink-800">${k}</div>
-          <div class="font-bold text-slate-800 text-sm">${c.title || k}</div>
+          <div class="font-bold text-slate-800 text-sm">${escapeHTML(c.title || k)}</div>
         </div>
         <div class="md:col-span-2">
           <label class="field-label">สถานะหน้าเว็บ</label>
@@ -544,11 +1042,11 @@ function renderConfigEditor() {
         </div>
         <div class="md:col-span-4">
           <label class="field-label">ข้อความช่วงเวลาที่แสดงหน้าเว็บ</label>
-          <input type="text" id="cfg-period-${k}" value="${c.periodText || ''}" />
+          <input type="text" id="cfg-period-${k}" value="${escapeHTML(c.periodText || '')}" />
         </div>
         <div class="md:col-span-2">
           <label class="field-label">วันสอบ (แสดงบนบัตรสอบ)</label>
-          <input type="text" id="cfg-examdate-${k}" value="${c.examDate || ''}" />
+          <input type="text" id="cfg-examdate-${k}" value="${escapeHTML(c.examDate || '')}" />
         </div>
       </div>
     `;
@@ -640,6 +1138,7 @@ function exportFilteredToCSV() {
 
   const cols = [
     { key: 'appNo', label: 'ลำดับออนไลน์' },
+    { key: 'createdAt', label: 'วันเวลาที่สมัคร' },
     { key: 'officialNo', label: 'เลขประจำตัวสอบ' },
     { key: 'examRoom', label: 'ห้องสอบ' },
     { key: 'examSeatNo', label: 'เลขที่นั่งสอบ' },
@@ -696,7 +1195,7 @@ function exportFilteredToCSV() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `รายชื่อผู้สมัคร_ภัทรญาณวิทยา_2570_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `รายชื่อผู้สมัคร_ภัทรญาณวิทยา_2570_${getBangkokTodayYMD()}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
