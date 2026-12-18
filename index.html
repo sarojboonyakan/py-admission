@@ -242,9 +242,11 @@
         <div class="flex items-center gap-2 shrink-0">
           <a
             href="admin.html"
-            class="px-3 py-1.5 rounded-lg bg-slate-900/55 hover:bg-slate-900/75 text-white text-xs sm:text-sm font-semibold transition"
+            title="สำหรับเจ้าหน้าที่รับสมัครเท่านั้น"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900/75 hover:bg-slate-900 border border-white/25 text-slate-100 text-xs sm:text-sm font-semibold transition"
           >
-            แอดมิน
+            <span aria-hidden="true">🔒</span>
+            <span>เจ้าหน้าที่</span>
           </a>
           <button
             type="button"
@@ -1169,6 +1171,18 @@
         </form>
       </section>
     </main>
+
+    <!-- Footer -->
+    <footer class="max-w-5xl w-full mx-auto px-4 py-4 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 no-print">
+      <span>โรงเรียนภัทรญาณวิทยา • ระบบรับสมัครนักเรียนออนไลน์ ปีการศึกษา 2570</span>
+      <a
+        href="admin.html"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold border border-slate-300/80 transition"
+      >
+        <span aria-hidden="true">🔒</span>
+        <span>ระบบเจ้าหน้าที่ / แอดมิน (เฉพาะผู้มีสิทธิ์)</span>
+      </a>
+    </footer>
 
   </div><!-- /#main-app -->
 
