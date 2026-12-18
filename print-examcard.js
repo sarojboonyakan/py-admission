@@ -50,10 +50,10 @@ function ecNormalizePhotoUrl(r) {
 
 function ecBuildPhotoBox(r) {
   const photoUrl = ecNormalizePhotoUrl(r);
-  const baseStyle = 'width:21mm; height:27mm; border:1px solid #000; flex-shrink:0; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#fff; position:relative; box-sizing:border-box;';
+  const baseStyle = 'width:19mm; height:25mm; border:1px solid #000; flex-shrink:0; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#fff; position:relative; box-sizing:border-box;';
 
   if (!photoUrl) {
-    return `<div style="${baseStyle} font-size:10px; color:#94a3b8;">ติดรูป<br/>1 นิ้ว</div>`;
+    return `<div style="${baseStyle} font-size:9.5px; color:#94a3b8; text-align:center;">ติดรูป<br/>1 นิ้ว</div>`;
   }
 
   return `
@@ -65,7 +65,7 @@ function ecBuildPhotoBox(r) {
         style="width:100%; height:100%; object-fit:cover; object-position:top center; display:block;"
         onerror="this.style.display='none'; if(this.nextElementSibling){this.nextElementSibling.style.display='flex';}"
       />
-      <span style="display:none; width:100%; height:100%; align-items:center; justify-content:center; text-align:center; font-size:10px; color:#94a3b8; line-height:1.2;">ติดรูป<br/>1 นิ้ว</span>
+      <span style="display:none; width:100%; height:100%; align-items:center; justify-content:center; text-align:center; font-size:9.5px; color:#94a3b8; line-height:1.2;">ติดรูป<br/>1 นิ้ว</span>
     </div>
   `;
 }
@@ -81,6 +81,9 @@ function renderExamCardHTML(r) {
   const fullName = `${r.prefix || ''}${r.firstName || ''} ${r.lastName || ''}`.trim();
   const examRoomText = String(r.examRoom || '').trim();
   const roomFontSize = examRoomText.length > 12 ? '11.4px' : '12.6px';
+
+  // ปรับขนาดฟอนต์ชื่อผู้สมัครใต้ลายเซ็นอัตโนมัติ ไม่ให้โดนตัดเป็น ...
+  const sigNameFontSize = fullName.length > 30 ? '9.8px' : (fullName.length > 24 ? '10.6px' : '11.5px');
 
   const levelLine = isM4
     ? (isQuota ? 'ระดับชั้นมัธยมศึกษาปีที่ 4 (ม.3 เดิม)' : 'ระดับชั้นมัธยมศึกษาปีที่ 4')
@@ -105,20 +108,20 @@ function renderExamCardHTML(r) {
         </div>
       ` : ''}
 
-      <div style="border:1.5px solid #000; padding:10px 11px 12px 11px; background:#fff; font-size:12.8px; line-height:1.72; color:#000; flex:1; min-width:0;">
+      <div style="border:1.5px solid #000; padding:10px 10px 12px 10px; background:#fff; font-size:12.6px; line-height:1.72; color:#000; flex:1; min-width:0;">
         <!-- ส่วนหัวบัตร: ตราโรงเรียน (ซ้าย) - ข้อความ (กลาง) - รูปถ่าย 1 นิ้ว (ขวา) -->
-        <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:6px; margin-bottom:8px;">
+        <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:5px; margin-bottom:8px;">
           <img
             src="logo.png"
             onerror="this.onerror=null; this.src='73100365_0_20240908-152549.jpeg';"
-            style="width:44px; height:44px; object-fit:contain; flex-shrink:0; margin-top:2px;"
+            style="width:40px; height:40px; object-fit:contain; flex-shrink:0; margin-top:2px;"
           />
 
           <div style="text-align:center; flex:1; min-width:0; padding-top:1px;">
-            <div style="font-size:14.5px; font-weight:700; line-height:1.3;">โรงเรียนภัทรญาณวิทยา</div>
-            <div style="font-size:13.2px; font-weight:700; line-height:1.3;">บัตรประจำตัวผู้เข้าสอบ ปีการศึกษา 2570</div>
-            <div style="font-size:12.8px; font-weight:700; line-height:1.35;">${ecEscape(levelLine)}</div>
-            ${typeLine ? `<div style="font-size:12.8px; font-weight:700; line-height:1.35;">${typeLine}</div>` : ''}
+            <div style="font-size:13.2px; font-weight:700; line-height:1.3; white-space:nowrap;">โรงเรียนภัทรญาณวิทยา</div>
+            <div style="font-size:12px; font-weight:700; line-height:1.3;">บัตรประจำตัวผู้เข้าสอบ ปีการศึกษา 2570</div>
+            <div style="font-size:11.6px; font-weight:700; line-height:1.35;">${ecEscape(levelLine)}</div>
+            ${typeLine ? `<div style="font-size:11.6px; font-weight:700; line-height:1.35;">${typeLine}</div>` : ''}
           </div>
 
           ${photoBoxHTML}
@@ -151,15 +154,15 @@ function renderExamCardHTML(r) {
         </div>
 
         <!-- ส่วนลงนาม -->
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; text-align:center; margin-top:20px; font-size:11.8px; line-height:1.45;">
-          <div>
-            <div>ลงชื่อ ....................................</div>
-            <div>(....................................)</div>
+        <div style="display:grid; grid-template-columns:1fr 1.25fr; gap:6px; text-align:center; margin-top:20px; font-size:11.5px; line-height:1.45;">
+          <div style="min-width:0;">
+            <div>ลงชื่อ .............................</div>
+            <div>(.............................)</div>
             <div>เจ้าหน้าที่ออกบัตร</div>
           </div>
           <div style="min-width:0;">
-            <div>ลงชื่อ ....................................</div>
-            <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">(${ecEscape(fullName || '....................................')})</div>
+            <div>ลงชื่อ .............................</div>
+            <div style="font-size:${sigNameFontSize}; line-height:1.35; word-break:keep-all;">(${ecEscape(fullName || '.............................')})</div>
             <div>ผู้สมัคร</div>
           </div>
         </div>
@@ -168,8 +171,8 @@ function renderExamCardHTML(r) {
   `;
 
   return `
-    <div class="a4-sheet" style="padding:12mm 8mm;">
-      <div style="display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:7px; align-items:stretch;">
+    <div class="a4-sheet" style="padding:12mm 5mm;">
+      <div style="display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:6px; align-items:stretch;">
         ${buildSingleCard(true)}
         <div style="border-left:1.5px dashed #64748b; margin:0 1px;"></div>
         ${buildSingleCard(false)}
