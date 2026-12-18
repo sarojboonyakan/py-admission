@@ -4,11 +4,13 @@
  */
 
 function gEscape(val) {
+  if (typeof pEsc === 'function') return pEsc(val);
   return String(val === undefined || val === null ? '' : val)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function gDot(val, minWidthPx = 65, alignLeft = false) {
@@ -39,12 +41,23 @@ function gCleanDistrict(d) {
   return String(d || '').replace(/^อำเภอ\s*/, '').trim();
 }
 
-function gFormatId(id) {
-  const clean = String(id || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
-  if (clean.length === 13 && /^[0-9G]\d{12}$/.test(clean)) {
+function gFormatId(id, idType = '') {
+  const raw = String(id || '').trim();
+  if (!raw) return '';
+  if (idType === 'PASSPORT') return raw;
+
+  const clean = raw.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+  if (/^G\d{12}$/.test(clean)) {
     return `${clean[0]}-${clean.slice(1, 5)}-${clean.slice(5, 10)}-${clean.slice(10, 12)}-${clean[12]}`;
   }
-  return clean;
+  if (/^\d{10,12}$/.test(clean)) {
+    const padded = clean.padStart(13, '0');
+    return `${padded[0]}-${padded.slice(1, 5)}-${padded.slice(5, 10)}-${padded.slice(10, 12)}-${padded[12]}`;
+  }
+  if (clean.length === 13 && /^\d+$/.test(clean)) {
+    return `${clean[0]}-${clean.slice(1, 5)}-${clean.slice(5, 10)}-${clean.slice(10, 12)}-${clean[12]}`;
+  }
+  return raw;
 }
 
 function gSplitThaiBirthDate(isoDate) {
@@ -121,6 +134,10 @@ function gSplitThaiCreatedDate(createdAt) {
 
 function gNormalizePhotoUrl(r) {
   if (!r) return '';
+  if (typeof resolvePhotoDisplayUrl === 'function') {
+    const resolved = resolvePhotoDisplayUrl(r.photoUrl);
+    if (resolved) return resolved;
+  }
   const rawUrl = String(r.photoUrl || '').trim();
   const rawId = String(r.photoFileId || '').trim();
 
@@ -143,7 +160,7 @@ function gNormalizePhotoUrl(r) {
 
 function gBuildPhotoBox(r) {
   const photoUrl = gNormalizePhotoUrl(r);
-  const baseStyle = 'border:1px solid #000; width:24mm; height:30mm; display:flex; align-items:center; justify-content:center; text-align:center; font-size:11px; line-height:1.25; overflow:hidden; background:#fff; flex-shrink:0;';
+  const baseStyle = 'border:1px solid #000; width:24mm; height:30mm; display:flex; align-items:center; justify-content:center; text-align:center; font-size:11px; line-height:1.25; overflow:hidden; background:#fff; flex-shrink:0; box-sizing:border-box;';
 
   if (!photoUrl) {
     return `<div style="${baseStyle}">ติดรูปถ่าย<br/>ขนาด 1 นิ้ว</div>`;
@@ -155,7 +172,7 @@ function gBuildPhotoBox(r) {
         src="${gEscape(photoUrl)}"
         alt="รูปถ่ายผู้สมัคร"
         referrerpolicy="no-referrer"
-        style="width:100%; height:100%; object-fit:cover; object-position:center top; display:block;"
+        style="width:100%; height:100%; object-fit:cover; object-position:top center; display:block;"
         onerror="this.style.display='none'; if(this.nextElementSibling){this.nextElementSibling.style.display='flex';}"
       />
       <span style="display:none; width:100%; height:100%; align-items:center; justify-content:center; text-align:center;">ติดรูปถ่าย<br/>ขนาด 1 นิ้ว</span>
@@ -227,7 +244,7 @@ function renderGeneralApplicationHTML(r) {
           <img
             src="logo.png"
             onerror="this.onerror=null; this.src='73100365_0_20240908-152549.jpeg';"
-            style="width:52px; height:52px; object-fit:contain; margin:0 auto 2px auto; display:block;"
+            style="width:52px; height:52px; object-fit:contain; margin:0 auto 2px auto; display:block; flex-shrink:0;"
           />
           <div style="font-size:15.5px; font-weight:700; line-height:1.28;">โรงเรียนภัทรญาณวิทยา</div>
           <div style="font-size:14.5px; font-weight:700; line-height:1.28;">${typeHeading}</div>
@@ -263,7 +280,7 @@ function renderGeneralApplicationHTML(r) {
       <!-- ข้อ 1 ข้อมูลส่วนตัวและผู้ปกครอง -->
       <div style="line-height:1.58;">
         <div>
-1. ชื่อ-นามสกุล นักเรียน
+          1. ชื่อ-นามสกุล นักเรียน
           ${!isM4 && !isSpecial ? `
             &nbsp;${gChk(pfx === 'ด.ช.' || pfx === 'เด็กชาย')} ด.ช.
             &nbsp;${gChk(pfx === 'ด.ญ.' || pfx === 'เด็กหญิง')} ด.ญ.
@@ -277,8 +294,8 @@ function renderGeneralApplicationHTML(r) {
         </div>
 
         <div>
-          เลขประจำตัวประชาชน ${gDot(gFormatId(r.idNumber), 220)}
-          &nbsp;&nbsp;โทรศัพท์ ${gDot(gPhone(r.phone), 175)}
+          เลขประจำตัวประชาชน / รหัส G ${gDot(gFormatId(r.idNumber, r.idType), 195)}
+          &nbsp;&nbsp;โทรศัพท์ ${gDot(gPhone(r.phone), 160)}
         </div>
 
         <div>
@@ -330,7 +347,7 @@ function renderGeneralApplicationHTML(r) {
               <div>${gChk(Boolean(r.plan2))} อันดับที่ 2 แผนการเรียน ${gDot(r.plan2 || '', 240, true)}</div>
             </div>
             <div style="text-indent:28px; margin-top:3px;">
-2. ข้าพเจ้ามีคุณสมบัติครบถ้วนตามประกาศของโรงเรียนภัทรญาณวิทยา เรื่อง การรับนักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 1 ปีการศึกษา 2570 ทุกประการ
+              2. ข้าพเจ้ามีคุณสมบัติครบถ้วนตามประกาศของโรงเรียนภัทรญาณวิทยา เรื่อง การรับนักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 1 ปีการศึกษา 2570 ทุกประการ
             </div>
           ` : `
             <div>โดยเลือกแผนการเรียน ดังนี้</div>
@@ -341,7 +358,7 @@ function renderGeneralApplicationHTML(r) {
               โดยสมัครประเภทเงื่อนไขพิเศษ ตามหลักเกณฑ์ข้อที่ (2) นักเรียนที่เป็นผู้ยากไร้ และด้อยโอกาส โดยเป็นนักเรียนที่มีความบกพร่อง ทางด้าน ${gDot(r.disabilityType || '', 245, true)}
             </div>
             <div style="text-indent:28px; margin-top:2px;">
-2. ข้าพเจ้ามีคุณสมบัติครบถ้วนตามประกาศของโรงเรียนภัทรญาณวิทยา เรื่อง การรับนักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 1 ปีการศึกษา 2570 ประเภทเงื่อนไขพิเศษ ทุกประการ
+              2. ข้าพเจ้ามีคุณสมบัติครบถ้วนตามประกาศของโรงเรียนภัทรญาณวิทยา เรื่อง การรับนักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 1 ปีการศึกษา 2570 ประเภทเงื่อนไขพิเศษ ทุกประการ
             </div>
           `}
         ` : `
@@ -362,7 +379,7 @@ function renderGeneralApplicationHTML(r) {
               ${gChk(isCreditBank)} 2. ขอสมัครเข้าร่วมโครงการธนาคารหน่วยกิต (เครดิตแบงก์)
             </div>
             <div style="text-indent:28px;">
-3. ข้าพเจ้ามีคุณสมบัติครบถ้วนตามประกาศของโรงเรียนภัทรญาณวิทยา เรื่อง การรับนักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 4 ปีการศึกษา 2570 ทุกประการ
+              3. ข้าพเจ้ามีคุณสมบัติครบถ้วนตามประกาศของโรงเรียนภัทรญาณวิทยา เรื่อง การรับนักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 4 ปีการศึกษา 2570 ทุกประการ
             </div>
           ` : `
             <div>โดยเลือกแผนการเรียน ดังนี้</div>
@@ -373,7 +390,7 @@ function renderGeneralApplicationHTML(r) {
               โดยสมัครประเภทเงื่อนไขพิเศษ ตามหลักเกณฑ์ข้อที่ (2) นักเรียนที่เป็นผู้ยากไร้ และด้อยโอกาส โดยเป็นนักเรียนที่มีความบกพร่อง ทางด้าน ${gDot(r.disabilityType || '', 245, true)}
             </div>
             <div style="text-indent:28px; margin-top:2px;">
-2. ข้าพเจ้ามีคุณสมบัติครบถ้วนตามประกาศของโรงเรียนภัทรญาณวิทยา เรื่อง การรับนักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 4 ปีการศึกษา 2570 ประเภทเงื่อนไขพิเศษ ทุกประการ
+              2. ข้าพเจ้ามีคุณสมบัติครบถ้วนตามประกาศของโรงเรียนภัทรญาณวิทยา เรื่อง การรับนักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 4 ปีการศึกษา 2570 ประเภทเงื่อนไขพิเศษ ทุกประการ
             </div>
           `}
         `}
