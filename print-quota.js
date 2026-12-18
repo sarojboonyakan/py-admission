@@ -2,19 +2,28 @@
  * เทมเพลตสั่งพิมพ์ใบสมัครปีการศึกษา 2570
  * นักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 4 (นักเรียนชั้นมัธยมศึกษาปีที่ 3 เดิม)
  * โรงเรียนภัทรญาณวิทยา (ตรงตามต้นฉบับ 2 หน้า A4)
+ * อัปเดต: รองรับรูปถ่ายผู้สมัคร (pPhotoBox), รหัส G ในกล่อง 13 ช่อง, ป้องกัน HTML เพี้ยน, แก้ CSS flex-shrink
  */
 
+function qEsc(val) {
+  if (typeof pEsc === 'function') return pEsc(val);
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function qDot(val, minWidthPx = 70, alignLeft = false) {
-  const text = (val !== undefined && val !== null && String(val).trim() !== '')
-    ? String(val).trim()
-    : '&nbsp;';
+  const raw = (val !== undefined && val !== null) ? String(val).trim() : '';
+  const text = raw !== '' ? qEsc(raw) : '&nbsp;';
   return `<span class="dotted-val ${alignLeft ? 'left' : ''}" style="min-width:${minWidthPx}px;">${text}</span>`;
 }
 
 function qFlexDot(val, alignLeft = false) {
-  const text = (val !== undefined && val !== null && String(val).trim() !== '')
-    ? String(val).trim()
-    : '&nbsp;';
+  const raw = (val !== undefined && val !== null) ? String(val).trim() : '';
+  const text = raw !== '' ? qEsc(raw) : '&nbsp;';
   return `<span style="flex:1; border-bottom:1px dotted #000; padding:0 4px; text-align:${alignLeft ? 'left' : 'center'}; line-height:1.25; font-weight:500; min-width:24px;">${text}</span>`;
 }
 
@@ -23,9 +32,18 @@ function qChk(checked) {
 }
 
 function qIdBoxes(idStr) {
-  const digits = String(idStr || '').replace(/[^0-9]/g, '').padEnd(13, ' ').slice(0, 13).split('');
-  return `<span style="display:inline-flex; align-items:center; vertical-align:middle;">${
-    digits.map(d => `<span style="display:inline-flex; align-items:center; justify-content:center; width:17px; height:19px; border:1px solid #000; margin-right:-1px; font-size:11.5px; font-weight:600;">${d === ' ' ? '&nbsp;' : d}</span>`).join('')
+  const upper = String(idStr || '').trim().toUpperCase().replace(/[^0-9A-Z]/g, '');
+  let chars = '';
+  if (/^G\d{12}$/.test(upper)) {
+    chars = upper;
+  } else if (/^\d{10,12}$/.test(upper)) {
+    chars = upper.padStart(13, '0');
+  } else {
+    chars = upper.replace(/[^0-9A-Z]/g, '');
+  }
+  const boxes = chars.padEnd(13, ' ').slice(0, 13).split('');
+  return `<span style="display:inline-flex; align-items:center; vertical-align:middle; flex-shrink:0;">${
+    boxes.map(d => `<span style="display:inline-flex; align-items:center; justify-content:center; width:17px; height:19px; border:1px solid #000; margin-right:-1px; font-size:11.5px; font-weight:600;">${d === ' ' ? '&nbsp;' : qEsc(d)}</span>`).join('')
   }</span>`;
 }
 
@@ -39,7 +57,8 @@ function qPhone(p) {
 
 function qSplitThaiBirthDate(isoDate) {
   if (!isoDate) return { day: '', month: '', year: '' };
-  const parts = String(isoDate).split('-');
+  const datePart = String(isoDate).trim().split('T')[0];
+  const parts = datePart.split('-');
   if (parts.length !== 3) return { day: '', month: '', year: '' };
   const months = [
     'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -48,6 +67,7 @@ function qSplitThaiBirthDate(isoDate) {
   const y = parseInt(parts[0], 10);
   const m = parseInt(parts[1], 10);
   const d = parseInt(parts[2], 10);
+  if (isNaN(y) || isNaN(m) || isNaN(d) || m < 1 || m > 12) return { day: '', month: '', year: '' };
   const thaiYear = y < 2400 ? y + 543 : y;
   return {
     day: String(d),
@@ -87,6 +107,12 @@ function renderM4QuotaApplicationHTML(r) {
     '8. สำเนาใบสูติบัตร จำนวน 1 ฉบับ'
   ];
 
+  const photoHtml = (typeof pPhotoBox === 'function')
+    ? pPhotoBox(r, 24, 30, 'ติดรูปถ่าย<br/>ชุดนักเรียน<br/>ขนาด 1 นิ้ว')
+    : `<div style="border:1px solid #000; width:24mm; height:30mm; display:flex; align-items:center; justify-content:center; text-align:center; font-size:11px; line-height:1.25; flex-shrink:0;">
+         ติดรูปถ่าย<br/>ชุดนักเรียน<br/>ขนาด 1 นิ้ว
+       </div>`;
+
   // ================= แผ่นที่ 1 (ตรงตามต้นฉบับ) =================
   const page1 = `
     <div class="a4-sheet" style="padding:8mm 11mm; font-size:12.2px; line-height:1.48; color:#000;">
@@ -102,13 +128,11 @@ function renderM4QuotaApplicationHTML(r) {
           <img
             src="logo.png"
             onerror="this.onerror=null; this.src='73100365_0_20240908-152549.jpeg';"
-            style="width:68px; height:68px; object-fit:contain; display:block; margin:0 auto;"
+            style="width:68px; height:68px; object-fit:contain; display:block; margin:0 auto; flex-shrink:0;"
           />
         </div>
 
-        <div style="border:1px solid #000; width:24mm; height:30mm; display:flex; align-items:center; justify-content:center; text-align:center; font-size:11px; line-height:1.25;">
-          ติดรูปถ่าย<br/>ชุดนักเรียน<br/>ขนาด 1 นิ้ว
-        </div>
+        ${photoHtml}
       </div>
 
       <!-- กรอบสี่เหลี่ยมชื่อแบบฟอร์มเต็มความกว้าง -->
@@ -147,7 +171,7 @@ function renderM4QuotaApplicationHTML(r) {
         <div style="display:flex; align-items:center; gap:6px;">
           <span style="white-space:nowrap;">อายุ</span>
           ${qDot(r.age, 48)}
-          <span style="white-space:nowrap;">ปี &nbsp;&nbsp;เลขประจำตัวประชาชน</span>
+          <span style="white-space:nowrap;">ปี &nbsp;&nbsp;เลขประจำตัวประชาชน / รหัส G</span>
           ${qIdBoxes(r.idNumber)}
         </div>
 
@@ -203,7 +227,7 @@ function renderM4QuotaApplicationHTML(r) {
             <div>โดยเลือกแผนการเรียน ดังนี้</div>
           </div>
 
-          <div style="border:1px solid #000; padding:4px 8px; font-size:11px; line-height:1.45; white-space:nowrap; shrink:0;">
+          <div style="border:1px solid #000; padding:4px 8px; font-size:11px; line-height:1.45; white-space:nowrap; flex-shrink:0;">
             <div>สำหรับกรรมการผู้ตรวจสอบความถูกต้องของเกรด</div>
             <div style="margin-top:4px;">ลงชื่อตัวบรรจง ......................................................</div>
           </div>
@@ -255,7 +279,7 @@ function renderM4QuotaApplicationHTML(r) {
       <div style="display:flex; justify-content:flex-end; margin-top:12px; margin-bottom:6px; padding-right:26px;">
         <div style="text-align:center; line-height:1.45;">
           <div>ลงชื่อ............................................................นักเรียนผู้สมัคร</div>
-          <div>(${fullName || '............................................................'})</div>
+          <div>(${fullName ? qEsc(fullName) : '............................................................'})</div>
         </div>
       </div>
 
