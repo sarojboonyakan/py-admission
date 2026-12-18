@@ -1,6 +1,10 @@
 /**
  * ระบบควบคุมหน้าแอดมินรับสมัครนักเรียน ปีการศึกษา 2570 - โรงเรียนภัทรญาณวิทยา
- * อัปเดต: เพิ่มแดชบอร์ดสรุปยอดรายวัน/สะสม, สถิติโรงเรียนเดิม, แผนการเรียน และปุ่มคัดลอกส่ง LINE
+ * อัปเดต:
+ * - รองรับรูปถ่ายผู้สมัคร (แสดง/อัปโหลด/เปลี่ยน/ลบรูป และป้ายสถานะในตาราง)
+ * - รองรับผังห้องสอบจริง (#bulk-room-list) เช่น "1 (ห้อง 312)"
+ * - เพิ่มช่อง houseCode (รหัสประจำบ้าน 11 หลัก) และ createdAt ใน Modal แก้ไข และ CSV
+ * - ย่อพรีวิวกระดาษ A4 พอดีจอมือถือ/แท็บเล็ต พร้อมปุ่มสลับซูม 100%
  */
 
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzP17ytiivgnmxrmRcW0Yoc_IedwKfGGvWnBeRZl4JY7xJsKyxlvL2l_ENgs3GBU0kL-g/exec';
@@ -27,8 +31,12 @@ let adminState = {
   token: sessionStorage.getItem('py70_admin_token') || '',
   allRecords: [],
   filteredRecords: [],
-  editingRecord: null
+  editingRecord: null,
+  pendingPhotoBase64: '',
+  removePhoto: false
 };
+
+let adminPrintZoom100 = false;
 
 function normalizePhoneStr(p) {
   const digits = String(p || '').replace(/[^0-9]/g, '');
@@ -36,6 +44,28 @@ function normalizePhoneStr(p) {
   if (digits.length === 9 && /^[689]/.test(digits)) return '0' + digits;
   if (digits.length === 8 && /^[23457]/.test(digits)) return '0' + digits;
   return digits;
+}
+
+function normalizeAdminPhotoUrl(r) {
+  if (!r) return '';
+  const rawUrl = String(r.photoUrl || '').trim();
+  const rawId = String(r.photoFileId || '').trim();
+
+  if (/^data:image\//i.test(rawUrl)) return rawUrl;
+
+  if (rawUrl) {
+    const driveMatch = rawUrl.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
+                       rawUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (driveMatch && driveMatch[1]) {
+      return `https://drive.google.com/thumbnail?id=${driveMatch[1]}&sz=w400`;
+    }
+    return rawUrl;
+  }
+
+  if (rawId) {
+    return `https://drive.google.com/thumbnail?id=${rawId}&sz=w400`;
+  }
+  return '';
 }
 
 // คืนค่าวันที่ปัจจุบันในรูปแบบ YYYY-MM-DD ตามเวลาประเทศไทย (Asia/Bangkok)
@@ -73,7 +103,7 @@ function formatThaiDateLabel(ymd, shortMonth = false) {
 }
 
 function escapeHTML(str) {
-  return String(str || '')
+  return String(str === undefined || str === null ? '' : str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -85,6 +115,26 @@ document.addEventListener('DOMContentLoaded', () => {
   if (dateInput) {
     dateInput.value = getBangkokTodayYMD();
   }
+
+  // เชื่อมตัวห่อย่อพรีวิว A4 ให้ทำงานอัตโนมัติเมื่อกดสลับเอกสารในแถบพรีวิว
+  if (typeof window.openPrintPreview === 'function' && !window._pyOpenPrintPreviewWrapped) {
+    const origOpenPrintPreview = window.openPrintPreview;
+    window.openPrintPreview = function (docType) {
+      adminPrintZoom100 = false;
+      const res = origOpenPrintPreview.call(this, docType);
+      wrapAndScaleA4Sheets();
+      return res;
+    };
+    window._pyOpenPrintPreviewWrapped = true;
+  }
+
+  // รีคำนวณขนาดพรีวิว A4 เมื่อหมุนจอมือถือ/แท็บเล็ตหรือเปลี่ยนขนาดหน้าต่าง
+  window.addEventListener('resize', () => {
+    const wrapper = document.getElementById('print-wrapper');
+    if (wrapper && !wrapper.classList.contains('hidden')) {
+      applyA4ScaleOnly();
+    }
+  });
 
   if (adminState.token) {
     showDashboardView();
@@ -116,6 +166,74 @@ function showDashboardView() {
   document.getElementById('view-login').classList.add('hidden');
   document.getElementById('view-dashboard').classList.remove('hidden');
   document.getElementById('btn-logout').classList.remove('hidden');
+}
+
+// ================= การย่อ/ขยายพรีวิว A4 พอดีจอมือถือและแท็บเล็ต =================
+
+function wrapAndScaleA4Sheets() {
+  const target = document.getElementById('a4-render-target');
+  if (!target) return;
+
+  const sheets = target.querySelectorAll('.a4-sheet');
+  sheets.forEach(sheet => {
+    if (!sheet.parentElement || !sheet.parentElement.classList.contains('a4-scale-inner')) {
+      const outer = document.createElement('div');
+      outer.className = 'a4-scale-outer';
+      const inner = document.createElement('div');
+      inner.className = 'a4-scale-inner';
+      sheet.parentNode.insertBefore(outer, sheet);
+      outer.appendChild(inner);
+      inner.appendChild(sheet);
+    }
+  });
+
+  applyA4ScaleOnly();
+}
+
+function applyA4ScaleOnly() {
+  const target = document.getElementById('a4-render-target');
+  const zoomBtn = document.getElementById('btn-toggle-print-zoom');
+  if (!target) return;
+
+  const outers = target.querySelectorAll('.a4-scale-outer');
+  if (!outers.length) return;
+
+  const style = window.getComputedStyle(target);
+  const padX = parseFloat(style.paddingLeft || '0') + parseFloat(style.paddingRight || '0');
+  const availWidth = Math.max(240, target.clientWidth - padX - 4);
+  const baseWidth = 794; // ~210mm ที่ 96 DPI
+  const needsScale = availWidth < baseWidth;
+
+  if (zoomBtn) {
+    if (needsScale) {
+      zoomBtn.classList.remove('hidden');
+      zoomBtn.textContent = adminPrintZoom100 ? '📱 ย่อพอดีจอ' : '🔍 ขยาย 100%';
+    } else {
+      zoomBtn.classList.add('hidden');
+      adminPrintZoom100 = false;
+    }
+  }
+
+  const scale = (needsScale && !adminPrintZoom100) ? (availWidth / baseWidth) : 1;
+
+  outers.forEach(outer => {
+    const inner = outer.querySelector('.a4-scale-inner');
+    const sheet = outer.querySelector('.a4-sheet');
+    if (!inner || !sheet) return;
+
+    const sheetW = sheet.offsetWidth || baseWidth;
+    inner.style.width = `${sheetW}px`;
+    inner.style.transform = scale < 1 ? `scale(${scale})` : 'none';
+
+    const sheetH = sheet.scrollHeight || Math.round(sheetW * 297 / 210);
+    outer.style.width = `${scale < 1 ? Math.floor(sheetW * scale) : sheetW}px`;
+    outer.style.height = `${scale < 1 ? Math.ceil(sheetH * scale) : sheetH}px`;
+  });
+}
+
+function togglePrintPreviewZoom() {
+  adminPrintZoom100 = !adminPrintZoom100;
+  applyA4ScaleOnly();
 }
 
 // ================= การเข้าสู่ระบบ / ออกจากระบบ =================
@@ -153,8 +271,23 @@ async function handleAdminLogin(e) {
 
 function adminLogout() {
   adminState.token = '';
+  adminState.allRecords = [];
+  adminState.filteredRecords = [];
+  adminState.editingRecord = null;
+  adminState.pendingPhotoBase64 = '';
+  adminState.removePhoto = false;
   sessionStorage.removeItem('py70_admin_token');
   showLoginView();
+}
+
+function handleUnauthorizedResponse(json) {
+  if (json && json.status === 'UNAUTHORIZED') {
+    closeEditModal();
+    adminLogout();
+    alert(json.message || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+    return true;
+  }
+  return false;
 }
 
 // ================= โหลดข้อมูลภาพรวมทั้งหมด =================
@@ -171,11 +304,7 @@ async function loadDashboardData() {
     const json = await res.json();
     showLoading(false);
 
-    if (json.status === 'UNAUTHORIZED') {
-      adminLogout();
-      alert(json.message);
-      return;
-    }
+    if (handleUnauthorizedResponse(json)) return;
 
     if (json.status === 'SUCCESS') {
       state.config = json.config || {};
@@ -241,16 +370,13 @@ function renderAnalyticsDashboard() {
   const targetYMD = getDashboardTargetDateYMD();
   const roundFilter = document.getElementById('dash-round-filter').value;
 
-  // ชุดข้อมูลตามวันที่เลือก (ก่อนกรองรอบ เพื่อแสดงการ์ดแยกประเภทได้ครบ)
   const dateScopedAllRounds = (targetYMD === 'ALL')
     ? all
     : all.filter(r => extractRecordYMD(r.createdAt) === targetYMD);
 
-  // ชุดข้อมูลที่กรองทั้งวันที่และรอบการสมัครแล้ว
   const scopedRecords = filterRecordsByRoundKey(dateScopedAllRounds, roundFilter);
   const cumulativeRoundRecords = filterRecordsByRoundKey(all, roundFilter);
 
-  // 1. อัปเดตแถบสถานะด้านบน
   const banner = document.getElementById('dash-period-banner');
   let periodTitle = '';
   if (mode === 'TODAY') {
@@ -268,7 +394,6 @@ function renderAnalyticsDashboard() {
     </div>
   `;
 
-  // 2. การ์ดสรุปยอดแยกตามรอบและประเภท (แสดงยอดช่วงที่เลือก + ยอดสะสมเปรียบเทียบ)
   const countByType = (arr) => ({
     total: arr.length,
     m4Quota: arr.filter(r => r.round === 'M4_Quota').length,
@@ -297,7 +422,7 @@ function renderAnalyticsDashboard() {
       ? `<div class="text-[11px] opacity-75 mt-1">ยอดสะสมทั้งหมด</div>`
       : `<div class="text-[11px] opacity-80 mt-1">สะสมรวม: <strong>${tVal.toLocaleString()}</strong> คน</div>`;
     return `
-      <div class="p-3.5 rounded-2xl border ${c.color} shadow-2xs">
+      <div class="p-3.5 rounded-2xl border ${c.color} shadow-sm">
         <div class="text-xs font-semibold opacity-85">${c.label}</div>
         <div class="text-2xl font-bold mt-1">${pVal.toLocaleString()} <span class="text-xs font-normal">คน</span></div>
         ${subLine}
@@ -305,7 +430,6 @@ function renderAnalyticsDashboard() {
     `;
   }).join('');
 
-  // 3. การ์ดสถานะตรวจหลักฐาน & ออกเลขสอบ (ตาม scopedRecords)
   const docPassed = scopedRecords.filter(r => String(r.docChecklist || '').includes('ผ่านการตรวจสอบครบถ้วน')).length;
   const docPending = scopedRecords.length - docPassed;
   const hasOfficial = scopedRecords.filter(r => String(r.officialNo || '').trim() !== '').length;
@@ -342,13 +466,8 @@ function renderAnalyticsDashboard() {
     </div>
   `;
 
-  // 4. สรุปแผนการเรียนอันดับ 1 & เขตพื้นที่ ม.1
   renderDashboardPlans(scopedRecords);
-
-  // 5. สรุปโรงเรียนเดิม
   renderDashboardSchools(scopedRecords, cumulativeRoundRecords);
-
-  // 6. ตารางสรุปยอดรายวัน
   renderDashboardDailyTable(targetYMD);
 }
 
@@ -388,7 +507,6 @@ function renderDashboardPlans(scopedRecords) {
     `;
   }).join('');
 
-  // แสดงสรุปในเขต/นอกเขตพื้นที่บริการ สำหรับ ม.1
   const m1Records = scopedRecords.filter(r => r.round === 'M1_General');
   if (m1Records.length > 0) {
     const inArea = m1Records.filter(r => r.serviceArea === 'IN_AREA').length;
@@ -416,14 +534,12 @@ function renderDashboardSchools(scopedRecords, cumulativeRoundRecords) {
   const tbody = document.getElementById('dash-schools-tbody');
   const badge = document.getElementById('dash-school-count-badge');
 
-  // นับยอดสะสมของแต่ละโรงเรียนในรอบที่เลือก
   const cumMap = {};
   cumulativeRoundRecords.forEach(r => {
     const name = String(r.oldSchool || 'ไม่ระบุโรงเรียนเดิม').trim();
     cumMap[name] = (cumMap[name] || 0) + 1;
   });
 
-  // นับยอดตามช่วงเวลาที่เลือก
   const scopedMap = {};
   const provMap = {};
   scopedRecords.forEach(r => {
@@ -450,7 +566,7 @@ function renderDashboardSchools(scopedRecords, cumulativeRoundRecords) {
     const prov = provMap[schoolName] ? `<span class="text-[11px] text-slate-400 ml-1">(${escapeHTML(provMap[schoolName])})</span>` : '';
     const cumCount = cumMap[schoolName] || count;
     return `
-      <tr class="hover:bg-pink-50/60 transition cursor-pointer" onclick="jumpToSchoolApplicants('${escapeHTML(schoolName).replace(/'/g, "\\'")}')">
+      <tr class="hover:bg-pink-50/60 transition cursor-pointer" data-school="${escapeHTML(schoolName)}" onclick="jumpToSchoolApplicants(this.getAttribute('data-school'))">
         <td class="py-2 px-3 text-center text-xs font-bold text-slate-500">${idx + 1}</td>
         <td class="py-2 px-3 text-xs font-semibold text-slate-800 hover:text-pink-700">
           ${escapeHTML(schoolName)}${prov}
@@ -485,7 +601,6 @@ function renderDashboardDailyTable(selectedYMD) {
     dailyMap[ymd].total++;
   });
 
-  // เรียงวันที่จากเก่าไปใหม่เพื่อคำนวณยอดสะสม แล้วค่อยกลับด้านเป็นใหม่ไปเก่า
   const ascDates = Object.keys(dailyMap).sort();
   let runningTotal = 0;
   const rowsWithCum = ascDates.map(ymd => {
@@ -533,7 +648,7 @@ function selectDashboardDate(ymd) {
 
 function jumpToSchoolApplicants(schoolName) {
   switchAdminTab('applicants');
-  document.getElementById('filter-search').value = schoolName;
+  document.getElementById('filter-search').value = schoolName || '';
   const targetYMD = getDashboardTargetDateYMD();
   const dateSelect = document.getElementById('filter-date');
   if (targetYMD !== 'ALL' && Array.from(dateSelect.options).some(o => o.value === targetYMD)) {
@@ -662,7 +777,7 @@ function renderSummaryCards() {
 
   const container = document.getElementById('summary-cards');
   container.innerHTML = items.map(it => `
-    <div class="p-3.5 rounded-2xl border ${it.color} shadow-2xs">
+    <div class="p-3.5 rounded-2xl border ${it.color} shadow-sm">
       <div class="text-xs font-semibold opacity-80">${it.label}</div>
       <div class="text-2xl font-bold mt-1">${it.val.toLocaleString()} <span class="text-xs font-normal">คน</span></div>
     </div>
@@ -675,10 +790,10 @@ function getRoundBadgeHTML(r) {
   }
   if (r.round === 'M4_General') {
     const isSpec = r.subType === 'เงื่อนไขพิเศษ';
-    return `<span class="px-2 py-0.5 rounded-full text-xs font-bold ${isSpec ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}">ม.4 ${r.subType || 'ทั่วไป'}</span>`;
+    return `<span class="px-2 py-0.5 rounded-full text-xs font-bold ${isSpec ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}">ม.4 ${escapeHTML(r.subType || 'ทั่วไป')}</span>`;
   }
   const isSpec = r.subType === 'เงื่อนไขพิเศษ';
-  return `<span class="px-2 py-0.5 rounded-full text-xs font-bold ${isSpec ? 'bg-purple-100 text-purple-800' : 'bg-emerald-100 text-emerald-800'}">ม.1 ${r.subType || 'ทั่วไป'}</span>`;
+  return `<span class="px-2 py-0.5 rounded-full text-xs font-bold ${isSpec ? 'bg-purple-100 text-purple-800' : 'bg-emerald-100 text-emerald-800'}">ม.1 ${escapeHTML(r.subType || 'ทั่วไป')}</span>`;
 }
 
 function applyApplicantFilters() {
@@ -709,7 +824,7 @@ function applyApplicantFilters() {
       const fullNoPrefix = `${r.firstName || ''} ${r.lastName || ''}`;
       const guardianFull = `${r.guardianPrefix || ''}${r.guardianFirstName || ''} ${r.guardianLastName || ''}`;
       const hay = [
-        r.appNo, r.officialNo, r.examRoom, r.idNumber, r.oldStudentId,
+        r.appNo, r.officialNo, r.examRoom, r.idNumber, r.oldStudentId, r.houseCode,
         fullWithPrefix, fullNoPrefix, r.nickName,
         r.oldSchool, r.oldSchoolProvince,
         r.plan1, r.plan2, r.plan3, r.plan4, r.plan5,
@@ -743,16 +858,20 @@ function renderApplicantsTable(list) {
     const docPassed = String(r.docChecklist || '').includes('ผ่านการตรวจสอบครบถ้วน');
     const createdYMD = extractRecordYMD(r.createdAt);
     const createdBadge = createdYMD ? `<span class="text-[11px] text-slate-400 ml-1">• สมัคร ${formatThaiDateLabel(createdYMD, true)}</span>` : '';
+    const hasPhoto = Boolean(normalizeAdminPhotoUrl(r));
+    const photoBadge = hasPhoto
+      ? `<span class="ml-1.5 inline-block px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10.5px] font-semibold">📷 มีรูป</span>`
+      : '';
     const examInfo = r.officialNo
-      ? `<div class="font-bold text-pink-800">${r.officialNo}</div><div class="text-xs text-slate-500">${r.examRoom || '-'} ${r.examSeatNo ? `(ที่นั่ง ${r.examSeatNo})` : ''}</div>`
+      ? `<div class="font-bold text-pink-800">${escapeHTML(r.officialNo)}</div><div class="text-xs text-slate-500">${escapeHTML(r.examRoom || '-')} ${r.examSeatNo ? `(ที่นั่ง ${escapeHTML(r.examSeatNo)})` : ''}</div>`
       : `<span class="text-xs text-slate-400 italic">ยังไม่ออกเลขสอบ</span>`;
 
     return `
       <tr class="hover:bg-slate-50 transition">
-        <td class="py-2.5 px-3 text-center font-bold text-slate-600">${r.appNo || '-'}</td>
+        <td class="py-2.5 px-3 text-center font-bold text-slate-600">${escapeHTML(r.appNo || '-')}</td>
         <td class="py-2.5 px-3">${examInfo}</td>
         <td class="py-2.5 px-3">
-          <div class="font-bold text-slate-800">${escapeHTML(fullName)}</div>
+          <div class="font-bold text-slate-800">${escapeHTML(fullName)}${photoBadge}</div>
           <div class="text-xs text-slate-500">เลขบัตร: ${escapeHTML(r.idNumber || '-')} | โทร: ${escapeHTML(r.phone || '-')}${createdBadge}</div>
         </td>
         <td class="py-2.5 px-3">${getRoundBadgeHTML(r)}</td>
@@ -776,7 +895,7 @@ function renderApplicantsTable(list) {
             <button type="button" onclick="adminPrintDoc(${idx}, 'examCard')" class="px-2 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 text-xs font-semibold cursor-pointer" title="พิมพ์บัตรประจำตัวสอบ">
               บัตรสอบ
             </button>
-            <button type="button" onclick="adminPrintDoc(${idx}, 'enrollment')" class="px-2 py-1 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-xs font-semibold cursor-pointer" title="พิมพ์ชุดมอบตัว 3 แผ่น">
+            <button type="button" onclick="adminPrintDoc(${idx}, 'enrollment')" class="px-2 py-1 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-xs font-semibold cursor-pointer" title="พิมพ์ชุดมอบตัว 4 แผ่น">
               มอบตัว
             </button>
           </div>
@@ -801,8 +920,11 @@ function adminPrintDoc(filteredIndex, docType) {
   state.currentRecordForPrint = rec;
   state.existingRecord = rec;
   state.selectedMenu = { key: rec.round, subType: rec.subType || 'ทั่วไป' };
+  adminPrintZoom100 = false;
   setBatchPreviewButtonsVisible(true);
   openPrintPreview(docType);
+  // กันกรณี print.js เดิมยังไม่เรียก wrapAndScaleA4Sheets()
+  wrapAndScaleA4Sheets();
 }
 
 function printBatchExamCardsFiltered() {
@@ -819,17 +941,123 @@ function printBatchExamCardsFiltered() {
     state.selectedMenu = { key: r.round, subType: r.subType || 'ทั่วไป' };
     return renderExamCardHTML(r);
   }).join('');
+  adminPrintZoom100 = false;
   setBatchPreviewButtonsVisible(false);
   document.getElementById('main-app').classList.add('hidden');
   document.getElementById('print-wrapper').classList.remove('hidden');
+  wrapAndScaleA4Sheets();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ================= จัดการรูปถ่ายผู้สมัครใน Modal แก้ไข =================
+
+function updateAdminPhotoUI(previewSrc, statusText, showRemoveBtn) {
+  const img = document.getElementById('ed-photo-preview');
+  const placeholder = document.getElementById('ed-photo-placeholder');
+  const removeBtn = document.getElementById('ed-btn-remove-photo');
+  const statusEl = document.getElementById('ed-photo-status');
+
+  if (statusEl) statusEl.textContent = statusText || '';
+
+  if (img && placeholder) {
+    if (previewSrc) {
+      img.onerror = () => {
+        img.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+        if (statusEl) statusEl.textContent = 'โหลดรูปไม่สำเร็จ';
+      };
+      img.src = previewSrc;
+      img.classList.remove('hidden');
+      placeholder.classList.add('hidden');
+    } else {
+      img.onerror = null;
+      img.src = '';
+      img.classList.add('hidden');
+      placeholder.classList.remove('hidden');
+    }
+  }
+
+  if (removeBtn) {
+    removeBtn.classList.toggle('hidden', !showRemoveBtn);
+  }
+}
+
+function compressPhotoFileToJpeg(file, maxWidth = 600, maxHeight = 800, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('ไม่สามารถอ่านไฟล์รูปภาพได้'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('ไฟล์นี้ไม่ใช่รูปภาพที่ใช้งานได้'));
+      img.onload = () => {
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        const ratio = Math.min(maxWidth / w, maxHeight / h, 1);
+        const tw = Math.max(1, Math.round(w * ratio));
+        const th = Math.max(1, Math.round(h * ratio));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = tw;
+        canvas.height = th;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, tw, th);
+        ctx.drawImage(img, 0, 0, tw, th);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleAdminPhotoSelect(event) {
+  const input = event.target;
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+
+  if (!file.type || !file.type.startsWith('image/')) {
+    alert('กรุณาเลือกไฟล์รูปภาพเท่านั้น (JPG, PNG, WebP)');
+    input.value = '';
+    return;
+  }
+  if (file.size > 15 * 1024 * 1024) {
+    alert('ขนาดไฟล์รูปภาพใหญ่เกินไป (กรุณาไม่เกิน 15 MB)');
+    input.value = '';
+    return;
+  }
+
+  try {
+    const compressedDataUrl = await compressPhotoFileToJpeg(file, 600, 800, 0.82);
+    adminState.pendingPhotoBase64 = compressedDataUrl;
+    adminState.removePhoto = false;
+    updateAdminPhotoUI(compressedDataUrl, 'รูปใหม่พร้อมบันทึก', true);
+  } catch (err) {
+    alert(err.message || 'ไม่สามารถย่อขนาดรูปภาพได้');
+  } finally {
+    input.value = '';
+  }
+}
+
+function markAdminRemovePhoto() {
+  const orig = adminState.editingRecord;
+  const hadExistingPhoto = Boolean(normalizeAdminPhotoUrl(orig));
+
+  adminState.pendingPhotoBase64 = '';
+  if (hadExistingPhoto) {
+    adminState.removePhoto = true;
+    updateAdminPhotoUI('', 'จะลบรูปเดิมเมื่อกดบันทึก', false);
+  } else {
+    adminState.removePhoto = false;
+    updateAdminPhotoUI('', 'ยังไม่แนบรูป', false);
+  }
 }
 
 // ================= Modal แก้ไขข้อมูลผู้สมัคร & บันทึกเจ้าหน้าที่ =================
 
 const EDIT_FIELDS = [
-  'officialNo', 'examRoom', 'examSeatNo', 'docOther', 'staffRemark',
-  'prefix', 'firstName', 'lastName', 'nickName', 'idNumber', 'birthDate', 'phone', 'bloodGroup',
+  'officialNo', 'examRoom', 'examSeatNo', 'createdAt', 'docOther', 'staffRemark',
+  'prefix', 'firstName', 'lastName', 'nickName', 'idNumber', 'birthDate', 'phone', 'bloodGroup', 'houseCode',
   'oldSchool', 'oldSchoolProvince', 'serviceArea', 'gpa5', 'gpaSci', 'gpaMath', 'gpaEng',
   'plan1', 'plan2', 'plan3', 'plan4', 'plan5', 'creditBank',
   'fatherPrefix', 'fatherFirstName', 'fatherLastName', 'fatherPhone',
@@ -842,6 +1070,12 @@ function openEditModalByIndex(filteredIndex) {
   if (!r) return;
 
   adminState.editingRecord = r;
+  adminState.pendingPhotoBase64 = '';
+  adminState.removePhoto = false;
+
+  const photoFileInput = document.getElementById('ed-photo-file');
+  if (photoFileInput) photoFileInput.value = '';
+
   document.getElementById('edit-modal-title').textContent =
     `แก้ไขข้อมูล: ${r.prefix || ''}${r.firstName || ''} ${r.lastName || ''}`;
   document.getElementById('edit-modal-subtitle').textContent =
@@ -851,6 +1085,9 @@ function openEditModalByIndex(filteredIndex) {
     const el = document.getElementById(`ed-${f}`);
     if (el) el.value = r[f] !== undefined && r[f] !== null ? r[f] : '';
   });
+
+  const existingPhotoUrl = normalizeAdminPhotoUrl(r);
+  updateAdminPhotoUI(existingPhotoUrl, existingPhotoUrl ? 'มีรูปถ่ายแล้ว' : 'ยังไม่แนบรูป', Boolean(existingPhotoUrl));
 
   const checkedDocs = String(r.docChecklist || '').split(',').map(s => s.trim());
   document.querySelectorAll('input[name="ed-doc"]').forEach(cb => {
@@ -867,6 +1104,8 @@ function closeEditModal() {
   modal.classList.add('hidden');
   modal.classList.remove('flex');
   adminState.editingRecord = null;
+  adminState.pendingPhotoBase64 = '';
+  adminState.removePhoto = false;
 }
 
 async function saveEditedApplicant(e) {
@@ -885,38 +1124,47 @@ async function saveEditedApplicant(e) {
   });
 
   const p = updatedData.prefix;
-  updatedData.gender = (p === 'เด็กชาย' || p === 'นาย') ? 'ชาย' : 'หญิง';
+  if (p === 'เด็กชาย' || p === 'ด.ช.' || p === 'นาย') {
+    updatedData.gender = 'ชาย';
+  } else if (p === 'เด็กหญิง' || p === 'ด.ญ.' || p === 'นางสาว') {
+    updatedData.gender = 'หญิง';
+  } else {
+    updatedData.gender = orig.gender || '';
+  }
+
   updatedData.docChecklist = Array.from(document.querySelectorAll('input[name="ed-doc"]:checked'))
     .map(c => c.value)
     .join(', ');
 
-  showLoading(true, 'กำลังบันทึกการแก้ไขข้อมูล...');
+  const reqPayload = {
+    action: 'adminUpdateApplicant',
+    token: adminState.token,
+    round: orig.round,
+    data: updatedData
+  };
+  if (adminState.removePhoto) {
+    reqPayload.removePhoto = true;
+  } else if (adminState.pendingPhotoBase64) {
+    reqPayload.photoBase64 = adminState.pendingPhotoBase64;
+  }
+
+  showLoading(true, adminState.pendingPhotoBase64 ? 'กำลังอัปโหลดรูปและบันทึกข้อมูล...' : 'กำลังบันทึกการแก้ไขข้อมูล...');
   try {
     const res = await fetch(SCRIPT_URL, {
       method: 'POST',
       redirect: 'follow',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'adminUpdateApplicant',
-        token: adminState.token,
-        round: orig.round,
-        data: updatedData
-      })
+      body: JSON.stringify(reqPayload)
     });
     const json = await res.json();
     showLoading(false);
 
-    if (json.status === 'UNAUTHORIZED') {
-      closeEditModal();
-      adminLogout();
-      alert(json.message);
-      return;
-    }
+    if (handleUnauthorizedResponse(json)) return;
 
     if (json.status === 'SUCCESS') {
       closeEditModal();
       await loadDashboardData();
-      alert('บันทึกข้อมูลเรียบร้อยแล้ว');
+      alert(json.photoWarning || 'บันทึกข้อมูลเรียบร้อยแล้ว');
     } else {
       alert(json.message || 'บันทึกข้อมูลไม่สำเร็จ');
     }
@@ -951,6 +1199,8 @@ async function deleteCurrentEditingApplicant() {
     const json = await res.json();
     showLoading(false);
 
+    if (handleUnauthorizedResponse(json)) return;
+
     if (json.status === 'SUCCESS') {
       closeEditModal();
       await loadDashboardData();
@@ -977,10 +1227,22 @@ async function executeBulkAssignExam() {
   const startRoomNo = parseInt(document.getElementById('bulk-room-start').value, 10) || 1;
   const seatsPerRoom = Math.max(1, parseInt(document.getElementById('bulk-seats-per-room').value, 10) || 30);
 
-  const sampleNo = `${officialPrefix}${String(startOfficialNo).padStart(officialDigits, '0')}`;
-  const sampleRoom = `${roomPrefix}${startRoomNo}`;
+  const rawRoomListEl = document.getElementById('bulk-room-list');
+  const roomList = rawRoomListEl
+    ? rawRoomListEl.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+    : [];
 
-  if (!confirm(`ยืนยันการจัดเลขประจำตัวสอบ (เริ่มต้น ${sampleNo}) และห้องสอบ (เริ่มต้น ${sampleRoom} ห้องละ ${seatsPerRoom} คน) หรือไม่?`)) {
+  const sampleNo = `${officialPrefix}${String(startOfficialNo).padStart(officialDigits, '0')}`;
+  let confirmMsg = '';
+  if (roomList.length > 0) {
+    const firstRoom = roomList[0].replace(/\s*\|\s*\d+\s*$/, '').trim();
+    confirmMsg = `ยืนยันการจัดเลขประจำตัวสอบ (เริ่มต้น ${sampleNo}) ตามผังห้องสอบจริงจำนวน ${roomList.length} ห้อง (เริ่มที่ "${firstRoom}") หรือไม่?`;
+  } else {
+    const sampleRoom = `${roomPrefix}${startRoomNo}`;
+    confirmMsg = `ยืนยันการจัดเลขประจำตัวสอบ (เริ่มต้น ${sampleNo}) และห้องสอบ (เริ่มต้น "${sampleRoom}" ห้องละ ${seatsPerRoom} คน) หรือไม่?`;
+  }
+
+  if (!confirm(confirmMsg)) {
     return;
   }
 
@@ -1001,11 +1263,14 @@ async function executeBulkAssignExam() {
         officialDigits: officialDigits,
         roomPrefix: roomPrefix,
         startRoomNo: startRoomNo,
-        seatsPerRoom: seatsPerRoom
+        seatsPerRoom: seatsPerRoom,
+        roomList: roomList
       })
     });
     const json = await res.json();
     showLoading(false);
+
+    if (handleUnauthorizedResponse(json)) return;
 
     if (json.status === 'SUCCESS') {
       await loadDashboardData();
@@ -1078,6 +1343,8 @@ async function saveAdminConfigChanges() {
     const json = await res.json();
     showLoading(false);
 
+    if (handleUnauthorizedResponse(json)) return;
+
     if (json.status === 'SUCCESS') {
       state.config = json.config;
       alert(json.message);
@@ -1113,6 +1380,8 @@ async function handleChangeAdminPassword() {
     });
     const json = await res.json();
     showLoading(false);
+
+    if (handleUnauthorizedResponse(json)) return;
 
     if (json.status === 'SUCCESS') {
       document.getElementById('cfg-old-pass').value = '';
@@ -1150,6 +1419,7 @@ function exportFilteredToCSV() {
     { key: 'lastName', label: 'นามสกุล' },
     { key: 'birthDate', label: 'วันเกิด' },
     { key: 'phone', label: 'เบอร์โทรนักเรียน' },
+    { key: 'houseCode', label: 'รหัสประจำบ้าน' },
     { key: 'oldSchool', label: 'โรงเรียนเดิม' },
     { key: 'oldSchoolProvince', label: 'จังหวัดโรงเรียนเดิม' },
     { key: 'serviceArea', label: 'เขตพื้นที่บริการ' },
@@ -1167,7 +1437,8 @@ function exportFilteredToCSV() {
     { key: 'guardianLastName', label: 'นามสกุลผู้ปกครอง' },
     { key: 'guardianPhone', label: 'เบอร์โทรผู้ปกครอง' },
     { key: 'docChecklist', label: 'สถานะตรวจเอกสาร' },
-    { key: 'staffRemark', label: 'หมายเหตุเจ้าหน้าที่' }
+    { key: 'staffRemark', label: 'หมายเหตุเจ้าหน้าที่' },
+    { key: 'photoUrl', label: 'ลิงก์รูปถ่าย' }
   ];
 
   const escapeCsv = (val) => {
@@ -1181,9 +1452,9 @@ function exportFilteredToCSV() {
   const lines = [cols.map(c => escapeCsv(c.label)).join(',')];
   list.forEach(r => {
     const row = cols.map(c => {
-      let v = r[c.key];
-      if (['idNumber', 'phone', 'guardianPhone', 'officialNo'].includes(c.key) && v) {
-        return `"\t${v}"`;
+      const v = r[c.key];
+      if (['idNumber', 'phone', 'guardianPhone', 'officialNo', 'houseCode'].includes(c.key) && v) {
+        return `"\t${String(v).replace(/"/g, '""')}"`;
       }
       return escapeCsv(v);
     });
