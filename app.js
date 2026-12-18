@@ -3,7 +3,8 @@
 - อัปเดต: รองรับรหัส G (G-code), แนบ/ย่อขนาดรูปถ่ายผู้สมัคร, ปรับพรีวิว A4 พอดีจอมือถือ,
 -         โหลดสถานะเปิด-ปิดหน้าแรกทันที (Cache Config), โหลดข้อมูล 77 จังหวัดครบทุกช่อง,
 -         เติมเลข 0 หน้าเบอร์โทร/เลขบัตรอัตโนมัติ,
--         บังคับรหัสประจำบ้าน 11 หลัก (ตัดขีด/เว้นวรรคอัตโนมัติ, ยกเว้นรหัส G/Passport) + Pop-up ภาพจำลอง ท.ร.14
+-         บังคับรหัสประจำบ้าน 11 หลัก (ตัดขีด/เว้นวรรคอัตโนมัติ, ยกเว้นรหัส G/Passport) + Pop-up ภาพจำลอง ท.ร.14,
+-         ปรับชื่อแผนห้องเพชรภัทร SMART + เช็กอังกฤษ 3.00, ล็อกแผนเงื่อนไขพิเศษ ม.4 + ยกเว้น GPAX 2.00, Pop-up คุณสมบัติทุกแผน
  */
 
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzP17ytiivgnmxrmRcW0Yoc_IedwKfGGvWnBeRZl4JY7xJsKyxlvL2l_ENgs3GBU0kL-g/exec';
@@ -77,12 +78,14 @@ const DROPDOWN_OPTIONS = {
   ]
 };
 
+const M4_SPECIAL_PLAN_NAME = 'พหุศักยภาพ (อาหาร ดนตรี กีฬา ศิลปะ)';
+
 const M4_STUDY_PLANS = [
-  { name: '(ห้องเพชรภัทร) วิทยาศาสตร์และคณิตศาสตร์', minGpa: 3.00, minSci: 3.00, minMath: 3.00, minEng: 0 },
+  { name: '(ห้องเพชรภัทร SMART) วิทยาศาสตร์และคณิตศาสตร์', minGpa: 3.00, minSci: 3.00, minMath: 3.00, minEng: 3.00 },
   { name: 'วิทยาศาสตร์ - คณิตศาสตร์', minGpa: 2.50, minSci: 2.50, minMath: 2.50, minEng: 0 },
   { name: 'สถาปัตย์และนวัตกรรมเทคโนโลยี', minGpa: 2.00, minSci: 2.50, minMath: 0, minEng: 0 },
   { name: 'ภาษาและสังคมศาสตร์', minGpa: 2.00, minSci: 0, minMath: 0, minEng: 2.50 },
-  { name: 'พหุศักยภาพ (อาหาร ดนตรี กีฬา ศิลปะ)', minGpa: 2.00, minSci: 0, minMath: 0, minEng: 0 }
+  { name: M4_SPECIAL_PLAN_NAME, minGpa: 2.00, minSci: 0, minMath: 0, minEng: 0 }
 ];
 
 const M1_STUDY_PLANS = ['ห้องเพชรภัทร', 'ทั่วไป'];
@@ -246,6 +249,24 @@ let autoSaveTimer = null;
 let printResizeTimer = null;
 let suppressAutoServiceArea = false;
 
+// ================= ตัวช่วย Pop-up เกณฑ์คุณสมบัติทุกแผนการเรียน =================
+function openPlanCriteriaModal() {
+  const modal = document.getElementById('plan-criteria-modal');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closePlanCriteriaModal() {
+  const modal = document.getElementById('plan-criteria-modal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+window.openPlanCriteriaModal = openPlanCriteriaModal;
+window.closePlanCriteriaModal = closePlanCriteriaModal;
+
 // ================= ตัวช่วยรหัสประจำบ้าน 11 หลัก + Pop-up ภาพจำลอง =================
 function sanitizeHouseCode(raw) {
   return String(raw || '').replace(/\D/g, '').slice(0, 11);
@@ -357,7 +378,10 @@ function initHouseCodeValidation() {
   }
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeHouseCodeGuideModal();
+    if (e.key === 'Escape') {
+      closeHouseCodeGuideModal();
+      closePlanCriteriaModal();
+    }
   });
 }
 
@@ -1310,7 +1334,6 @@ function setupFormForCurrentSelection(record, skipDraftRestore = false) {
   renderPlanSelectors(isM4, isSpecial);
   if (isM4) updateEligiblePlans();
 
-  // อัปเดตเงื่อนไขบังคับกรอกรหัสประจำบ้าน 11 หลักตามประเภทบัตร
   syncHouseCodeRequirementUI();
 
   if (record) {
@@ -1325,8 +1348,24 @@ function renderPlanSelectors(isM4, isSpecial) {
   const container = document.getElementById('plan-selectors-container');
   container.innerHTML = '';
 
+  // ม.4 ประเภทเงื่อนไขพิเศษ: ล็อกเฉพาะแผนพหุศักยภาพ (1 อันดับ) และยกเว้นเกณฑ์ GPAX 2.00 ขึ้นไป
+  if (isM4 && isSpecial) {
+    const div = document.createElement('div');
+    div.className = 'sm:col-span-2';
+    div.innerHTML = `
+      <label class="field-label">แผนการเรียน (ประเภทเงื่อนไขพิเศษ) <span class="req">*</span></label>
+      <select id="f-plan1" required class="bg-slate-100 font-semibold text-slate-800 pointer-events-none" tabindex="-1">
+        <option value="${M4_SPECIAL_PLAN_NAME}" selected>${M4_SPECIAL_PLAN_NAME}</option>
+      </select>
+      <p class="text-xs text-amber-700 mt-1 font-medium">
+        ※ ประเภทเงื่อนไขพิเศษ ล็อกเฉพาะแผนการเรียน “${M4_SPECIAL_PLAN_NAME}” เท่านั้น และได้รับการยกเว้นเกณฑ์ GPAX 2.00 ขึ้นไป
+      </p>
+    `;
+    container.appendChild(div);
+    return;
+  }
+
   let rankCount = 5;
-  if (isM4 && isSpecial) rankCount = 2;
   if (!isM4 && !isSpecial) rankCount = 2;
   if (!isM4 && isSpecial) rankCount = 1;
 
@@ -1361,6 +1400,17 @@ function renderPlanSelectors(isM4, isSpecial) {
 }
 
 function updateEligiblePlans() {
+  const isM4 = state.selectedMenu && state.selectedMenu.key.startsWith('M4');
+  const isSpecial = state.selectedMenu && state.selectedMenu.subType === 'เงื่อนไขพิเศษ';
+  if (!isM4) return;
+
+  // ประเภทเงื่อนไขพิเศษ ม.4: ล็อกเฉพาะแผนพหุศักยภาพ และยกเว้นเกณฑ์ GPAX 2.00
+  if (isSpecial) {
+    const plan1 = document.getElementById('f-plan1');
+    if (plan1) plan1.value = M4_SPECIAL_PLAN_NAME;
+    return;
+  }
+
   const gpa = parseFloat(document.getElementById('f-gpa5').value) || 0;
   const sci = parseFloat(document.getElementById('f-gpaSci').value) || 0;
   const math = parseFloat(document.getElementById('f-gpaMath').value) || 0;
@@ -1907,7 +1957,7 @@ function populateFormFromRecord(r) {
 
   syncHouseCodeRequirementUI();
   document.getElementById('f-creditBank').checked = r.creditBank === 'ใช่' || r.creditBank === true;
-  if (r.gpa5) updateEligiblePlans();
+  if (r.gpa5 || (state.selectedMenu && state.selectedMenu.key.startsWith('M4'))) updateEligiblePlans();
   toggleTransportCost();
 }
 
@@ -1924,6 +1974,24 @@ async function submitApplicationForm(event) {
     }
     alert('กรุณากรอกรหัสประจำบ้านให้ครบ 11 หลัก (ระบบตัดขีด (-) และเว้นวรรคให้อัตโนมัติ)');
     return;
+  }
+
+  const isM4 = state.selectedMenu && state.selectedMenu.key.startsWith('M4');
+  const isSpecial = state.selectedMenu && state.selectedMenu.subType === 'เงื่อนไขพิเศษ';
+
+  // ตรวจสอบเกณฑ์เกรด ม.4 ก่อนส่งบันทึก
+  if (isM4 && !isSpecial) {
+    updateEligiblePlans();
+    const gpa = parseFloat(document.getElementById('f-gpa5').value) || 0;
+    if (gpa < 2.00) {
+      alert('ผลการเรียนเฉลี่ยสะสม (GPAX) 5 ภาคเรียน ต้องไม่น้อยกว่า 2.00 เพื่อสมัครเข้าศึกษาต่อระดับชั้น ม.4');
+      document.getElementById('f-gpa5').focus();
+      return;
+    }
+    if (!((document.getElementById('f-plan1') || {}).value)) {
+      alert('กรุณาเลือกแผนการเรียนอันดับที่ 1 ที่ตรงตามเกณฑ์ผลการเรียนของท่าน');
+      return;
+    }
   }
 
   const studentId = state.gateIdType === 'THAI_ID'
@@ -1987,11 +2055,11 @@ async function submitApplicationForm(event) {
     gpaSci: document.getElementById('f-gpaSci').value,
     gpaMath: document.getElementById('f-gpaMath').value,
     gpaEng: document.getElementById('f-gpaEng').value,
-    plan1: (document.getElementById('f-plan1') || {}).value || '',
-    plan2: (document.getElementById('f-plan2') || {}).value || '',
-    plan3: (document.getElementById('f-plan3') || {}).value || '',
-    plan4: (document.getElementById('f-plan4') || {}).value || '',
-    plan5: (document.getElementById('f-plan5') || {}).value || '',
+    plan1: (isM4 && isSpecial) ? M4_SPECIAL_PLAN_NAME : ((document.getElementById('f-plan1') || {}).value || ''),
+    plan2: (isM4 && isSpecial) ? '' : ((document.getElementById('f-plan2') || {}).value || ''),
+    plan3: (isM4 && isSpecial) ? '' : ((document.getElementById('f-plan3') || {}).value || ''),
+    plan4: (isM4 && isSpecial) ? '' : ((document.getElementById('f-plan4') || {}).value || ''),
+    plan5: (isM4 && isSpecial) ? '' : ((document.getElementById('f-plan5') || {}).value || ''),
     creditBank: document.getElementById('f-creditBank').checked ? 'ใช่' : 'ไม่ใช่',
     houseCode: sanitizeHouseCode(document.getElementById('f-houseCode').value),
     villageName: document.getElementById('f-villageName').value.trim(),
