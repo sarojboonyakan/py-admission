@@ -9,10 +9,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    body {
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    html, body {
       font-family: 'Sarabun', sans-serif;
       background-color: #f1f5f9;
       color: #1e293b;
+      overflow-x: hidden;
     }
 
     /* ปุ่มเมนูหน้าพอร์ทัล */
@@ -80,7 +84,18 @@
       background-color: #fef2f2 !important;
     }
 
-    /* สไตล์กระดาษ A4 สำหรับแสดงตัวอย่างและสั่งพิมพ์ */
+    /* สไตล์กระดาษ A4 และกล่องย่อพรีวิวพอดีจอมือถือ/แท็บเล็ต */
+    .a4-scale-outer {
+      position: relative;
+      margin: 0 auto 18px auto;
+      overflow: hidden;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.28);
+      background: #ffffff;
+    }
+    .a4-scale-inner {
+      width: 210mm;
+      transform-origin: top left;
+    }
     .a4-sheet {
       width: 210mm;
       min-height: 297mm;
@@ -90,6 +105,10 @@
       box-shadow: 0 8px 25px rgba(0, 0, 0, 0.25);
       box-sizing: border-box;
       color: #000000;
+    }
+    .a4-scale-inner .a4-sheet {
+      margin: 0;
+      box-shadow: none;
     }
     .dotted-val {
       display: inline-block;
@@ -128,10 +147,11 @@
       margin: 0;
     }
     @media print {
-      body {
+      html, body {
         background: #ffffff !important;
         margin: 0 !important;
         padding: 0 !important;
+        overflow: visible !important;
       }
       .no-print {
         display: none !important;
@@ -139,9 +159,26 @@
       #print-wrapper {
         background: #ffffff !important;
         padding: 0 !important;
+        min-height: 0 !important;
       }
       #a4-render-target {
         padding: 0 !important;
+        overflow: visible !important;
+      }
+      .a4-scale-outer {
+        width: 210mm !important;
+        height: auto !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        overflow: visible !important;
+        page-break-after: always;
+      }
+      .a4-scale-outer:last-child {
+        page-break-after: auto;
+      }
+      .a4-scale-inner {
+        width: 210mm !important;
+        transform: none !important;
       }
       .a4-sheet {
         width: 210mm !important;
@@ -149,6 +186,9 @@
         margin: 0 !important;
         box-shadow: none !important;
         page-break-after: always;
+      }
+      .a4-scale-outer .a4-sheet {
+        page-break-after: auto;
       }
       .a4-sheet:last-child {
         page-break-after: auto;
@@ -159,7 +199,7 @@
 <body class="antialiased">
 
   <!-- หน้าจอโหลดข้อมูล -->
-  <div id="loading-overlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center">
+  <div id="loading-overlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center no-print">
     <div class="bg-white rounded-2xl px-6 py-5 shadow-xl flex items-center gap-4 max-w-sm mx-4">
       <div class="w-8 h-8 border-4 border-pink-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
       <div id="loading-text" class="text-sm font-semibold text-slate-700">กำลังเชื่อมต่อฐานข้อมูล...</div>
@@ -168,46 +208,51 @@
 
   <!-- หน้าจอแสดงตัวอย่างและสั่งพิมพ์เอกสาร A4 -->
   <div id="print-wrapper" class="hidden min-h-screen bg-slate-700 pb-12">
-    <div class="no-print sticky top-0 z-40 bg-slate-900 text-white px-4 py-3 shadow-lg">
+    <div class="no-print sticky top-0 z-40 bg-slate-900 text-white px-3 sm:px-4 py-3 shadow-lg">
       <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="closePrintPreview()" class="px-3.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-semibold cursor-pointer">
             ← กลับหน้าระบบ
           </button>
-          <button type="button" onclick="openPrintPreview('application')" class="px-3.5 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-sm font-semibold cursor-pointer">
+          <button type="button" id="btn-preview-app" onclick="openPrintPreview('application')" class="px-3.5 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-sm font-semibold cursor-pointer">
             ใบสมัคร
           </button>
-          <button type="button" onclick="openPrintPreview('examCard')" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-sm font-semibold cursor-pointer">
+          <button type="button" id="btn-preview-card" onclick="openPrintPreview('examCard')" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-sm font-semibold cursor-pointer">
             บัตรประจำตัวสอบ
           </button>
-          <button type="button" onclick="openPrintPreview('enrollment')" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold cursor-pointer">
+          <button type="button" id="btn-preview-enroll" onclick="openPrintPreview('enrollment')" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold cursor-pointer">
             เอกสารมอบตัว
           </button>
         </div>
-        <button type="button" onclick="window.print()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-bold shadow cursor-pointer">
-          🖨️ สั่งพิมพ์เอกสารชุดนี้ / บันทึกเป็น PDF
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btn-toggle-print-zoom" onclick="togglePrintPreviewZoom()" class="hidden px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold cursor-pointer">
+            🔍 ขยาย 100%
+          </button>
+          <button type="button" onclick="window.print()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-bold shadow cursor-pointer">
+            🖨️ สั่งพิมพ์เอกสารชุดนี้ / บันทึกเป็น PDF
+          </button>
+        </div>
       </div>
     </div>
-    <div id="a4-render-target" class="pt-6 px-2 overflow-x-auto"></div>
+    <div id="a4-render-target" class="pt-5 sm:pt-6 px-2 sm:px-4 overflow-x-auto"></div>
   </div>
 
   <!-- หน้าจอหลักของระบบรับสมัคร -->
   <div id="main-app" class="min-h-screen flex flex-col">
     <!-- แถบหัวเว็บไซต์โรงเรียน -->
     <header class="bg-gradient-to-r from-pink-700 via-pink-600 to-sky-700 text-white shadow-md">
-      <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
-        <div class="flex items-center gap-4">
+      <div class="max-w-5xl mx-auto px-4 py-3.5 sm:py-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 sm:gap-4 min-w-0">
           <img
             src="logo.png"
             onerror="this.onerror=null; this.src='73100365_0_20240908-152549.jpeg';"
             alt="ตราโรงเรียนภัทรญาณวิทยา"
-            class="w-16 h-16 object-contain bg-white rounded-full p-1 shadow shrink-0"
+            class="w-12 h-12 sm:w-16 sm:h-16 object-contain bg-white rounded-full p-1 shadow shrink-0"
           />
-          <div>
-            <h1 class="text-lg sm:text-xl font-bold leading-snug">ระบบรับสมัครนักเรียนออนไลน์ ปีการศึกษา 2570</h1>
-            <p class="text-sm sm:text-base text-pink-100 font-medium">โรงเรียนภัทรญาณวิทยา อำเภอนครชัยศรี จังหวัดนครปฐม</p>
-            <p class="text-xs text-sky-100">สำนักงานเขตพื้นที่การศึกษามัธยมศึกษานครปฐม</p>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-xl font-bold leading-snug">ระบบรับสมัครนักเรียนออนไลน์ ปีการศึกษา 2570</h1>
+            <p class="text-xs sm:text-base text-pink-100 font-medium">โรงเรียนภัทรญาณวิทยา อำเภอนครชัยศรี จังหวัดนครปฐม</p>
+            <p class="text-[11px] sm:text-xs text-sky-100">สำนักงานเขตพื้นที่การศึกษามัธยมศึกษานครปฐม</p>
           </div>
         </div>
         <a
@@ -235,7 +280,8 @@
         <div class="bg-sky-50 border border-sky-200 rounded-xl p-4 text-sm text-sky-900">
           <div class="font-bold mb-1">คำแนะนำสำหรับผู้สมัคร:</div>
           <ul class="list-disc list-inside space-y-1 text-sky-800">
-            <li>เตรียมเลขประจำตัวประชาชน 13 หลัก (หรือเลข Passport) และวันเดือนปีเกิดของผู้สมัครให้พร้อม</li>
+            <li>เตรียมเลขประจำตัวประชาชน 13 หลัก / รหัส G (หรือเลข Passport) และวันเดือนปีเกิดของผู้สมัครให้พร้อม</li>
+            <li>สามารถแนบรูปถ่ายหน้าตรงชุดนักเรียน (ไฟล์ JPG / PNG) เพื่อให้แสดงบนใบสมัครและบัตรสอบอัตโนมัติ (หรือเว้นไว้ติดรูปจริงภายหลังได้)</li>
             <li>เมื่อกรอกข้อมูลและกดบันทึกเรียบร้อยแล้ว สามารถสั่งพิมพ์ <strong>ใบสมัคร</strong>, <strong>บัตรประจำตัวสอบ</strong> และ <strong>เอกสารมอบตัว</strong> ได้ทันที</li>
             <li>หากกรอกข้อมูลไปแล้ว สามารถกลับเข้ามาแก้ไขข้อมูลหรือพิมพ์เอกสารซ้ำได้ตลอดช่วงเปิดรับสมัคร</li>
           </ul>
@@ -256,10 +302,10 @@
           <div class="mt-5 pt-5 border-t border-slate-200 max-w-xl space-y-4">
             <div>
               <label class="field-label">ประเภทเอกสารยืนยันตัวตนของผู้สมัคร</label>
-              <div class="flex items-center gap-6 mt-1">
+              <div class="flex flex-wrap items-center gap-x-6 gap-y-2 mt-1">
                 <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
                   <input type="radio" name="gateIdType" value="THAI_ID" checked onchange="onGateIdTypeChange()" class="accent-pink-600" />
-                  <span>เลขประจำตัวประชาชน 13 หลัก</span>
+                  <span>เลขประจำตัวประชาชน 13 หลัก / รหัส G</span>
                 </label>
                 <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
                   <input type="radio" name="gateIdType" value="PASSPORT" onchange="onGateIdTypeChange()" class="accent-pink-600" />
@@ -269,12 +315,12 @@
             </div>
 
             <div>
-              <label for="gate-id-input" class="field-label">เลขประจำตัวประชาชน / Passport <span class="req">*</span></label>
+              <label for="gate-id-input" class="field-label">เลขประจำตัวประชาชน / รหัส G / Passport <span class="req">*</span></label>
               <input
                 type="text"
                 id="gate-id-input"
                 maxlength="13"
-                placeholder="กรอกเลขประจำตัวประชาชน 13 หลัก (ไม่ต้องใส่ขีด)"
+                placeholder="กรอกเลขประจำตัวประชาชน 13 หลัก หรือรหัส G (ไม่ต้องใส่ขีด)"
                 oninput="validateGateIdRealtime()"
               />
               <div id="gate-id-feedback" class="text-xs mt-1"></div>
@@ -335,7 +381,7 @@
           </div>
 
           <label class="flex items-start gap-2.5 p-3 rounded-xl bg-pink-50 border border-pink-200 cursor-pointer">
-            <input type="checkbox" id="pdpa-agree" class="mt-1 w-4 h-4 accent-pink-600" />
+            <input type="checkbox" id="pdpa-agree" class="mt-1 w-4 h-4 accent-pink-600 shrink-0" />
             <span class="text-sm font-semibold text-pink-950">
               ข้าพเจ้ารับทราบและยินยอมให้โรงเรียนภัทรญาณวิทยาจัดเก็บและใช้ข้อมูลส่วนบุคคลเพื่อการรับสมัครนักเรียน และขอรับรองว่าข้อมูลที่จะกรอกต่อไปนี้เป็นความจริงทุกประการ
             </span>
@@ -409,6 +455,40 @@
           <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
             <h3 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 1 ข้อมูลส่วนตัวของผู้สมัคร</h3>
 
+            <!-- กล่องอัปโหลดรูปถ่ายผู้สมัคร (ไม่บังคับ) -->
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row items-center gap-4">
+              <div class="w-24 h-32 rounded-lg border-2 border-dashed border-slate-300 bg-white overflow-hidden flex items-center justify-center shrink-0">
+                <img
+                  id="f-photo-preview"
+                  src=""
+                  alt="รูปถ่ายผู้สมัคร"
+                  referrerpolicy="no-referrer"
+                  class="hidden w-full h-full object-cover object-top"
+                />
+                <div id="f-photo-placeholder" class="text-[11px] text-slate-400 text-center px-2 leading-snug">
+                  รูปถ่าย<br/>3:4 / 1 นิ้ว
+                </div>
+              </div>
+              <div class="flex-1 text-center sm:text-left space-y-2">
+                <div>
+                  <div class="font-bold text-sm text-slate-800">รูปถ่ายหน้าตรงผู้สมัคร (ชุดนักเรียน, ไม่บังคับ)</div>
+                  <p class="text-xs text-slate-500 mt-0.5">
+                    รองรับไฟล์ JPG, PNG หรือ WebP ระบบจะย่อขนาดให้อัตโนมัติเพื่อแสดงลงบนใบสมัคร บัตรประจำตัวสอบ และใบสรุปมอบตัว (หากยังไม่สะดวกแนบ สามารถนำรูปถ่ายจริงมาติดในวันยื่นเอกสารได้)
+                  </p>
+                </div>
+                <input type="file" id="f-photo-file" accept="image/*" class="hidden" onchange="handlePhotoSelect(event)" />
+                <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                  <button type="button" onclick="document.getElementById('f-photo-file').click()" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm cursor-pointer">
+                    📷 เลือกรูปถ่าย / ถ่ายรูป
+                  </button>
+                  <button type="button" id="f-btn-remove-photo" onclick="removeSelectedPhoto()" class="hidden px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold cursor-pointer">
+                    ลบรูปถ่าย
+                  </button>
+                  <span id="f-photo-status" class="text-xs text-slate-500 font-medium"></span>
+                </div>
+              </div>
+            </div>
+
             <div id="m3-room-row" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-3 rounded-xl border border-slate-200">
               <div>
                 <label class="field-label">ห้องเรียนชั้น ม.3 เดิม (เช่น ม.3/1 หรือ 3/1)</label>
@@ -422,7 +502,7 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label class="field-label">เลขประจำตัวประชาชน / Passport</label>
+                <label class="field-label">เลขประจำตัวประชาชน / รหัส G / Passport</label>
                 <input type="text" id="f-idNumber" readonly />
               </div>
               <div>
@@ -842,7 +922,7 @@
                   <input type="text" id="f-fatherLastName" placeholder="นามสกุลบิดา" />
                 </div>
                 <div>
-                  <label class="field-label">เลขบัตรประชาชน 13 หลัก</label>
+                  <label class="field-label">เลขบัตรประชาชน / รหัส G (13 หลัก)</label>
                   <input type="text" id="f-fatherIdCard" maxlength="13" oninput="validateOptionalThaiId(this)" placeholder="13 หลัก" />
                 </div>
               </div>
@@ -895,7 +975,7 @@
                   <input type="text" id="f-motherLastName" placeholder="นามสกุลมารดา" />
                 </div>
                 <div>
-                  <label class="field-label">เลขบัตรประชาชน 13 หลัก</label>
+                  <label class="field-label">เลขบัตรประชาชน / รหัส G (13 หลัก)</label>
                   <input type="text" id="f-motherIdCard" maxlength="13" oninput="validateOptionalThaiId(this)" placeholder="13 หลัก" />
                 </div>
               </div>
@@ -1024,7 +1104,7 @@
 
               <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
                 <div>
-                  <label class="field-label">เลขบัตรประชาชน 13 หลัก</label>
+                  <label class="field-label">เลขบัตรประชาชน / รหัส G (13 หลัก)</label>
                   <input type="text" id="f-guardianIdCard" maxlength="13" oninput="validateOptionalThaiId(this)" placeholder="13 หลัก" />
                 </div>
                 <div>
@@ -1075,11 +1155,11 @@
     </footer>
   </div>
 
-  <script src="app.js?v=5"></script>
-  <script src="print-quota.js?v=3"></script>
-  <script src="print.js?v=3"></script>
-  <script src="print-examcard.js?v=3"></script>
-  <script src="print-general.js?v=4"></script>
-  <script src="print-enroll.js?v=4"></script>
+  <script src="app.js?v=6"></script>
+  <script src="print-quota.js?v=4"></script>
+  <script src="print.js?v=4"></script>
+  <script src="print-examcard.js?v=4"></script>
+  <script src="print-general.js?v=5"></script>
+  <script src="print-enroll.js?v=5"></script>
 </body>
 </html>
