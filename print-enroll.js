@@ -4,11 +4,13 @@
  */
 
 function eEscape(val) {
+  if (typeof pEsc === 'function') return pEsc(val);
   return String(val === undefined || val === null ? '' : val)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function eDot(val, minWidthPx = 60, alignLeft = false) {
@@ -32,18 +34,38 @@ function eRadio(checked) {
 }
 
 function eIdBoxes(idStr) {
-  const chars = String(idStr || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase().padEnd(13, ' ').slice(0, 13).split('');
-  return `<span style="display:inline-flex; align-items:center; vertical-align:middle;">${
-    chars.map(d => `<span style="display:inline-flex; align-items:center; justify-content:center; width:16px; height:18px; border:1px solid #000; margin-right:-1px; font-size:11.5px; font-weight:600;">${d === ' ' ? '&nbsp;' : eEscape(d)}</span>`).join('')
+  const upper = String(idStr || '').trim().toUpperCase().replace(/[^0-9A-Z]/g, '');
+  let chars = '';
+  if (/^G\d{12}$/.test(upper)) {
+    chars = upper;
+  } else if (/^\d{10,12}$/.test(upper)) {
+    chars = upper.padStart(13, '0');
+  } else {
+    chars = upper;
+  }
+  const boxes = chars.padEnd(13, ' ').slice(0, 13).split('');
+  return `<span style="display:inline-flex; align-items:center; vertical-align:middle; flex-shrink:0;">${
+    boxes.map(d => `<span style="display:inline-flex; align-items:center; justify-content:center; width:16px; height:18px; border:1px solid #000; margin-right:-1px; font-size:11.5px; font-weight:600;">${d === ' ' ? '&nbsp;' : eEscape(d)}</span>`).join('')
   }</span>`;
 }
 
-function eFormatId(id) {
-  const clean = String(id || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
-  if (clean.length === 13 && /^[0-9G]\d{12}$/.test(clean)) {
+function eFormatId(id, idType = '') {
+  const raw = String(id || '').trim();
+  if (!raw) return '';
+  if (idType === 'PASSPORT') return raw;
+
+  const clean = raw.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+  if (/^G\d{12}$/.test(clean)) {
     return `${clean[0]}-${clean.slice(1, 5)}-${clean.slice(5, 10)}-${clean.slice(10, 12)}-${clean[12]}`;
   }
-  return clean;
+  if (/^\d{10,12}$/.test(clean)) {
+    const padded = clean.padStart(13, '0');
+    return `${padded[0]}-${padded.slice(1, 5)}-${padded.slice(5, 10)}-${padded.slice(10, 12)}-${padded[12]}`;
+  }
+  if (clean.length === 13 && /^\d+$/.test(clean)) {
+    return `${clean[0]}-${clean.slice(1, 5)}-${clean.slice(5, 10)}-${clean.slice(10, 12)}-${clean[12]}`;
+  }
+  return raw;
 }
 
 function ePhone(p) {
@@ -105,6 +127,10 @@ function eSplitThaiAddress(text, maxLen = 34) {
 
 function eNormalizePhotoUrl(r) {
   if (!r) return '';
+  if (typeof resolvePhotoDisplayUrl === 'function') {
+    const resolved = resolvePhotoDisplayUrl(r.photoUrl);
+    if (resolved) return resolved;
+  }
   const rawUrl = String(r.photoUrl || '').trim();
   const rawId = String(r.photoFileId || '').trim();
 
@@ -127,7 +153,7 @@ function eNormalizePhotoUrl(r) {
 
 function eBuildPhotoBox(r) {
   const photoUrl = eNormalizePhotoUrl(r);
-  const baseStyle = 'border:1px solid #000; width:25mm; height:32mm; display:flex; align-items:center; justify-content:center; text-align:center; font-size:10.5px; line-height:1.25; overflow:hidden; background:#fff; flex-shrink:0;';
+  const baseStyle = 'border:1px solid #000; width:25mm; height:32mm; display:flex; align-items:center; justify-content:center; text-align:center; font-size:10.5px; line-height:1.25; overflow:hidden; background:#fff; flex-shrink:0; box-sizing:border-box;';
 
   if (!photoUrl) {
     return `<div style="${baseStyle}">ติดรูปถ่าย<br/>ชุดนักเรียน<br/>ขนาด 1.5 นิ้ว</div>`;
@@ -139,7 +165,7 @@ function eBuildPhotoBox(r) {
         src="${eEscape(photoUrl)}"
         alt="รูปถ่ายผู้สมัคร"
         referrerpolicy="no-referrer"
-        style="width:100%; height:100%; object-fit:cover; object-position:center top; display:block;"
+        style="width:100%; height:100%; object-fit:cover; object-position:top center; display:block;"
         onerror="this.style.display='none'; if(this.nextElementSibling){this.nextElementSibling.style.display='flex';}"
       />
       <span style="display:none; width:100%; height:100%; align-items:center; justify-content:center; text-align:center;">ติดรูปถ่าย<br/>ชุดนักเรียน<br/>ขนาด 1.5 นิ้ว</span>
@@ -184,7 +210,7 @@ function renderEnrollmentSetHTML(r) {
         <img
           src="logo.png"
           onerror="this.onerror=null; this.src='73100365_0_20240908-152549.jpeg';"
-          style="width:66px; height:66px; object-fit:contain; margin:0 auto 6px auto; display:block;"
+          style="width:66px; height:66px; object-fit:contain; margin:0 auto 6px auto; display:block; flex-shrink:0;"
         />
         <div style="font-size:17px; font-weight:700;">เอกสารประกอบการมอบตัวนักเรียน</div>
         <div style="font-size:15.5px; font-weight:700;">ระดับชั้นมัธยมศึกษาปีที่ 1 และระดับชั้นมัธยมศึกษาปีที่ 4 ปีการศึกษา 2570</div>
@@ -210,13 +236,13 @@ function renderEnrollmentSetHTML(r) {
         <div style="font-weight:700; text-decoration:underline; margin-bottom:6px;">หมายเหตุ</div>
         <div style="padding-left:14px;">
           <div style="margin-bottom:6px;">
-1. ขอให้ผู้ปกครองกรอกข้อมูลลงในเอกสารสรุปการมอบตัว ปีการศึกษา 2570 โรงเรียนภัทรญาณวิทยา ติดรูปถ่ายของนักเรียน (ชุดนักเรียน) ขนาด 1.5 นิ้ว พร้อมทั้งลงชื่อผู้ปกครองให้เรียบร้อย
+            1. ขอให้ผู้ปกครองกรอกข้อมูลลงในเอกสารสรุปการมอบตัว ปีการศึกษา 2570 โรงเรียนภัทรญาณวิทยา ติดรูปถ่ายของนักเรียน (ชุดนักเรียน) ขนาด 1.5 นิ้ว พร้อมทั้งลงชื่อผู้ปกครองให้เรียบร้อย
           </div>
           <div style="margin-bottom:6px;">
-2. ขอให้ผู้ปกครองกรอกข้อมูลลงในใบมอบตัวนักเรียน ปีการศึกษา 2570 โรงเรียนภัทรญาณวิทยา ให้ถูกต้องและครบถ้วน พร้อมทั้งให้ผู้ปกครองและนักเรียนลงชื่อให้เรียบร้อย
+            2. ขอให้ผู้ปกครองกรอกข้อมูลลงในใบมอบตัวนักเรียน ปีการศึกษา 2570 โรงเรียนภัทรญาณวิทยา ให้ถูกต้องและครบถ้วน พร้อมทั้งให้ผู้ปกครองและนักเรียนลงชื่อให้เรียบร้อย
           </div>
           <div>
-3. ขอให้ผู้ปกครองจัดเรียงเอกสารประกอบการมอบตัวตามหมายเลขข้างต้น โดยเอกสารที่เป็นฉบับสำเนาทุกฉบับ ให้ผู้ปกครองลงชื่อรับรองสำเนาถูกต้องทุกฉบับและขอให้นำเอกสารฉบับจริงมาให้ตรวจสอบด้วย
+            3. ขอให้ผู้ปกครองจัดเรียงเอกสารประกอบการมอบตัวตามหมายเลขข้างต้น โดยเอกสารที่เป็นฉบับสำเนาทุกฉบับ ให้ผู้ปกครองลงชื่อรับรองสำเนาถูกต้องทุกฉบับและขอให้นำเอกสารฉบับจริงมาให้ตรวจสอบด้วย
           </div>
         </div>
       </div>
@@ -298,7 +324,7 @@ function renderEnrollmentSetHTML(r) {
             </div>
 
             <div style="margin-top:6px; font-size:11px; line-height:1.35;">
-- เอกสารทุกฉบับให้ผู้ปกครอง<span style="text-decoration:underline;">ลงชื่อรับรองสำเนาถูกต้อง</span> ลงในฉบับถ่ายเอกสารพร้อมทั้งนำเอกสารต้นฉบับ (ตัวจริง) มาให้ตรวจสอบด้วย
+              - เอกสารทุกฉบับให้ผู้ปกครอง<span style="text-decoration:underline;">ลงชื่อรับรองสำเนาถูกต้อง</span> ลงในฉบับถ่ายเอกสารพร้อมทั้งนำเอกสารต้นฉบับ (ตัวจริง) มาให้ตรวจสอบด้วย
             </div>
 
             <div style="display:flex; justify-content:flex-end; margin-top:14px; margin-bottom:8px; padding-right:8px;">
@@ -435,7 +461,7 @@ function renderEnrollmentSetHTML(r) {
         )}
 
         ${row2Col(
-          `<span style="white-space:nowrap;">ชื่อเล่น</span>${eFlexDot(r.nickName || '-')}<span style="white-space:nowrap;">เลขประจำตัวประชาชน (13 หลัก)</span>`,
+          `<span style="white-space:nowrap;">ชื่อเล่น</span>${eFlexDot(r.nickName || '-')}<span style="white-space:nowrap;">เลขบัตรฯ / รหัส G (13 หลัก)</span>`,
           `${eIdBoxes(r.idNumber)}`
         )}
 
