@@ -3,17 +3,23 @@
  * โรงเรียนภัทรญาณวิทยา ปีการศึกษา 2570 (ตรงตามต้นฉบับทั้ง 4 แบบใน 1 หน้า A4)
  */
 
+function gEscape(val) {
+  return String(val === undefined || val === null ? '' : val)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function gDot(val, minWidthPx = 65, alignLeft = false) {
-  const text = (val !== undefined && val !== null && String(val).trim() !== '')
-    ? String(val).trim()
-    : '&nbsp;';
+  const raw = (val !== undefined && val !== null) ? String(val).trim() : '';
+  const text = raw !== '' ? gEscape(raw) : '&nbsp;';
   return `<span class="dotted-val ${alignLeft ? 'left' : ''}" style="min-width:${minWidthPx}px;">${text}</span>`;
 }
 
 function gFlexDot(val, alignLeft = false, minWidthPx = 45) {
-  const text = (val !== undefined && val !== null && String(val).trim() !== '')
-    ? String(val).trim()
-    : '&nbsp;';
+  const raw = (val !== undefined && val !== null) ? String(val).trim() : '';
+  const text = raw !== '' ? gEscape(raw) : '&nbsp;';
   return `<span style="flex:1; border-bottom:1px dotted #000; padding:0 4px; text-align:${alignLeft ? 'left' : 'center'}; line-height:1.25; font-weight:500; min-width:${minWidthPx}px; white-space:nowrap;">${text}</span>`;
 }
 
@@ -34,8 +40,8 @@ function gCleanDistrict(d) {
 }
 
 function gFormatId(id) {
-  const clean = String(id || '').replace(/[^0-9A-Za-z]/g, '');
-  if (clean.length === 13 && /^\d+$/.test(clean)) {
+  const clean = String(id || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+  if (clean.length === 13 && /^[0-9G]\d{12}$/.test(clean)) {
     return `${clean[0]}-${clean.slice(1, 5)}-${clean.slice(5, 10)}-${clean.slice(10, 12)}-${clean[12]}`;
   }
   return clean;
@@ -43,21 +49,118 @@ function gFormatId(id) {
 
 function gSplitThaiBirthDate(isoDate) {
   if (!isoDate) return { day: '', month: '', year: '' };
-  const parts = String(isoDate).split('-');
-  if (parts.length !== 3) return { day: '', month: '', year: '' };
   const months = [
     'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
     'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
   ];
-  const y = parseInt(parts[0], 10);
-  const m = parseInt(parts[1], 10);
-  const d = parseInt(parts[2], 10);
-  const thaiYear = y < 2400 ? y + 543 : y;
+  const raw = String(isoDate).trim();
+
+  let match = raw.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+  if (match) {
+    const y = parseInt(match[1], 10);
+    const m = parseInt(match[2], 10);
+    const d = parseInt(match[3], 10);
+    return {
+      day: String(d),
+      month: months[m - 1] || '',
+      year: String(y < 2400 ? y + 543 : y)
+    };
+  }
+
+  match = raw.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+  if (match) {
+    const d = parseInt(match[1], 10);
+    const m = parseInt(match[2], 10);
+    const y = parseInt(match[3], 10);
+    return {
+      day: String(d),
+      month: months[m - 1] || '',
+      year: String(y < 2400 ? y + 543 : y)
+    };
+  }
+
+  return { day: '', month: '', year: '' };
+}
+
+function gSplitThaiCreatedDate(createdAt) {
+  if (!createdAt) return { day: '', month: '', year: '2570' };
+  const months = [
+    'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+    'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+  ];
+  const raw = String(createdAt).trim();
+
+  // กรณี ISO timestamp ที่มีโซนเวลา ให้แปลงตามเวลาไทย (Asia/Bangkok)
+  if (/T.*(Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
+    const dt = new Date(raw);
+    if (!isNaN(dt.getTime())) {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Bangkok',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(dt).split('-');
+      const y = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      const d = parseInt(parts[2], 10);
+      return {
+        day: String(d),
+        month: months[m - 1] || '',
+        year: String(y < 2400 ? y + 543 : y)
+      };
+    }
+  }
+
+  const parsed = gSplitThaiBirthDate(raw);
   return {
-    day: String(d),
-    month: months[m - 1] || '',
-    year: String(thaiYear)
+    day: parsed.day,
+    month: parsed.month,
+    year: parsed.year || '2570'
   };
+}
+
+function gNormalizePhotoUrl(r) {
+  if (!r) return '';
+  const rawUrl = String(r.photoUrl || '').trim();
+  const rawId = String(r.photoFileId || '').trim();
+
+  if (/^data:image\//i.test(rawUrl)) return rawUrl;
+
+  if (rawUrl) {
+    const driveMatch = rawUrl.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
+                       rawUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (driveMatch && driveMatch[1]) {
+      return `https://drive.google.com/thumbnail?id=${driveMatch[1]}&sz=w400`;
+    }
+    return rawUrl;
+  }
+
+  if (rawId) {
+    return `https://drive.google.com/thumbnail?id=${rawId}&sz=w400`;
+  }
+  return '';
+}
+
+function gBuildPhotoBox(r) {
+  const photoUrl = gNormalizePhotoUrl(r);
+  const baseStyle = 'border:1px solid #000; width:24mm; height:30mm; display:flex; align-items:center; justify-content:center; text-align:center; font-size:11px; line-height:1.25; overflow:hidden; background:#fff; flex-shrink:0;';
+
+  if (!photoUrl) {
+    return `<div style="${baseStyle}">ติดรูปถ่าย<br/>ขนาด 1 นิ้ว</div>`;
+  }
+
+  return `
+    <div style="${baseStyle}">
+      <img
+        src="${gEscape(photoUrl)}"
+        alt="รูปถ่ายผู้สมัคร"
+        referrerpolicy="no-referrer"
+        style="width:100%; height:100%; object-fit:cover; object-position:center top; display:block;"
+        onerror="this.style.display='none'; if(this.nextElementSibling){this.nextElementSibling.style.display='flex';}"
+      />
+      <span style="display:none; width:100%; height:100%; align-items:center; justify-content:center; text-align:center;">ติดรูปถ่าย<br/>ขนาด 1 นิ้ว</span>
+    </div>
+  `;
 }
 
 function renderGeneralApplicationHTML(r) {
@@ -73,26 +176,28 @@ function renderGeneralApplicationHTML(r) {
   const guardianFullName = `${r.guardianPrefix || ''}${r.guardianFirstName || ''} ${r.guardianLastName || ''}`.trim();
 
   const bd = gSplitThaiBirthDate(r.birthDate);
+  const created = gSplitThaiCreatedDate(r.createdAt);
   const pfx = String(r.prefix || '').trim();
   const isCreditBank = r.creditBank === 'ใช่' || r.creditBank === true;
+  const m4SpecialPlan = String(r.plan1 || '').trim() || 'พหุศักยภาพ (อาหาร ดนตรี กีฬา ศิลปะ)';
 
   const regAddrLine = `
-    <div style="display:flex; align-items:baseline; gap:4px; white-space:nowrap;">
-      <span>ที่อยู่ตามทะเบียนบ้าน บ้านเลขที่</span>${gDot(r.regHouseNo || '', 42)}
-      <span>หมู่ที่</span>${gDot(r.regMoo || '-', 24)}
-      <span>ตำบล</span>${gFlexDot(r.regSubDistrict, false, 65)}
-      <span>อำเภอ</span>${gFlexDot(gCleanDistrict(r.regDistrict), false, 65)}
-      <span>จังหวัด</span>${gFlexDot(r.regProvince, false, 65)}
+    <div style="display:flex; align-items:baseline; gap:3px; white-space:nowrap;">
+      <span>ที่อยู่ตามทะเบียนบ้าน บ้านเลขที่</span>${gDot(r.regHouseNo || '', 40)}
+      <span>หมู่ที่</span>${gDot(r.regMoo || '-', 22)}
+      <span>ตำบล</span>${gFlexDot(r.regSubDistrict, false, 52)}
+      <span>อำเภอ</span>${gFlexDot(gCleanDistrict(r.regDistrict), false, 52)}
+      <span>จังหวัด</span>${gFlexDot(r.regProvince, false, 52)}
     </div>
   `;
 
   const curAddrLine = `
-    <div style="display:flex; align-items:baseline; gap:4px; white-space:nowrap;">
-      <span>ที่อยู่ที่ติดต่อได้สะดวก บ้านเลขที่</span>${gDot(r.curHouseNo || '', 42)}
-      <span>หมู่ที่</span>${gDot(r.curMoo || '-', 24)}
-      <span>ตำบล</span>${gFlexDot(r.curSubDistrict, false, 65)}
-      <span>อำเภอ</span>${gFlexDot(gCleanDistrict(r.curDistrict), false, 65)}
-      <span>จังหวัด</span>${gFlexDot(r.curProvince, false, 65)}
+    <div style="display:flex; align-items:baseline; gap:3px; white-space:nowrap;">
+      <span>ที่อยู่ที่ติดต่อได้สะดวก บ้านเลขที่</span>${gDot(r.curHouseNo || '', 40)}
+      <span>หมู่ที่</span>${gDot(r.curMoo || '-', 22)}
+      <span>ตำบล</span>${gFlexDot(r.curSubDistrict, false, 52)}
+      <span>อำเภอ</span>${gFlexDot(gCleanDistrict(r.curDistrict), false, 52)}
+      <span>จังหวัด</span>${gFlexDot(r.curProvince, false, 52)}
     </div>
   `;
 
@@ -107,7 +212,7 @@ function renderGeneralApplicationHTML(r) {
       <!-- ส่วนหัวกระดาษ 3 คอลัมน์ -->
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
         <!-- กล่องซ้ายบน: สำหรับเจ้าหน้าที่ -->
-        <div style="border:1px solid #000; padding:5px 8px; width:185px; font-size:11.8px; line-height:1.45; shrink:0;">
+        <div style="border:1px solid #000; padding:5px 8px; width:185px; font-size:11.8px; line-height:1.45; flex-shrink:0;">
           <div style="display:flex; justify-content:space-between; font-weight:700;">
             <span>ยื่นใบสมัคร</span>
             <span>สำหรับเจ้าหน้าที่</span>
@@ -130,13 +235,11 @@ function renderGeneralApplicationHTML(r) {
         </div>
 
         <!-- ขวาบน: ลำดับกรอกใบสมัคร + กรอบรูปถ่าย 1 นิ้ว -->
-        <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px; shrink:0;">
+        <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0;">
           <div style="font-size:12px;">
             ลำดับกรอกใบสมัคร ${gDot(r.appNo || '', 45)}
           </div>
-          <div style="border:1px solid #000; width:24mm; height:30mm; display:flex; align-items:center; justify-content:center; text-align:center; font-size:11px; line-height:1.25;">
-            ติดรูปถ่าย<br/>ขนาด 1 นิ้ว
-          </div>
+          ${gBuildPhotoBox(r)}
         </div>
       </div>
 
@@ -152,15 +255,15 @@ function renderGeneralApplicationHTML(r) {
         `}
       </div>
 
-      <!-- วันที่เขียนใบสมัคร -->
+      <!-- วันที่เขียนใบสมัคร (ดึงจาก createdAt) -->
       <div style="text-align:right; margin-top:5px; margin-bottom:4px; padding-right:10px;">
-        วันที่ ${gDot('', 38)} เดือน ${gDot('', 85)} พ.ศ. ${gDot('2570', 45)}
+        วันที่ ${gDot(created.day, 38)} เดือน ${gDot(created.month, 85)} พ.ศ. ${gDot(created.year, 45)}
       </div>
 
       <!-- ข้อ 1 ข้อมูลส่วนตัวและผู้ปกครอง -->
       <div style="line-height:1.58;">
         <div>
-          1. ชื่อ-นามสกุล นักเรียน
+1. ชื่อ-นามสกุล นักเรียน
           ${!isM4 && !isSpecial ? `
             &nbsp;${gChk(pfx === 'ด.ช.' || pfx === 'เด็กชาย')} ด.ช.
             &nbsp;${gChk(pfx === 'ด.ญ.' || pfx === 'เด็กหญิง')} ด.ญ.
@@ -227,7 +330,7 @@ function renderGeneralApplicationHTML(r) {
               <div>${gChk(Boolean(r.plan2))} อันดับที่ 2 แผนการเรียน ${gDot(r.plan2 || '', 240, true)}</div>
             </div>
             <div style="text-indent:28px; margin-top:3px;">
-              2. ข้าพเจ้ามีคุณสมบัติครบถ้วนตามประกาศของโรงเรียนภัทรญาณวิทยา เรื่อง การรับนักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 1 ปีการศึกษา 2570 ทุกประการ
+2. ข้าพเจ้ามีคุณสมบัติครบถ้วนตามประกาศของโรงเรียนภัทรญาณวิทยา เรื่อง การรับนักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 1 ปีการศึกษา 2570 ทุกประการ
             </div>
           ` : `
             <div>โดยเลือกแผนการเรียน ดังนี้</div>
@@ -238,7 +341,7 @@ function renderGeneralApplicationHTML(r) {
               โดยสมัครประเภทเงื่อนไขพิเศษ ตามหลักเกณฑ์ข้อที่ (2) นักเรียนที่เป็นผู้ยากไร้ และด้อยโอกาส โดยเป็นนักเรียนที่มีความบกพร่อง ทางด้าน ${gDot(r.disabilityType || '', 245, true)}
             </div>
             <div style="text-indent:28px; margin-top:2px;">
-              2. ข้าพเจ้ามีคุณสมบัติครบถ้วนตามประกาศของโรงเรียนภัทรญาณวิทยา เรื่อง การรับนักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 1 ปีการศึกษา 2570 ประเภทเงื่อนไขพิเศษ ทุกประการ
+2. ข้าพเจ้ามีคุณสมบัติครบถ้วนตามประกาศของโรงเรียนภัทรญาณวิทยา เรื่อง การรับนักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 1 ปีการศึกษา 2570 ประเภทเงื่อนไขพิเศษ ทุกประการ
             </div>
           `}
         ` : `
@@ -259,19 +362,18 @@ function renderGeneralApplicationHTML(r) {
               ${gChk(isCreditBank)} 2. ขอสมัครเข้าร่วมโครงการธนาคารหน่วยกิต (เครดิตแบงก์)
             </div>
             <div style="text-indent:28px;">
-              3. ข้าพเจ้ามีคุณสมบัติครบถ้วนตามประกาศของโรงเรียนภัทรญาณวิทยา เรื่อง การรับนักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 4 ปีการศึกษา 2570 ทุกประการ
+3. ข้าพเจ้ามีคุณสมบัติครบถ้วนตามประกาศของโรงเรียนภัทรญาณวิทยา เรื่อง การรับนักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 4 ปีการศึกษา 2570 ทุกประการ
             </div>
           ` : `
             <div>โดยเลือกแผนการเรียน ดังนี้</div>
             <div style="padding-left:28px; display:flex; flex-direction:column; gap:2px;">
-              <div>${gChk(Boolean(r.plan1))} อันดับที่ 1 แผนการเรียน ${gDot(r.plan1 || '', 340, true)}</div>
-              <div>${gChk(Boolean(r.plan2))} อันดับที่ 2 แผนการเรียน ${gDot(r.plan2 || '', 340, true)}</div>
+              <div>${gChk(Boolean(m4SpecialPlan))} อันดับที่ 1 แผนการเรียน ${gDot(m4SpecialPlan, 340, true)}</div>
             </div>
             <div style="margin-top:2px;">
               โดยสมัครประเภทเงื่อนไขพิเศษ ตามหลักเกณฑ์ข้อที่ (2) นักเรียนที่เป็นผู้ยากไร้ และด้อยโอกาส โดยเป็นนักเรียนที่มีความบกพร่อง ทางด้าน ${gDot(r.disabilityType || '', 245, true)}
             </div>
             <div style="text-indent:28px; margin-top:2px;">
-              2. ข้าพเจ้ามีคุณสมบัติครบถ้วนตามประกาศของโรงเรียนภัทรญาณวิทยา เรื่อง การรับนักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 4 ปีการศึกษา 2570 ประเภทเงื่อนไขพิเศษ ทุกประการ
+2. ข้าพเจ้ามีคุณสมบัติครบถ้วนตามประกาศของโรงเรียนภัทรญาณวิทยา เรื่อง การรับนักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 4 ปีการศึกษา 2570 ประเภทเงื่อนไขพิเศษ ทุกประการ
             </div>
           `}
         `}
@@ -320,7 +422,7 @@ function renderGeneralApplicationHTML(r) {
         <div style="display:flex; justify-content:space-around; text-align:center; margin-top:14px; font-size:12.4px;">
           <div>
             <div>(ลงชื่อ) .................................................... ผู้สมัคร</div>
-            <div>(${fullName || '....................................................'})</div>
+            <div>(${gEscape(fullName) || '....................................................'})</div>
           </div>
           <div>
             <div>(ลงชื่อ) .................................................... ผู้ตรวจหลักฐาน</div>
