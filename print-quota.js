@@ -1,8 +1,9 @@
 /**
- * เทมเพลตสั่งพิมพ์ใบสมัครปีการศึกษา 2570
- * นักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 4 (นักเรียนชั้นมัธยมศึกษาปีที่ 3 เดิม)
- * โรงเรียนภัทรญาณวิทยา (ตรงตามต้นฉบับ 2 หน้า A4)
- * อัปเดต: รองรับรูปถ่ายผู้สมัคร (pPhotoBox), รหัส G ในกล่อง 13 ช่อง, ป้องกัน HTML เพี้ยน, แก้ CSS flex-shrink
+- เทมเพลตสั่งพิมพ์ใบสมัครปีการศึกษา 2570
+- นักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 4 (นักเรียนชั้นมัธยมศึกษาปีที่ 3 เดิม)
+- โรงเรียนภัทรญาณวิทยา (ตรงตามต้นฉบับ 2 หน้า A4)
+- อัปเดต: รองรับรูปถ่ายผู้สมัคร (pPhotoBox), รหัส G ในกล่อง 13 ช่อง, ป้องกัน HTML เพี้ยน,
+-         แก้ CSS flex-shrink, วันที่กรอกใบสมัครอิง createdAt (วัน-เดือนไทยเต็ม-ปี พ.ศ.)
  */
 
 function qEsc(val) {
@@ -57,7 +58,7 @@ function qPhone(p) {
 
 function qSplitThaiBirthDate(isoDate) {
   if (!isoDate) return { day: '', month: '', year: '' };
-  const datePart = String(isoDate).trim().split('T')[0];
+  const datePart = String(isoDate).trim().split(/[T\s]/)[0];
   const parts = datePart.split('-');
   if (parts.length !== 3) return { day: '', month: '', year: '' };
   const months = [
@@ -84,6 +85,9 @@ function renderM4QuotaApplicationHTML(r) {
   // ตัดคำว่า ม.3/ ออกหากผู้สมัครพิมพ์ติดมา เพื่อไม่ให้ซ้ำกับข้อความ "นักเรียนชั้น ม.3/" ในแบบฟอร์ม
   const roomOnly = String(r.oldClassRoom || '').replace(/^(ม\.?\s*3\/|3\/)/i, '').trim();
 
+  const applyDate = (typeof pThaiDateParts === 'function')
+    ? pThaiDateParts(r.createdAt)
+    : qSplitThaiBirthDate(r.createdAt);
   const bd = qSplitThaiBirthDate(r.birthDate);
   const isCreditBank = r.creditBank === 'ใช่' || r.creditBank === true || r.creditBank === 'เข้าร่วม';
   const creditBankText = isCreditBank ? 'เข้าร่วม' : 'ไม่เข้าร่วม';
@@ -141,9 +145,9 @@ function renderM4QuotaApplicationHTML(r) {
         <div style="font-size:14.2px; font-weight:700; line-height:1.35;">นักเรียนเข้าศึกษาต่อชั้นมัธยมศึกษาปีที่ 4 (นักเรียนชั้นมัธยมศึกษาปีที่ 3 เดิม)</div>
       </div>
 
-      <!-- วันที่เขียนใบสมัคร -->
+      <!-- วันที่เขียนใบสมัคร (อิง createdAt วันแรกที่สมัคร) -->
       <div style="text-align:right; margin-bottom:3px; padding-right:6px;">
-        วันที่ ${qDot('', 42)}เดือน ${qDot('', 95)} พ.ศ. ${qDot('2570', 45)}
+        วันที่ ${qDot(applyDate.day, 42)}เดือน ${qDot(applyDate.month, 95)} พ.ศ. ${qDot(applyDate.year, 45)}
       </div>
 
       <!-- ข้อ 1 ข้อมูลส่วนตัว -->
