@@ -1,6 +1,8 @@
 /**
  * ระบบรับสมัครนักเรียน Online ปีการศึกษา 2570 - โรงเรียนภัทรญาณวิทยา
- * อัปเดต: โหลดสถานะเปิด-ปิดหน้าแรกทันที (Cache Config), โหลดข้อมูล 77 จังหวัดครบทุกช่อง, เติมเลข 0 หน้าเบอร์โทร/เลขบัตรอัตโนมัติ
+ * อัปเดต: รองรับรหัส G (G-code), แนบ/ย่อขนาดรูปถ่ายผู้สมัคร, ปรับพรีวิว A4 พอดีจอมือถือ,
+ *         โหลดสถานะเปิด-ปิดหน้าแรกทันที (Cache Config), โหลดข้อมูล 77 จังหวัดครบทุกช่อง,
+ *         เติมเลข 0 หน้าเบอร์โทร/เลขบัตรอัตโนมัติ
  */
 
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzP17ytiivgnmxrmRcW0Yoc_IedwKfGGvWnBeRZl4JY7xJsKyxlvL2l_ENgs3GBU0kL-g/exec';
@@ -232,12 +234,18 @@ let state = {
   isRoundOpen: false,
   existingRecord: null,
   currentRecordForPrint: null,
-  geoData: FALLBACK_GEO
+  geoData: FALLBACK_GEO,
+  photoBase64: '',
+  photoUrl: '',
+  photoRemoved: false,
+  printPreviewZoom100: false
 };
 
 let autoSaveTimer = null;
+let printResizeTimer = null;
+let suppressAutoServiceArea = false;
 
-// เติมเลข 0 หน้าเบอร์โทรที่อาจโดนตัดจากข้อมูลเทสเก่าในชีท
+// ================= ตัวช่วยจัดรูปแบบเบอร์โทร / เลขบัตร / รหัส G / รูปภาพ =================
 function normalizePhoneStr(p) {
   const digits = String(p || '').replace(/[^0-9]/g, '');
   if (!digits) return '';
@@ -250,17 +258,57 @@ function normalizePhoneStr(p) {
   return digits;
 }
 
+function normalizeId13Str(id, idType = 'THAI_ID') {
+  const raw = String(id || '').trim();
+  if (!raw) return '';
+  if (idType === 'PASSPORT') return raw;
+  const upper = raw.toUpperCase().replace(/[^0-9G]/g, '');
+  if (upper.startsWith('G')) {
+    return 'G' + upper.slice(1).replace(/[^0-9]/g, '');
+  }
+  const digits = upper.replace(/[^0-9]/g, '');
+  if (digits.length >= 10 && digits.length <= 12) {
+    return digits.padStart(13, '0');
+  }
+  return digits;
+}
+
 function normalizeRecordPhones(rec) {
   if (!rec) return rec;
   ['phone', 'homePhone', 'fatherPhone', 'motherPhone', 'guardianPhone'].forEach(k => {
     if (rec[k]) rec[k] = normalizePhoneStr(rec[k]);
   });
+  if (rec.idNumber) rec.idNumber = normalizeId13Str(rec.idNumber, rec.idType || 'THAI_ID');
+  ['fatherIdCard', 'motherIdCard', 'guardianIdCard'].forEach(k => {
+    if (rec[k]) rec[k] = normalizeId13Str(rec[k], 'THAI_ID');
+  });
   return rec;
 }
 
+function normalizePrefixValue(p) {
+  const raw = String(p || '').trim();
+  if (raw === 'ด.ช.') return 'เด็กชาย';
+  if (raw === 'ด.ญ.') return 'เด็กหญิง';
+  if (raw === 'น.ส.') return 'นางสาว';
+  return raw;
+}
+
+function resolvePhotoDisplayUrl(url) {
+  const raw = String(url || '').trim();
+  if (!raw) return '';
+  if (raw.startsWith('data:image/')) return raw;
+  const m1 = raw.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (m1) return `https://drive.google.com/thumbnail?id=${m1[1]}&sz=w600`;
+  const m2 = raw.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (m2 && raw.includes('drive.google.com')) {
+    return `https://drive.google.com/thumbnail?id=${m2[1]}&sz=w600`;
+  }
+  return raw;
+}
+window.resolvePhotoDisplayUrl = resolvePhotoDisplayUrl;
+
 // ================= เริ่มต้นระบบ =================
 document.addEventListener('DOMContentLoaded', () => {
-  // โหลดสถานะล่าสุดที่เคยจำไว้ในเครื่องมาแสดงทันที (ถ้ามี)
   try {
     const cachedCfg = localStorage.getItem('py70_cached_config');
     if (cachedCfg) state.config = JSON.parse(cachedCfg);
@@ -272,12 +320,18 @@ document.addEventListener('DOMContentLoaded', () => {
   initM1SchoolDropdown();
   initAutoSaveListeners();
 
-  // วาดเมนูทันที และยิงดึงสถานะล่าสุดจาก Google Sheets พร้อมกันโดยไม่ต้องรอโหลดจังหวัด
   renderPortalMenus();
   fetchRemoteConfig();
 
   initAllGeoSelects();
   loadThaiGeoData().then(() => refreshGeoDropdownsAfterLoad());
+
+  window.addEventListener('resize', () => {
+    const pw = document.getElementById('print-wrapper');
+    if (!pw || pw.classList.contains('hidden')) return;
+    clearTimeout(printResizeTimer);
+    printResizeTimer = setTimeout(() => applyPrintPreviewScale(), 100);
+  });
 });
 
 function showLoading(show, text = 'กำลังเชื่อมต่อฐานข้อมูล...') {
@@ -299,6 +353,227 @@ function showView(viewId) {
   document.getElementById(viewId).classList.remove('hidden');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
+
+// ================= ระบบจัดการรูปถ่ายผู้สมัคร (ไม่บังคับแนบ) =================
+function resetPhotoUI() {
+  state.photoBase64 = '';
+  state.photoUrl = '';
+  state.photoRemoved = false;
+
+  const fileEl = document.getElementById('f-photo-file');
+  const imgEl = document.getElementById('f-photo-preview');
+  const phEl = document.getElementById('f-photo-placeholder');
+  const btnRemove = document.getElementById('f-btn-remove-photo');
+  const statusEl = document.getElementById('f-photo-status');
+
+  if (fileEl) fileEl.value = '';
+  if (imgEl) {
+    imgEl.src = '';
+    imgEl.classList.add('hidden');
+  }
+  if (phEl) phEl.classList.remove('hidden');
+  if (btnRemove) btnRemove.classList.add('hidden');
+  if (statusEl) {
+    statusEl.textContent = '';
+    statusEl.className = 'text-xs text-slate-500 font-medium';
+  }
+}
+
+function showPhotoPreview(src, statusText = '', statusClass = 'text-xs text-emerald-700 font-medium') {
+  const imgEl = document.getElementById('f-photo-preview');
+  const phEl = document.getElementById('f-photo-placeholder');
+  const btnRemove = document.getElementById('f-btn-remove-photo');
+  const statusEl = document.getElementById('f-photo-status');
+
+  if (!src) {
+    resetPhotoUI();
+    return;
+  }
+  if (imgEl) {
+    imgEl.src = src;
+    imgEl.classList.remove('hidden');
+    imgEl.onerror = () => {
+      if (statusEl) {
+        statusEl.textContent = 'ไม่สามารถโหลดพรีวิวรูปเดิมได้ (เลือกรูปใหม่เพื่ออัปเดตได้)';
+        statusEl.className = 'text-xs text-amber-600 font-medium';
+      }
+    };
+  }
+  if (phEl) phEl.classList.add('hidden');
+  if (btnRemove) btnRemove.classList.remove('hidden');
+  if (statusEl) {
+    statusEl.textContent = statusText;
+    statusEl.className = statusClass;
+  }
+}
+
+function handlePhotoSelect(event) {
+  const input = event.target;
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+
+  const statusEl = document.getElementById('f-photo-status');
+  if (!file.type || !file.type.startsWith('image/')) {
+    alert('กรุณาเลือกไฟล์รูปภาพเท่านั้น (JPG, PNG หรือ WebP)');
+    input.value = '';
+    return;
+  }
+  if (file.size > 15 * 1024 * 1024) {
+    alert('ไฟล์รูปภาพมีขนาดใหญ่เกิน 15 MB กรุณาเลือกรูปที่มีขนาดเล็กลง');
+    input.value = '';
+    return;
+  }
+
+  if (statusEl) {
+    statusEl.textContent = 'กำลังปรับขนาดรูปถ่าย...';
+    statusEl.className = 'text-xs text-sky-700 font-medium';
+  }
+
+  const reader = new FileReader();
+  reader.onerror = () => {
+    alert('ไม่สามารถอ่านไฟล์รูปภาพได้ กรุณาลองเลือกใหม่อีกครั้ง');
+    input.value = '';
+    if (statusEl) statusEl.textContent = '';
+  };
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onerror = () => {
+      alert('เบราว์เซอร์ไม่รองรับรูปแบบรูปนี้ (เช่น HEIC) กรุณาใช้ไฟล์ JPG หรือ PNG หรือถ่ายรูปจากกล้องโดยตรง');
+      input.value = '';
+      if (statusEl) statusEl.textContent = '';
+    };
+    img.onload = () => {
+      const maxW = 480;
+      const maxH = 640;
+      const scale = Math.min(maxW / img.width, maxH / img.height, 1);
+      const targetW = Math.max(1, Math.round(img.width * scale));
+      const targetH = Math.max(1, Math.round(img.height * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, targetW, targetH);
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+
+      let dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      if (dataUrl.length > 250000) {
+        dataUrl = canvas.toDataURL('image/jpeg', 0.68);
+      }
+
+      const approxKB = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
+      state.photoBase64 = dataUrl;
+      state.photoRemoved = false;
+
+      showPhotoPreview(
+        dataUrl,
+        `✓ เลือกรูปถ่ายแล้ว (พร้อมบันทึก ~${approxKB} KB)`,
+        'text-xs text-emerald-700 font-semibold'
+      );
+      saveDraftToLocalStorage();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeSelectedPhoto() {
+  const hadExisting = !!state.photoUrl;
+  state.photoBase64 = '';
+  state.photoUrl = '';
+  state.photoRemoved = true;
+
+  const fileEl = document.getElementById('f-photo-file');
+  const imgEl = document.getElementById('f-photo-preview');
+  const phEl = document.getElementById('f-photo-placeholder');
+  const btnRemove = document.getElementById('f-btn-remove-photo');
+  const statusEl = document.getElementById('f-photo-status');
+
+  if (fileEl) fileEl.value = '';
+  if (imgEl) {
+    imgEl.src = '';
+    imgEl.classList.add('hidden');
+  }
+  if (phEl) phEl.classList.remove('hidden');
+  if (btnRemove) btnRemove.classList.add('hidden');
+  if (statusEl) {
+    statusEl.textContent = hadExisting ? 'นำรูปถ่ายออกแล้ว (กดบันทึกเพื่อยืนยัน)' : '';
+    statusEl.className = 'text-xs text-amber-700 font-medium';
+  }
+  saveDraftToLocalStorage();
+}
+
+// ================= ระบบย่อ/ขยายพรีวิวเอกสาร A4 พอดีจอ =================
+function applyPrintPreviewScale() {
+  const target = document.getElementById('a4-render-target');
+  const zoomBtn = document.getElementById('btn-toggle-print-zoom');
+  if (!target) return;
+
+  const sheets = Array.from(target.querySelectorAll('.a4-sheet'));
+  if (sheets.length === 0) {
+    if (zoomBtn) zoomBtn.classList.add('hidden');
+    return;
+  }
+
+  sheets.forEach(sheet => {
+    if (!sheet.parentElement || !sheet.parentElement.classList.contains('a4-scale-inner')) {
+      const outer = document.createElement('div');
+      outer.className = 'a4-scale-outer';
+      const inner = document.createElement('div');
+      inner.className = 'a4-scale-inner';
+      sheet.parentNode.insertBefore(outer, sheet);
+      outer.appendChild(inner);
+      inner.appendChild(sheet);
+    }
+  });
+
+  const cs = window.getComputedStyle(target);
+  const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  const rawW = target.clientWidth || window.innerWidth;
+  const availWidth = Math.max(240, Math.min(rawW, window.innerWidth) - padX - 4);
+
+  const outers = Array.from(target.querySelectorAll('.a4-scale-outer'));
+  const firstSheet = outers[0] ? outers[0].querySelector('.a4-sheet') : null;
+  const baseWidth = (firstSheet && firstSheet.offsetWidth > 0) ? firstSheet.offsetWidth : 794;
+  const fitScale = Math.min(1, availWidth / baseWidth);
+
+  if (zoomBtn) {
+    if (fitScale < 0.98) {
+      zoomBtn.classList.remove('hidden');
+      zoomBtn.textContent = state.printPreviewZoom100 ? '🔍 ย่อพอดีจอ' : '🔍 ขยาย 100%';
+    } else {
+      zoomBtn.classList.add('hidden');
+      state.printPreviewZoom100 = false;
+    }
+  }
+
+  const scale = state.printPreviewZoom100 ? 1 : fitScale;
+  outers.forEach(outer => {
+    const inner = outer.querySelector('.a4-scale-inner');
+    const sheet = outer.querySelector('.a4-sheet');
+    if (!inner || !sheet) return;
+    const natW = sheet.offsetWidth > 0 ? sheet.offsetWidth : 794;
+    const natH = sheet.offsetHeight > 0 ? sheet.offsetHeight : (inner.scrollHeight || 1123);
+
+    inner.style.transform = scale < 0.999 ? `scale(${scale})` : 'none';
+    outer.style.width = `${Math.ceil(natW * scale)}px`;
+    outer.style.height = `${Math.ceil(natH * scale)}px`;
+  });
+}
+
+function togglePrintPreviewZoom() {
+  state.printPreviewZoom100 = !state.printPreviewZoom100;
+  applyPrintPreviewScale();
+}
+
+function resetPrintPreviewZoom() {
+  state.printPreviewZoom100 = false;
+}
+
+window.applyPrintPreviewScale = applyPrintPreviewScale;
+window.togglePrintPreviewZoom = togglePrintPreviewZoom;
+window.resetPrintPreviewZoom = resetPrintPreviewZoom;
 
 // ================= ระบบจัดการ Dropdown + "อื่นๆ (ระบุเอง)" =================
 function populateSelectOptions(selectId, items, placeholder = null, defaultValue = null) {
@@ -394,7 +669,8 @@ function getDraftStorageKey() {
 
 function initAutoSaveListeners() {
   const form = document.getElementById('admission-form');
-  const handler = () => {
+  const handler = (e) => {
+    if (e.target && e.target.type === 'file') return;
     clearTimeout(autoSaveTimer);
     autoSaveTimer = setTimeout(saveDraftToLocalStorage, 350);
   };
@@ -410,11 +686,16 @@ function saveDraftToLocalStorage() {
     savedAt: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }),
     fields: {},
     radios: {},
-    checkboxes: {}
+    checkboxes: {},
+    photoRemoved: !!state.photoRemoved
   };
 
+  if (state.photoBase64 && state.photoBase64.length <= 150000) {
+    draft.photoBase64 = state.photoBase64;
+  }
+
   form.querySelectorAll('input[id], select[id]').forEach(el => {
-    if (el.readOnly) return;
+    if (el.readOnly || el.type === 'file') return;
     if (el.type === 'checkbox') {
       draft.fields[el.id] = el.checked;
     } else {
@@ -431,14 +712,23 @@ function saveDraftToLocalStorage() {
     draft.checkboxes[name] = Array.from(form.querySelectorAll(`input[name="${name}"]:checked`)).map(c => c.value);
   });
 
+  const statusEl = document.getElementById('autosave-status');
   try {
     localStorage.setItem(key, JSON.stringify(draft));
-    const statusEl = document.getElementById('autosave-status');
     if (statusEl) {
       statusEl.textContent = `✓ บันทึกร่างอัตโนมัติแล้ว (${draft.savedAt} น.)`;
     }
   } catch (e) {
-    console.warn('Auto-save skipped:', e);
+    // กรณีพื้นที่เต็มจากการเก็บรูปในร่าง ให้บันทึกเฉพาะข้อความแทน
+    try {
+      delete draft.photoBase64;
+      localStorage.setItem(key, JSON.stringify(draft));
+      if (statusEl) {
+        statusEl.textContent = `✓ บันทึกร่างข้อความแล้ว (${draft.savedAt} น.)`;
+      }
+    } catch (err) {
+      console.warn('Auto-save skipped:', err);
+    }
   }
 }
 
@@ -452,14 +742,16 @@ function restoreDraftFromLocalStorage() {
     const draft = JSON.parse(raw);
     const f = draft.fields || {};
 
+    suppressAutoServiceArea = true;
     if (f['f-regProvince']) setGeoValues('reg', f['f-regProvince'], f['f-regDistrict'], f['f-regSubDistrict']);
     if (f['f-curProvince']) setGeoValues('cur', f['f-curProvince'], f['f-curDistrict'], f['f-curSubDistrict']);
     if (f['f-birthProvince']) setGeoValues('birth', f['f-birthProvince'], f['f-birthDistrict'], f['f-birthSubDistrict']);
+    suppressAutoServiceArea = false;
 
     Object.keys(f).forEach(id => {
       if (id.includes('District') || id.includes('SubDistrict')) return;
       const el = document.getElementById(id);
-      if (!el || el.readOnly) return;
+      if (!el || el.readOnly || el.type === 'file') return;
       if (el.type === 'checkbox') {
         el.checked = !!f[id];
       } else {
@@ -471,7 +763,7 @@ function restoreDraftFromLocalStorage() {
       toggleOtherInput(selId, `${selId}Other`);
     });
     if (f['f-birthHospitalPreset']) onBirthHospitalChange();
-    if (f['f-gpa5']) updateEligiblePlans();
+    if (state.selectedMenu && state.selectedMenu.key.startsWith('M4')) updateEligiblePlans();
     toggleTransportCost();
     calcSiblings();
     calcParentsIncome();
@@ -481,6 +773,11 @@ function restoreDraftFromLocalStorage() {
       if (r) r.checked = true;
     });
 
+    const m4Box = document.getElementById('m4-student-type-box');
+    if (m4Box && !m4Box.classList.contains('hidden')) {
+      onM4StudentTypeChange();
+    }
+
     Object.keys(draft.checkboxes || {}).forEach(name => {
       const vals = draft.checkboxes[name] || [];
       document.querySelectorAll(`input[name="${name}"]`).forEach(cb => {
@@ -488,8 +785,25 @@ function restoreDraftFromLocalStorage() {
       });
     });
 
+    if (draft.photoRemoved) {
+      state.photoBase64 = '';
+      state.photoUrl = '';
+      state.photoRemoved = true;
+      const imgEl = document.getElementById('f-photo-preview');
+      const phEl = document.getElementById('f-photo-placeholder');
+      const btnRemove = document.getElementById('f-btn-remove-photo');
+      if (imgEl) { imgEl.src = ''; imgEl.classList.add('hidden'); }
+      if (phEl) phEl.classList.remove('hidden');
+      if (btnRemove) btnRemove.classList.add('hidden');
+    } else if (draft.photoBase64) {
+      state.photoBase64 = draft.photoBase64;
+      state.photoRemoved = false;
+      showPhotoPreview(draft.photoBase64, '✓ กู้คืนรูปถ่ายที่เลือกค้างไว้แล้ว', 'text-xs text-emerald-700 font-medium');
+    }
+
     return true;
   } catch (e) {
+    suppressAutoServiceArea = false;
     return false;
   }
 }
@@ -589,7 +903,7 @@ function selectAdmissionMenu(menuIndex) {
   showView('view-gate');
 }
 
-// ================= สูตรตรวจเลขบัตรประชาชน 13 หลัก =================
+// ================= สูตรตรวจเลขบัตรประชาชน 13 หลัก & รหัส G =================
 function isValidThaiID(id) {
   id = String(id || '').replace(/[^0-9]/g, '');
   if (id.length !== 13) return false;
@@ -601,6 +915,25 @@ function isValidThaiID(id) {
   return checkDigit === parseInt(id.charAt(12), 10);
 }
 
+function isValidGCode(id) {
+  const clean = String(id || '').trim().toUpperCase().replace(/[^0-9G]/g, '');
+  return /^G\d{12}$/.test(clean);
+}
+
+function isValidThaiOrGCode(id) {
+  const clean = String(id || '').trim().toUpperCase().replace(/[^0-9G]/g, '');
+  if (clean.startsWith('G')) return isValidGCode(clean);
+  return isValidThaiID(clean);
+}
+
+function sanitizeThaiOrGCode(rawValue) {
+  const upper = String(rawValue || '').toUpperCase().replace(/[^0-9G]/g, '');
+  if (upper.startsWith('G')) {
+    return 'G' + upper.slice(1).replace(/[^0-9]/g, '').slice(0, 12);
+  }
+  return upper.replace(/[^0-9]/g, '').slice(0, 13);
+}
+
 function onGateIdTypeChange() {
   const type = document.querySelector('input[name="gateIdType"]:checked').value;
   state.gateIdType = type;
@@ -610,7 +943,7 @@ function onGateIdTypeChange() {
   document.getElementById('gate-id-feedback').textContent = '';
   if (type === 'THAI_ID') {
     input.maxLength = 13;
-    input.placeholder = 'กรอกเลขประจำตัวประชาชน 13 หลัก (ไม่ต้องใส่ขีด)';
+    input.placeholder = 'กรอกเลขประจำตัวประชาชน 13 หลัก หรือรหัส G (ไม่ต้องใส่ขีด)';
   } else {
     input.maxLength = 20;
     input.placeholder = 'กรอกเลขหนังสือเดินทาง (Passport)';
@@ -623,12 +956,28 @@ function validateGateIdRealtime() {
   const type = document.querySelector('input[name="gateIdType"]:checked').value;
 
   if (type === 'THAI_ID') {
-    input.value = input.value.replace(/[^0-9]/g, '');
+    input.value = sanitizeThaiOrGCode(input.value);
     const val = input.value;
     if (val.length === 0) {
       input.classList.remove('input-valid', 'input-invalid');
       fb.textContent = '';
       return false;
+    }
+    if (val.startsWith('G')) {
+      if (val.length < 13) {
+        input.classList.remove('input-valid');
+        input.classList.add('input-invalid');
+        fb.textContent = `กรอกรหัส G แล้ว ${val.length}/13 หลัก (ขึ้นต้นด้วย G ตามด้วยตัวเลข 12 หลัก)`;
+        fb.className = 'text-xs mt-1 font-medium text-amber-600';
+        return false;
+      }
+      if (isValidGCode(val)) {
+        input.classList.remove('input-invalid');
+        input.classList.add('input-valid');
+        fb.textContent = '✓ รูปแบบรหัส G ถูกต้อง (13 หลัก)';
+        fb.className = 'text-xs mt-1 font-semibold text-emerald-700';
+        return true;
+      }
     }
     if (val.length < 13) {
       input.classList.remove('input-valid');
@@ -653,6 +1002,7 @@ function validateGateIdRealtime() {
   } else {
     const val = input.value.trim();
     if (val.length >= 5) {
+      input.classList.remove('input-invalid');
       input.classList.add('input-valid');
       fb.textContent = '✓ รูปแบบเลขหนังสือเดินทางถูกต้อง';
       fb.className = 'text-xs mt-1 font-semibold text-emerald-700';
@@ -665,13 +1015,13 @@ function validateGateIdRealtime() {
 }
 
 function validateOptionalThaiId(inputEl) {
-  inputEl.value = inputEl.value.replace(/[^0-9]/g, '');
+  inputEl.value = sanitizeThaiOrGCode(inputEl.value);
   const val = inputEl.value;
   if (!val) {
     inputEl.classList.remove('input-valid', 'input-invalid');
     return;
   }
-  if (val.length === 13 && isValidThaiID(val)) {
+  if (val.length === 13 && isValidThaiOrGCode(val)) {
     inputEl.classList.remove('input-invalid');
     inputEl.classList.add('input-valid');
   } else {
@@ -697,7 +1047,7 @@ function initBirthDateDropdowns() {
     opt.textContent = m;
     monthSel.appendChild(opt);
   });
-  for (let y = 2560; y >= 2548; y--) {
+  for (let y = 2560; y >= 2546; y--) {
     const opt = document.createElement('option');
     opt.value = String(y - 543);
     opt.textContent = String(y);
@@ -708,16 +1058,20 @@ function initBirthDateDropdowns() {
 
 async function handleGateSubmit() {
   if (!validateGateIdRealtime()) {
-    alert('กรุณากรอกเลขบัตรประจำตัวประชาชน 13 หลัก (หรือ Passport) ให้ถูกต้องก่อนดำเนินการต่อ');
+    alert('กรุณากรอกเลขประจำตัวประชาชน 13 หลัก รหัส G หรือเลข Passport ให้ถูกต้องก่อนดำเนินการต่อ');
     return;
   }
 
-  const idNumber = document.getElementById('gate-id-input').value.trim();
+  const gateType = document.querySelector('input[name="gateIdType"]:checked').value;
+  const idNumber = gateType === 'THAI_ID'
+    ? sanitizeThaiOrGCode(document.getElementById('gate-id-input').value)
+    : document.getElementById('gate-id-input').value.trim();
   const d = document.getElementById('gate-bd-day').value;
   const m = document.getElementById('gate-bd-month').value;
   const y = document.getElementById('gate-bd-year').value;
   const birthDate = `${y}-${m}-${d}`;
 
+  state.gateIdType = gateType;
   state.gateIdNumber = idNumber;
   state.gateBirthDate = birthDate;
 
@@ -730,6 +1084,7 @@ async function handleGateSubmit() {
       body: JSON.stringify({
         action: 'checkApplicant',
         round: state.selectedMenu.key,
+        idType: gateType,
         idNumber: idNumber,
         birthDate: birthDate
       })
@@ -786,6 +1141,7 @@ function setupFormForCurrentSelection(record, skipDraftRestore = false) {
   const isSpecial = menu.subType === 'เงื่อนไขพิเศษ';
 
   document.getElementById('admission-form').reset();
+  resetPhotoUI();
   initStandardDropdowns();
   document.getElementById('form-header-badge').textContent = menu.title;
 
@@ -913,8 +1269,8 @@ function preventDuplicatePlans() {
 }
 
 function onM4StudentTypeChange() {
-  const stType = document.querySelector('input[name="f-studentType"]:checked').value;
-  const isOld = stType === 'M3_OLD';
+  const checked = document.querySelector('input[name="f-studentType"]:checked');
+  const isOld = checked && checked.value === 'M3_OLD';
   document.getElementById('m3-lookup-box').classList.toggle('hidden', !isOld);
   if (isOld) {
     document.getElementById('f-oldSchool').value = 'โรงเรียนภัทรญาณวิทยา';
@@ -945,9 +1301,13 @@ async function fetchMasterM3Student() {
     showLoading(false);
 
     if (json.status === 'FOUND' && json.student) {
-      const s = json.student;
+      const s = normalizeRecordPhones(json.student);
       if (s.prefix) {
-        document.getElementById('f-prefix').value = s.prefix;
+        const pNorm = normalizePrefixValue(s.prefix);
+        const prefixSel = document.getElementById('f-prefix');
+        if (Array.from(prefixSel.options).some(o => o.value === pNorm)) {
+          prefixSel.value = pNorm;
+        }
         syncGenderFromPrefix();
       }
       if (s.firstName) document.getElementById('f-firstName').value = s.firstName;
@@ -961,6 +1321,7 @@ async function fetchMasterM3Student() {
       if (s.weight) document.getElementById('f-weight').value = s.weight;
       if (s.height) document.getElementById('f-height').value = s.height;
       if (s.bloodGroup) document.getElementById('f-bloodGroup').value = s.bloodGroup;
+      if (s.phone) document.getElementById('f-phone').value = s.phone;
 
       if (s.regHouseNo) document.getElementById('f-regHouseNo').value = s.regHouseNo;
       if (s.regMoo) document.getElementById('f-regMoo').value = s.regMoo;
@@ -970,18 +1331,24 @@ async function fetchMasterM3Student() {
       if (s.fatherPrefix) setSelectOrOtherValue('f-fatherPrefix', 'f-fatherPrefixOther', s.fatherPrefix);
       if (s.fatherFirstName) document.getElementById('f-fatherFirstName').value = s.fatherFirstName;
       if (s.fatherLastName) document.getElementById('f-fatherLastName').value = s.fatherLastName;
+      if (s.fatherIdCard) document.getElementById('f-fatherIdCard').value = s.fatherIdCard;
       if (s.fatherJob) setSelectOrOtherValue('f-fatherJob', 'f-fatherJobOther', s.fatherJob);
+      if (s.fatherPhone) document.getElementById('f-fatherPhone').value = s.fatherPhone;
 
       if (s.motherPrefix) setSelectOrOtherValue('f-motherPrefix', 'f-motherPrefixOther', s.motherPrefix);
       if (s.motherFirstName) document.getElementById('f-motherFirstName').value = s.motherFirstName;
       if (s.motherLastName) document.getElementById('f-motherLastName').value = s.motherLastName;
+      if (s.motherIdCard) document.getElementById('f-motherIdCard').value = s.motherIdCard;
       if (s.motherJob) setSelectOrOtherValue('f-motherJob', 'f-motherJobOther', s.motherJob);
+      if (s.motherPhone) document.getElementById('f-motherPhone').value = s.motherPhone;
 
       if (s.guardianPrefix) setSelectOrOtherValue('f-guardianPrefix', 'f-guardianPrefixOther', s.guardianPrefix);
       if (s.guardianFirstName) document.getElementById('f-guardianFirstName').value = s.guardianFirstName;
       if (s.guardianLastName) document.getElementById('f-guardianLastName').value = s.guardianLastName;
+      if (s.guardianIdCard) document.getElementById('f-guardianIdCard').value = s.guardianIdCard;
       if (s.guardianRel) setSelectOrOtherValue('f-guardianRel', 'f-guardianRelOther', s.guardianRel);
       if (s.guardianJob) setSelectOrOtherValue('f-guardianJob', 'f-guardianJobOther', s.guardianJob);
+      if (s.guardianPhone) document.getElementById('f-guardianPhone').value = s.guardianPhone;
 
       saveDraftToLocalStorage();
       alert(`ดึงข้อมูลของ ${s.prefix}${s.firstName} ${s.lastName} เรียบร้อยแล้ว กรุณาตรวจสอบและกรอกเกรด 5 เทอมเพิ่มเติม`);
@@ -996,7 +1363,6 @@ async function fetchMasterM3Student() {
 
 // ================= ฐานข้อมูล 77 จังหวัด / อำเภอ / ตำบล / โรงพยาบาล =================
 async function loadThaiGeoData() {
-  // 1. ลองโหลดรูปแบบ v2 (name_th, amphure, tambon, zip_code)
   const v2Sources = [
     'https://raw.githubusercontent.com/kongvut/thai-province-data/refs/heads/master/api/v2/province_with_amphure_tambon.json',
     'https://cdn.jsdelivr.net/gh/kongvut/thai-province-data@master/api/v2/province_with_amphure_tambon.json'
@@ -1012,12 +1378,9 @@ async function loadThaiGeoData() {
           return;
         }
       }
-    } catch (e) {
-      // ลองแหล่งถัดไป
-    }
+    } catch (e) {}
   }
 
-  // 2. สำรอง: โหลดรูปแบบ v3 แล้วแปลงเป็นโครงสร้างมาตรฐานของฟอร์ม
   const v3Sources = [
     'https://raw.githubusercontent.com/kongvut/thai-province-data/refs/heads/master/api/latest/province_with_district_and_sub_district.json',
     'https://cdn.jsdelivr.net/gh/kongvut/thai-province-data@master/api/latest/province_with_district_and_sub_district.json'
@@ -1042,9 +1405,7 @@ async function loadThaiGeoData() {
           return;
         }
       }
-    } catch (e) {
-      // ลองแหล่งถัดไป
-    }
+    } catch (e) {}
   }
 }
 
@@ -1062,6 +1423,7 @@ function refreshGeoDropdownsAfterLoad() {
     populateProvinceSelect(oldProvSel, curVal);
   }
 
+  suppressAutoServiceArea = true;
   ['reg', 'cur', 'birth'].forEach(prefix => {
     const provSel = document.getElementById(`f-${prefix}Province`);
     const distSel = document.getElementById(`f-${prefix}District`);
@@ -1073,6 +1435,7 @@ function refreshGeoDropdownsAfterLoad() {
     const sVal = subSel ? subSel.value : 'นครชัยศรี';
     setGeoValues(prefix, pVal, dVal, sVal);
   });
+  suppressAutoServiceArea = false;
 }
 
 function populateProvinceSelect(selectEl, selectedName) {
@@ -1168,7 +1531,7 @@ function onGeoSubDistrictChange(prefix) {
   if (zipInput) {
     zipInput.value = (selectedOpt && selectedOpt.dataset.zip) ? selectedOpt.dataset.zip : '';
   }
-  if (prefix === 'reg') {
+  if (prefix === 'reg' && !suppressAutoServiceArea) {
     autoDetectM1ServiceArea();
   }
 }
@@ -1232,6 +1595,7 @@ function onM1SchoolPresetChange() {
 }
 
 function autoDetectM1ServiceArea() {
+  if (suppressAutoServiceArea) return;
   const prov = document.getElementById('f-regProvince').value;
   const dist = document.getElementById('f-regDistrict').value;
   const sub = document.getElementById('f-regSubDistrict').value;
@@ -1309,9 +1673,10 @@ function clearGuardianFields() {
   setSelectOrOtherValue('f-guardianPrefix', 'f-guardianPrefixOther', '');
   setSelectOrOtherValue('f-guardianRel', 'f-guardianRelOther', '');
   setSelectOrOtherValue('f-guardianJob', 'f-guardianJobOther', '');
-  ['FirstName', 'LastName', 'IdCard', 'Phone', 'Blood'].forEach(k => {
+  ['FirstName', 'LastName', 'IdCard', 'Phone'].forEach(k => {
     document.getElementById(`f-guardian${k}`).value = '';
   });
+  document.getElementById('f-guardianBlood').value = 'ไม่ทราบ';
   document.getElementById('f-guardianIncome').value = 0;
   saveDraftToLocalStorage();
 }
@@ -1353,6 +1718,22 @@ function populateFormFromRecord(r) {
   if (r.guardianRel) setSelectOrOtherValue('f-guardianRel', 'f-guardianRelOther', r.guardianRel);
   if (r.guardianJob) setSelectOrOtherValue('f-guardianJob', 'f-guardianJobOther', r.guardianJob);
 
+  if (r.studentType) {
+    const stRadio = document.querySelector(`input[name="f-studentType"][value="${r.studentType}"]`);
+    if (stRadio) {
+      stRadio.checked = true;
+      const m4Box = document.getElementById('m4-student-type-box');
+      if (m4Box && !m4Box.classList.contains('hidden')) onM4StudentTypeChange();
+    }
+  }
+
+  if (r.oldSchool && state.selectedMenu && !state.selectedMenu.key.startsWith('M4')) {
+    const presetSel = document.getElementById('f-m1SchoolPreset');
+    if (presetSel) {
+      presetSel.value = SERVICE_SCHOOLS.includes(r.oldSchool) ? r.oldSchool : 'OTHER';
+    }
+  }
+
   if (r.parentsStatus) {
     const statusArr = String(r.parentsStatus).split(',').map(s => s.trim());
     document.querySelectorAll('input[name="f-parentsStatus"]').forEach(cb => {
@@ -1360,7 +1741,15 @@ function populateFormFromRecord(r) {
     });
   }
 
+  suppressAutoServiceArea = !!(r.serviceArea === 'IN_AREA' || r.serviceArea === 'OUT_AREA');
   if (r.regProvince) setGeoValues('reg', r.regProvince, r.regDistrict, r.regSubDistrict);
+  suppressAutoServiceArea = false;
+
+  if (r.serviceArea === 'IN_AREA' || r.serviceArea === 'OUT_AREA') {
+    const saRadio = document.querySelector(`input[name="f-serviceArea"][value="${r.serviceArea}"]`);
+    if (saRadio) saRadio.checked = true;
+  }
+
   if (r.curProvince) setGeoValues('cur', r.curProvince, r.curDistrict, r.curSubDistrict);
   if (r.birthHospital) {
     const idx = BIRTH_HOSPITALS.findIndex(h => h.name === r.birthHospital);
@@ -1374,6 +1763,18 @@ function populateFormFromRecord(r) {
       if (r.birthProvince) setGeoValues('birth', r.birthProvince, r.birthDistrict, r.birthSubDistrict);
     }
   }
+
+  if (r.photoUrl) {
+    state.photoUrl = r.photoUrl;
+    state.photoBase64 = '';
+    state.photoRemoved = false;
+    showPhotoPreview(
+      resolvePhotoDisplayUrl(r.photoUrl),
+      '✓ มีรูปถ่ายในระบบแล้ว (เลือกรูปใหม่เพื่อเปลี่ยนได้)',
+      'text-xs text-emerald-700 font-medium'
+    );
+  }
+
   document.getElementById('f-creditBank').checked = r.creditBank === 'ใช่' || r.creditBank === true;
   if (r.gpa5) updateEligiblePlans();
   toggleTransportCost();
@@ -1383,13 +1784,16 @@ function populateFormFromRecord(r) {
 async function submitApplicationForm(event) {
   event.preventDefault();
 
-  const studentId = state.gateIdNumber;
-  const fId = document.getElementById('f-fatherIdCard').value.trim();
-  const mId = document.getElementById('f-motherIdCard').value.trim();
-  const gId = document.getElementById('f-guardianIdCard').value.trim();
+  const studentId = state.gateIdType === 'THAI_ID'
+    ? sanitizeThaiOrGCode(state.gateIdNumber)
+    : String(state.gateIdNumber || '').trim();
+  const fId = sanitizeThaiOrGCode(document.getElementById('f-fatherIdCard').value);
+  const mId = sanitizeThaiOrGCode(document.getElementById('f-motherIdCard').value);
+  const gId = sanitizeThaiOrGCode(document.getElementById('f-guardianIdCard').value);
 
-  if ((fId && fId === studentId) || (mId && mId === studentId) || (gId && gId === studentId)) {
-    alert('เลขบัตรประจำตัวประชาชนของบิดา/มารดา/ผู้ปกครอง ต้องไม่ซ้ำกับเลขบัตรของนักเรียน');
+  const studentIdCmp = studentId.toUpperCase();
+  if ((fId && fId === studentIdCmp) || (mId && mId === studentIdCmp) || (gId && gId === studentIdCmp)) {
+    alert('เลขบัตรประจำตัวประชาชน / รหัส G ของบิดา/มารดา/ผู้ปกครอง ต้องไม่ซ้ำกับเลขประจำตัวของนักเรียน');
     return;
   }
 
@@ -1514,12 +1918,18 @@ async function submitApplicationForm(event) {
     guardianIncome: document.getElementById('f-guardianIncome').value,
     guardianPhone: normalizePhoneStr(document.getElementById('f-guardianPhone').value),
     guardianBlood: document.getElementById('f-guardianBlood').value,
+    photoUrl: state.photoRemoved ? '' : (state.photoUrl || ''),
+    photoBase64: state.photoBase64 || '',
+    photoRemoved: !!state.photoRemoved,
     docChecklist: '',
     docOther: '',
     staffRemark: ''
   };
 
-  showLoading(true, 'กำลังบันทึกใบสมัครและสร้างเลขลำดับ...');
+  showLoading(
+    true,
+    state.photoBase64 ? 'กำลังบันทึกใบสมัครและอัปโหลดรูปถ่าย...' : 'กำลังบันทึกใบสมัครและสร้างเลขลำดับ...'
+  );
   try {
     const res = await fetch(SCRIPT_URL, {
       method: 'POST',
@@ -1539,10 +1949,21 @@ async function submitApplicationForm(event) {
       if (draftKey) localStorage.removeItem(draftKey);
       document.getElementById('draft-restored-banner').classList.add('hidden');
 
-      const savedRec = normalizeRecordPhones(json.record);
+      const savedRec = normalizeRecordPhones(json.record || {});
+      let alertMsg = `บันทึกข้อมูลเรียบร้อยแล้ว! ลำดับกรอกใบสมัครของคุณคือหมายเลข ${json.appNo}`;
+
+      if (state.photoBase64 && !state.photoRemoved && !savedRec.photoUrl) {
+        savedRec.photoUrl = state.photoBase64;
+        const reason = json.photoError ? `\n(${json.photoError})` : '';
+        alertMsg += `\n\nหมายเหตุ: ระบบยังไม่ได้บันทึกรูปถ่ายลงเซิร์ฟเวอร์ แต่จะแสดงรูปในตัวอย่างเอกสารรอบนี้ให้ทันที (หากกลับมาพิมพ์ใหม่ กรุณาตรวจสอบอีกครั้ง หรือใช้รูปถ่ายจริงติดใบสมัคร)${reason}`;
+      } else if (savedRec.photoUrl) {
+        state.photoUrl = savedRec.photoUrl;
+        state.photoBase64 = '';
+      }
+
       state.existingRecord = savedRec;
       state.currentRecordForPrint = savedRec;
-      alert(`บันทึกข้อมูลเรียบร้อยแล้ว! ลำดับกรอกใบสมัครของคุณคือหมายเลข ${json.appNo}`);
+      alert(alertMsg);
       openPrintPreview('application');
     } else {
       alert(json.message || 'บันทึกข้อมูลไม่สำเร็จ');
