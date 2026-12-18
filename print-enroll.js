@@ -3,18 +3,24 @@
  * โรงเรียนภัทรญาณวิทยา (ตรงตามแบบฟอร์มต้นฉบับทุกหน้า)
  */
 
+function eEscape(val) {
+  return String(val === undefined || val === null ? '' : val)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function eDot(val, minWidthPx = 60, alignLeft = false) {
-  const text = (val !== undefined && val !== null && String(val).trim() !== '')
-    ? String(val).trim()
-    : '&nbsp;';
+  const raw = (val !== undefined && val !== null) ? String(val).trim() : '';
+  const text = raw !== '' ? eEscape(raw) : '&nbsp;';
   return `<span class="dotted-val ${alignLeft ? 'left' : ''}" style="min-width:${minWidthPx}px;">${text}</span>`;
 }
 
 function eFlexDot(val, alignLeft = false, flexGrow = 1) {
-  const text = (val !== undefined && val !== null && String(val).trim() !== '')
-    ? String(val).trim()
-    : '&nbsp;';
-  return `<span style="flex:${flexGrow}; border-bottom:1px dotted #000; padding:0 4px; text-align:${alignLeft ? 'left' : 'center'}; line-height:1.25; font-weight:500; min-width:24px; white-space:nowrap;">${text}</span>`;
+  const raw = (val !== undefined && val !== null) ? String(val).trim() : '';
+  const text = raw !== '' ? eEscape(raw) : '&nbsp;';
+  return `<span style="flex:${flexGrow}; min-width:24px; border-bottom:1px dotted #000; padding:0 4px; text-align:${alignLeft ? 'left' : 'center'}; line-height:1.25; font-weight:500; white-space:nowrap;">${text}</span>`;
 }
 
 function eChk(checked) {
@@ -26,10 +32,18 @@ function eRadio(checked) {
 }
 
 function eIdBoxes(idStr) {
-  const digits = String(idStr || '').replace(/[^0-9]/g, '').padEnd(13, ' ').slice(0, 13).split('');
+  const chars = String(idStr || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase().padEnd(13, ' ').slice(0, 13).split('');
   return `<span style="display:inline-flex; align-items:center; vertical-align:middle;">${
-    digits.map(d => `<span style="display:inline-flex; align-items:center; justify-content:center; width:16px; height:18px; border:1px solid #000; margin-right:-1px; font-size:11.5px; font-weight:600;">${d === ' ' ? '&nbsp;' : d}</span>`).join('')
+    chars.map(d => `<span style="display:inline-flex; align-items:center; justify-content:center; width:16px; height:18px; border:1px solid #000; margin-right:-1px; font-size:11.5px; font-weight:600;">${d === ' ' ? '&nbsp;' : eEscape(d)}</span>`).join('')
   }</span>`;
+}
+
+function eFormatId(id) {
+  const clean = String(id || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+  if (clean.length === 13 && /^[0-9G]\d{12}$/.test(clean)) {
+    return `${clean[0]}-${clean.slice(1, 5)}-${clean.slice(5, 10)}-${clean.slice(10, 12)}-${clean[12]}`;
+  }
+  return clean;
 }
 
 function ePhone(p) {
@@ -40,19 +54,97 @@ function ePhone(p) {
   return digits;
 }
 
+function eFormatMoney(val, fallback = '0') {
+  if (val === undefined || val === null) return fallback;
+  const raw = String(val).replace(/,/g, '').trim();
+  if (raw === '') return fallback;
+  const num = Number(raw);
+  return isNaN(num) ? raw : num.toLocaleString('th-TH');
+}
+
 function eThaiDate(isoDate) {
   if (!isoDate) return '';
-  const parts = String(isoDate).split('-');
-  if (parts.length !== 3) return isoDate;
   const months = [
     'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
     'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
   ];
-  const y = parseInt(parts[0], 10);
-  const m = parseInt(parts[1], 10);
-  const d = parseInt(parts[2], 10);
-  const thaiYear = y < 2400 ? y + 543 : y;
-  return `${d} ${months[m - 1] || ''} ${thaiYear}`;
+  const raw = String(isoDate).trim();
+
+  let match = raw.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+  if (match) {
+    const y = parseInt(match[1], 10);
+    const m = parseInt(match[2], 10);
+    const d = parseInt(match[3], 10);
+    const thaiYear = y < 2400 ? y + 543 : y;
+    return `${d} ${months[m - 1] || ''} ${thaiYear}`;
+  }
+
+  match = raw.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+  if (match) {
+    const d = parseInt(match[1], 10);
+    const m = parseInt(match[2], 10);
+    const y = parseInt(match[3], 10);
+    const thaiYear = y < 2400 ? y + 543 : y;
+    return `${d} ${months[m - 1] || ''} ${thaiYear}`;
+  }
+
+  return raw;
+}
+
+function eSplitThaiAddress(text, maxLen = 34) {
+  const clean = String(text || '').trim();
+  if (!clean) return ['', ''];
+  if (clean.length <= maxLen) return [clean, ''];
+  let cut = clean.lastIndexOf(' ', maxLen);
+  if (cut < 12) {
+    cut = clean.indexOf(' ', maxLen);
+  }
+  if (cut === -1) return [clean.slice(0, maxLen), clean.slice(maxLen).trim()];
+  return [clean.slice(0, cut).trim(), clean.slice(cut + 1).trim()];
+}
+
+function eNormalizePhotoUrl(r) {
+  if (!r) return '';
+  const rawUrl = String(r.photoUrl || '').trim();
+  const rawId = String(r.photoFileId || '').trim();
+
+  if (/^data:image\//i.test(rawUrl)) return rawUrl;
+
+  if (rawUrl) {
+    const driveMatch = rawUrl.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
+                       rawUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (driveMatch && driveMatch[1]) {
+      return `https://drive.google.com/thumbnail?id=${driveMatch[1]}&sz=w400`;
+    }
+    return rawUrl;
+  }
+
+  if (rawId) {
+    return `https://drive.google.com/thumbnail?id=${rawId}&sz=w400`;
+  }
+  return '';
+}
+
+function eBuildPhotoBox(r) {
+  const photoUrl = eNormalizePhotoUrl(r);
+  const baseStyle = 'border:1px solid #000; width:25mm; height:32mm; display:flex; align-items:center; justify-content:center; text-align:center; font-size:10.5px; line-height:1.25; overflow:hidden; background:#fff; flex-shrink:0;';
+
+  if (!photoUrl) {
+    return `<div style="${baseStyle}">ติดรูปถ่าย<br/>ชุดนักเรียน<br/>ขนาด 1.5 นิ้ว</div>`;
+  }
+
+  return `
+    <div style="${baseStyle}">
+      <img
+        src="${eEscape(photoUrl)}"
+        alt="รูปถ่ายผู้สมัคร"
+        referrerpolicy="no-referrer"
+        style="width:100%; height:100%; object-fit:cover; object-position:center top; display:block;"
+        onerror="this.style.display='none'; if(this.nextElementSibling){this.nextElementSibling.style.display='flex';}"
+      />
+      <span style="display:none; width:100%; height:100%; align-items:center; justify-content:center; text-align:center;">ติดรูปถ่าย<br/>ชุดนักเรียน<br/>ขนาด 1.5 นิ้ว</span>
+    </div>
+  `;
 }
 
 function renderEnrollmentSetHTML(r) {
@@ -73,16 +165,17 @@ function renderEnrollmentSetHTML(r) {
   const hasStatus = (label) => statusStr.includes(label);
   const isOtherGuardian = r.guardianRel && r.guardianRel !== 'บิดา' && r.guardianRel !== 'มารดา';
 
+  const stripPrefix = (val, re) => String(val || '').replace(re, '').trim();
   const curAddrParts = [];
-  if (r.curHouseNo) curAddrParts.push(`บ้านเลขที่ ${r.curHouseNo}`);
-  if (r.curMoo) curAddrParts.push(`หมู่ที่ ${r.curMoo}`);
-  if (r.curSoi && r.curSoi !== '-') curAddrParts.push(`ซอย ${r.curSoi}`);
-  if (r.curRoad && r.curRoad !== '-') curAddrParts.push(`ถนน ${r.curRoad}`);
-  if (r.curSubDistrict) curAddrParts.push(`ต.${r.curSubDistrict}`);
-  if (r.curDistrict) curAddrParts.push(`อ.${r.curDistrict}`);
-  if (r.curProvince) curAddrParts.push(`จ.${r.curProvince}`);
-  if (r.curZipcode) curAddrParts.push(r.curZipcode);
-  const curAddrFull = curAddrParts.join(' ');
+  if (r.curHouseNo) curAddrParts.push(`บ้านเลขที่ ${String(r.curHouseNo).trim()}`);
+  if (r.curMoo && String(r.curMoo).trim() !== '-') curAddrParts.push(`หมู่ที่ ${stripPrefix(r.curMoo, /^หมู่ที่\s*|^ม\.\s*/)}`);
+  if (r.curSoi && String(r.curSoi).trim() !== '-') curAddrParts.push(`ซอย ${stripPrefix(r.curSoi, /^ซอย\s*|^ซ\.\s*/)}`);
+  if (r.curRoad && String(r.curRoad).trim() !== '-') curAddrParts.push(`ถนน ${stripPrefix(r.curRoad, /^ถนน\s*|^ถ\.\s*/)}`);
+  if (r.curSubDistrict) curAddrParts.push(`ต.${stripPrefix(r.curSubDistrict, /^ตำบล\s*|^ต\.\s*/)}`);
+  if (r.curDistrict) curAddrParts.push(`อ.${stripPrefix(r.curDistrict, /^อำเภอ\s*|^อ\.\s*/)}`);
+  if (r.curProvince) curAddrParts.push(`จ.${stripPrefix(r.curProvince, /^จังหวัด\s*|^จ\.\s*/)}`);
+  if (r.curZipcode) curAddrParts.push(String(r.curZipcode).trim());
+  const [curAddrLine1, curAddrLine2] = eSplitThaiAddress(curAddrParts.join(' '), 34);
 
   // ================= แผ่นที่ 1: ใบปะหน้าเอกสารประกอบการมอบตัวนักเรียน =================
   const page1 = `
@@ -117,13 +210,13 @@ function renderEnrollmentSetHTML(r) {
         <div style="font-weight:700; text-decoration:underline; margin-bottom:6px;">หมายเหตุ</div>
         <div style="padding-left:14px;">
           <div style="margin-bottom:6px;">
-            1. ขอให้ผู้ปกครองกรอกข้อมูลลงในเอกสารสรุปการมอบตัว ปีการศึกษา 2570 โรงเรียนภัทรญาณวิทยา ติดรูปถ่ายของนักเรียน (ชุดนักเรียน) ขนาด 1.5 นิ้ว พร้อมทั้งลงชื่อผู้ปกครองให้เรียบร้อย
+1. ขอให้ผู้ปกครองกรอกข้อมูลลงในเอกสารสรุปการมอบตัว ปีการศึกษา 2570 โรงเรียนภัทรญาณวิทยา ติดรูปถ่ายของนักเรียน (ชุดนักเรียน) ขนาด 1.5 นิ้ว พร้อมทั้งลงชื่อผู้ปกครองให้เรียบร้อย
           </div>
           <div style="margin-bottom:6px;">
-            2. ขอให้ผู้ปกครองกรอกข้อมูลลงในใบมอบตัวนักเรียน ปีการศึกษา 2570 โรงเรียนภัทรญาณวิทยา ให้ถูกต้องและครบถ้วน พร้อมทั้งให้ผู้ปกครองและนักเรียนลงชื่อให้เรียบร้อย
+2. ขอให้ผู้ปกครองกรอกข้อมูลลงในใบมอบตัวนักเรียน ปีการศึกษา 2570 โรงเรียนภัทรญาณวิทยา ให้ถูกต้องและครบถ้วน พร้อมทั้งให้ผู้ปกครองและนักเรียนลงชื่อให้เรียบร้อย
           </div>
           <div>
-            3. ขอให้ผู้ปกครองจัดเรียงเอกสารประกอบการมอบตัวตามหมายเลขข้างต้น โดยเอกสารที่เป็นฉบับสำเนาทุกฉบับ ให้ผู้ปกครองลงชื่อรับรองสำเนาถูกต้องทุกฉบับและขอให้นำเอกสารฉบับจริงมาให้ตรวจสอบด้วย
+3. ขอให้ผู้ปกครองจัดเรียงเอกสารประกอบการมอบตัวตามหมายเลขข้างต้น โดยเอกสารที่เป็นฉบับสำเนาทุกฉบับ ให้ผู้ปกครองลงชื่อรับรองสำเนาถูกต้องทุกฉบับและขอให้นำเอกสารฉบับจริงมาให้ตรวจสอบด้วย
           </div>
         </div>
       </div>
@@ -164,7 +257,7 @@ function renderEnrollmentSetHTML(r) {
         <img
           src="logo.png"
           onerror="this.onerror=null; this.src='73100365_0_20240908-152549.jpeg';"
-          style="width:54px; height:54px; object-fit:contain; shrink:0;"
+          style="width:54px; height:54px; object-fit:contain; flex-shrink:0;"
         />
         <div style="text-align:center; flex:1; padding-top:2px;">
           <div style="font-size:15.5px; font-weight:700;">เอกสารสรุปการมอบตัว ปีการศึกษา 2570</div>
@@ -173,9 +266,7 @@ function renderEnrollmentSetHTML(r) {
             ${eChk(!isM4)} ม.ต้น &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ${eChk(isM4)} ม.ปลาย
           </div>
         </div>
-        <div style="border:1px solid #000; width:25mm; height:32mm; display:flex; align-items:center; justify-content:center; text-align:center; font-size:10.5px; line-height:1.25; shrink:0;">
-          ติดรูปถ่าย<br/>ชุดนักเรียน<br/>ขนาด 1.5 นิ้ว
-        </div>
+        ${eBuildPhotoBox(r)}
       </div>
 
       <!-- ข้อมูลนักเรียน -->
@@ -207,13 +298,13 @@ function renderEnrollmentSetHTML(r) {
             </div>
 
             <div style="margin-top:6px; font-size:11px; line-height:1.35;">
-              - เอกสารทุกฉบับให้ผู้ปกครอง<span style="text-decoration:underline;">ลงชื่อรับรองสำเนาถูกต้อง</span> ลงในฉบับถ่ายเอกสารพร้อมทั้งนำเอกสารต้นฉบับ (ตัวจริง) มาให้ตรวจสอบด้วย
+- เอกสารทุกฉบับให้ผู้ปกครอง<span style="text-decoration:underline;">ลงชื่อรับรองสำเนาถูกต้อง</span> ลงในฉบับถ่ายเอกสารพร้อมทั้งนำเอกสารต้นฉบับ (ตัวจริง) มาให้ตรวจสอบด้วย
             </div>
 
             <div style="display:flex; justify-content:flex-end; margin-top:14px; margin-bottom:8px; padding-right:8px;">
               <div style="text-align:center;">
                 <div>ลงชื่อ ............................................................</div>
-                <div>(${guardianFullName || '............................................................'})</div>
+                <div>(${eEscape(guardianFullName) || '............................................................'})</div>
                 <div>ลงชื่อผู้ปกครอง</div>
               </div>
             </div>
@@ -295,8 +386,8 @@ function renderEnrollmentSetHTML(r) {
   // ================= แผ่นที่ 3: ใบมอบตัวนักเรียน ปีการศึกษา 2570 (หน้า 1/2 - กรอบมน + 2 คอลัมน์) =================
   const row2Col = (leftHtml, rightHtml) => `
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:baseline;">
-      <div style="display:flex; align-items:baseline; gap:4px; overflow:hidden;">${leftHtml}</div>
-      <div style="display:flex; align-items:baseline; gap:4px; overflow:hidden;">${rightHtml}</div>
+      <div style="display:flex; align-items:baseline; gap:4px; overflow:hidden; min-width:0;">${leftHtml}</div>
+      <div style="display:flex; align-items:baseline; gap:4px; overflow:hidden; min-width:0;">${rightHtml}</div>
     </div>
   `;
 
@@ -307,7 +398,7 @@ function renderEnrollmentSetHTML(r) {
         <img
           src="logo.png"
           onerror="this.onerror=null; this.src='73100365_0_20240908-152549.jpeg';"
-          style="width:62px; height:62px; object-fit:contain; shrink:0;"
+          style="width:62px; height:62px; object-fit:contain; flex-shrink:0;"
         />
         <div style="flex:1; line-height:1.45;">
           <div style="font-size:16px; font-weight:700;">ใบมอบตัวนักเรียน ปีการศึกษา 2570 โรงเรียนภัทรญาณวิทยา</div>
@@ -449,8 +540,8 @@ function renderEnrollmentSetHTML(r) {
         )}
 
         ${row2Col(
-          `<span style="white-space:nowrap;">ที่อยู่ปัจจุบันที่สามารถติดต่อได้สะดวก</span>${eFlexDot(curAddrFull.slice(0, 32), true)}`,
-          `${eFlexDot(curAddrFull.slice(32), true)}`
+          `<span style="white-space:nowrap;">ที่อยู่ปัจจุบันที่สามารถติดต่อได้สะดวก</span>${eFlexDot(curAddrLine1, true)}`,
+          `${eFlexDot(curAddrLine2, true)}`
         )}
 
         ${row2Col(
@@ -482,7 +573,7 @@ function renderEnrollmentSetHTML(r) {
           <span style="white-space:nowrap;">สถานที่ทำงาน</span>
           ${eFlexDot(r.fatherWorkplace || '-', true, 1)}
           <span style="white-space:nowrap;">รายได้เดือนละ</span>
-          ${eDot(r.fatherIncome ? Number(r.fatherIncome).toLocaleString() : '0', 80)}
+          ${eDot(eFormatMoney(r.fatherIncome, '0'), 80)}
           <span style="white-space:nowrap;">บาท</span>
           <span style="white-space:nowrap;">หมู่เลือด</span>
           ${eDot(r.fatherBlood || '-', 50)}
@@ -491,7 +582,7 @@ function renderEnrollmentSetHTML(r) {
           <span style="white-space:nowrap;">เบอร์โทรศัพท์มือถือหรือโทรศัพท์บ้าน</span>
           ${eFlexDot(ePhone(r.fatherPhone) || '-', false, 1)}
           <span style="white-space:nowrap;">เลขประจำตัวประชาชน (13 หลัก)</span>
-          ${eFlexDot(r.fatherIdCard || '-', false, 1.15)}
+          ${eFlexDot(eFormatId(r.fatherIdCard) || '-', false, 1.15)}
         `)}
       </div>
 
@@ -507,7 +598,7 @@ function renderEnrollmentSetHTML(r) {
           <span style="white-space:nowrap;">สถานที่ทำงาน</span>
           ${eFlexDot(r.motherWorkplace || '-', true, 1)}
           <span style="white-space:nowrap;">รายได้เดือนละ</span>
-          ${eDot(r.motherIncome ? Number(r.motherIncome).toLocaleString() : '0', 80)}
+          ${eDot(eFormatMoney(r.motherIncome, '0'), 80)}
           <span style="white-space:nowrap;">บาท</span>
           <span style="white-space:nowrap;">หมู่เลือด</span>
           ${eDot(r.motherBlood || '-', 50)}
@@ -516,13 +607,13 @@ function renderEnrollmentSetHTML(r) {
           <span style="white-space:nowrap;">เบอร์โทรศัพท์มือถือหรือโทรศัพท์บ้าน</span>
           ${eFlexDot(ePhone(r.motherPhone) || '-', false, 1)}
           <span style="white-space:nowrap;">เลขประจำตัวประชาชน (13 หลัก)</span>
-          ${eFlexDot(r.motherIdCard || '-', false, 1.15)}
+          ${eFlexDot(eFormatId(r.motherIdCard) || '-', false, 1.15)}
         `)}
       </div>
 
       ${flexLine(`
         <span style="white-space:nowrap;">รายได้รวมของบิดา – มารดา</span>
-        ${eDot(r.parentsTotalIncome ? Number(r.parentsTotalIncome).toLocaleString() : '0', 120)}
+        ${eDot(eFormatMoney(r.parentsTotalIncome, '0'), 120)}
         <span style="white-space:nowrap;">บาท/เดือน</span>
       `, 'margin-top:6px;')}
 
@@ -539,7 +630,7 @@ function renderEnrollmentSetHTML(r) {
           <span style="white-space:nowrap;">เกี่ยวข้องกับนักเรียนเป็น</span>
           ${eFlexDot(isOtherGuardian ? r.guardianRel : '', false, 1)}
           <span style="white-space:nowrap;">รายได้เดือนละ</span>
-          ${eDot(isOtherGuardian && r.guardianIncome ? Number(r.guardianIncome).toLocaleString() : '', 80)}
+          ${eDot(isOtherGuardian ? eFormatMoney(r.guardianIncome, '') : '', 80)}
           <span style="white-space:nowrap;">บาท</span>
           <span style="white-space:nowrap;">หมู่เลือด</span>
           ${eDot(isOtherGuardian ? r.guardianBlood : '', 50)}
@@ -548,7 +639,7 @@ function renderEnrollmentSetHTML(r) {
           <span style="white-space:nowrap;">เบอร์โทรศัพท์มือถือหรือโทรศัพท์บ้าน</span>
           ${eFlexDot(isOtherGuardian ? ePhone(r.guardianPhone) : '', false, 1)}
           <span style="white-space:nowrap;">เลขประจำตัวประชาชน (13 หลัก)</span>
-          ${eFlexDot(isOtherGuardian ? r.guardianIdCard : '', false, 1.15)}
+          ${eFlexDot(isOtherGuardian ? eFormatId(r.guardianIdCard) : '', false, 1.15)}
         `)}
       </div>
 
@@ -585,12 +676,12 @@ function renderEnrollmentSetHTML(r) {
       <div style="margin-top:18px; margin-left:34%; display:flex; flex-direction:column; gap:18px; line-height:1.5;">
         <div>
           <div>ลงชื่อ............................................................ผู้ปกครองนักเรียน</div>
-          <div style="width:235px; text-align:center; padding-left:24px;">(${guardianFullName || '......................................................'})</div>
+          <div style="width:235px; text-align:center; padding-left:24px;">(${eEscape(guardianFullName) || '......................................................'})</div>
         </div>
 
         <div>
           <div>ลงชื่อ............................................................นักเรียนใหม่โรงเรียนภัทรญาณวิทยา</div>
-          <div style="width:235px; text-align:center; padding-left:24px;">(${fullName || '......................................................'})</div>
+          <div style="width:235px; text-align:center; padding-left:24px;">(${eEscape(fullName) || '......................................................'})</div>
         </div>
 
         <div>
