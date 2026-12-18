@@ -9,10 +9,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    body {
+    html, body {
       font-family: 'Sarabun', sans-serif;
       background-color: #f8fafc;
       color: #1e293b;
+      overflow-x: hidden;
+      max-width: 100%;
     }
     .field-label {
       display: block;
@@ -25,12 +27,17 @@
       color: #dc2626;
       font-weight: 700;
     }
+    #admission-form .grid > * {
+      min-width: 0;
+    }
     #admission-form input[type="text"],
     #admission-form input[type="number"],
     #admission-form input[type="tel"],
     #admission-form select,
     #admission-form textarea {
       width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
       border: 1px solid #cbd5e1;
       border-radius: 0.625rem;
       padding: 0.5rem 0.75rem;
@@ -75,12 +82,38 @@
       background-color: #fef2f2 !important;
     }
     .a4-scale-outer {
-      margin: 0 auto 1rem auto;
+      margin: 0 auto 16px auto;
       position: relative;
       overflow: hidden;
     }
     .a4-scale-inner {
       transform-origin: top left;
+    }
+    /* ===== Responsive มือถือ / แท็บเล็ต ===== */
+    @media (max-width: 768px) {
+      .menu-btn,
+      #admission-form button[type="submit"],
+      #btn-edit-existing,
+      #btn-toggle-print-zoom,
+      button[onclick*="copyRegToCurrentAddress"],
+      button[onclick*="copyParentToGuardian"],
+      button[onclick*="openHouseCodeGuideModal"],
+      button[onclick*="openPlanCriteriaModal"] {
+        min-height: 44px;
+        font-size: 0.95rem;
+      }
+      #admission-form input,
+      #admission-form select,
+      #admission-form textarea,
+      #gate-id-input {
+        font-size: 16px !important;
+      }
+      #a4-render-target {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-left: 8px;
+        padding-right: 8px;
+      }
     }
     /* ===== A4 Document & Print Styles ===== */
     @page {
