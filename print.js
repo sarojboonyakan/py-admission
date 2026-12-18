@@ -1,6 +1,7 @@
 /**
  * ระบบสั่งพิมพ์เอกสารขนาด A4 (ใบสมัครทั่วไป/เงื่อนไขพิเศษ, บัตรประจำตัวสอบ, เอกสารมอบตัว 3 แผ่น)
  * โรงเรียนภัทรญาณวิทยา ปีการศึกษา 2570
+ * อัปเดต: รองรับรหัส G, แสดงรูปถ่ายผู้สมัคร (pPhotoBox), ย่อ/ขยายพรีวิว A4 พอดีจอมือถือ, ป้องกันอักขระ HTML เพี้ยน
  */
 
 function openPrintPreview(docType) {
@@ -13,9 +14,10 @@ function openPrintPreview(docType) {
   const target = document.getElementById('a4-render-target');
   if (!target) return;
 
+  const round = r.round || (state.selectedMenu && state.selectedMenu.key) || '';
   let html = '';
   if (docType === 'application') {
-    const isQuota = r.round === 'M4_Quota' || (state.selectedMenu && state.selectedMenu.key === 'M4_Quota');
+    const isQuota = round === 'M4_Quota';
     if (isQuota && typeof renderM4QuotaApplicationHTML === 'function') {
       html = renderM4QuotaApplicationHTML(r);
     } else {
@@ -27,13 +29,42 @@ function openPrintPreview(docType) {
     html = renderEnrollmentSetHTML(r);
   }
 
+  const btnMap = {
+    application: 'btn-preview-app',
+    examCard: 'btn-preview-card',
+    enrollment: 'btn-preview-enroll'
+  };
+  Object.keys(btnMap).forEach(k => {
+    const btn = document.getElementById(btnMap[k]);
+    if (!btn) return;
+    if (k === docType) {
+      btn.classList.add('ring-2', 'ring-white', 'ring-offset-1', 'ring-offset-slate-900');
+    } else {
+      btn.classList.remove('ring-2', 'ring-white', 'ring-offset-1', 'ring-offset-slate-900');
+    }
+  });
+
+  if (typeof resetPrintPreviewZoom === 'function') {
+    resetPrintPreviewZoom();
+  }
+
   target.innerHTML = html;
   document.getElementById('main-app').classList.add('hidden');
   document.getElementById('print-wrapper').classList.remove('hidden');
+
+  if (typeof applyPrintPreviewScale === 'function') {
+    applyPrintPreviewScale();
+    requestAnimationFrame(() => applyPrintPreviewScale());
+    setTimeout(() => applyPrintPreviewScale(), 180);
+  }
+
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function closePrintPreview() {
+  if (typeof resetPrintPreviewZoom === 'function') {
+    resetPrintPreviewZoom();
+  }
   document.getElementById('print-wrapper').classList.add('hidden');
   document.getElementById('main-app').classList.remove('hidden');
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -41,10 +72,18 @@ function closePrintPreview() {
 
 // ================= ฟังก์ชันช่วยจัดรูปแบบเอกสาร =================
 
+function pEsc(val) {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function pDot(val, minWidthPx = 85, alignLeft = false) {
-  const text = (val !== undefined && val !== null && String(val).trim() !== '')
-    ? String(val).trim()
-    : '&nbsp;';
+  const raw = (val !== undefined && val !== null) ? String(val).trim() : '';
+  const text = raw !== '' ? pEsc(raw) : '&nbsp;';
   return `<span class="dotted-val ${alignLeft ? 'left' : ''}" style="min-width:${minWidthPx}px;">${text}</span>`;
 }
 
@@ -60,18 +99,36 @@ function pPhone(p) {
   return digits;
 }
 
-function pFormatId(id) {
-  const clean = String(id || '').replace(/[^0-9A-Za-z]/g, '');
-  if (clean.length === 13 && /^\d+$/.test(clean)) {
-    return `${clean[0]}-${clean.slice(1, 5)}-${clean.slice(5, 10)}-${clean.slice(10, 12)}-${clean[12]}`;
+function pMoney(val) {
+  const num = Number(String(val ?? '').replace(/,/g, '').trim());
+  if (!isFinite(num) || num === 0) return '0';
+  return num.toLocaleString('th-TH');
+}
+
+function pFormatId(id, idType = '') {
+  const raw = String(id || '').trim();
+  if (!raw) return '';
+  if (idType === 'PASSPORT') return raw;
+
+  const upper = raw.toUpperCase().replace(/[^0-9A-Z]/g, '');
+  if (/^G\d{12}$/.test(upper)) {
+    return upper;
   }
-  return clean;
+  if (/^\d{10,12}$/.test(upper)) {
+    const padded = upper.padStart(13, '0');
+    return `${padded[0]}-${padded.slice(1, 5)}-${padded.slice(5, 10)}-${padded.slice(10, 12)}-${padded[12]}`;
+  }
+  if (upper.length === 13 && /^\d+$/.test(upper)) {
+    return `${upper[0]}-${upper.slice(1, 5)}-${upper.slice(5, 10)}-${upper.slice(10, 12)}-${upper[12]}`;
+  }
+  return raw;
 }
 
 function pThaiDate(isoDate) {
   if (!isoDate) return '';
-  const parts = String(isoDate).split('-');
-  if (parts.length !== 3) return isoDate;
+  const datePart = String(isoDate).trim().split('T')[0];
+  const parts = datePart.split('-');
+  if (parts.length !== 3) return String(isoDate).trim();
   const months = [
     'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
     'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
@@ -79,27 +136,70 @@ function pThaiDate(isoDate) {
   const y = parseInt(parts[0], 10);
   const m = parseInt(parts[1], 10);
   const d = parseInt(parts[2], 10);
+  if (isNaN(y) || isNaN(m) || isNaN(d) || m < 1 || m > 12) return String(isoDate).trim();
   const thaiYear = y < 2400 ? y + 543 : y;
   return `${d} ${months[m - 1] || ''} ${thaiYear}`;
 }
 
+function pResolvePhotoSrc(url) {
+  if (typeof resolvePhotoDisplayUrl === 'function') {
+    return resolvePhotoDisplayUrl(url);
+  }
+  const raw = String(url || '').trim();
+  if (!raw) return '';
+  if (raw.startsWith('data:image/')) return raw;
+  const m1 = raw.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (m1) return `https://drive.google.com/thumbnail?id=${m1[1]}&sz=w600`;
+  const m2 = raw.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (m2 && raw.includes('drive.google.com')) {
+    return `https://drive.google.com/thumbnail?id=${m2[1]}&sz=w600`;
+  }
+  return raw;
+}
+
+function pPhotoBox(r, widthMm = 25, heightMm = 32, fallbackHtml = 'ติดรูปถ่าย<br/>1.5 นิ้ว<br/>(ไม่เกิน 6 เดือน)') {
+  const src = pResolvePhotoSrc(r && r.photoUrl);
+  const isSafeUrl = src && (src.startsWith('data:image/') || src.startsWith('https://') || src.startsWith('http://'));
+  const boxStyle = `width:${widthMm}mm; height:${heightMm}mm; border:1px solid #000; display:flex; align-items:center; justify-content:center; text-align:center; font-size:10.5px; line-height:1.22; flex-shrink:0; overflow:hidden; background:#fff; box-sizing:border-box;`;
+
+  if (isSafeUrl) {
+    return `
+      <div style="${boxStyle}">
+        <img
+          src="${pEsc(src)}"
+          alt="รูปถ่ายผู้สมัคร"
+          referrerpolicy="no-referrer"
+          style="width:100%; height:100%; object-fit:cover; object-position:top center; display:block;"
+          onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';"
+        />
+        <div style="display:none; width:100%; height:100%; align-items:center; justify-content:center; text-align:center; padding:2px; font-size:10.5px; line-height:1.22;">
+          ${fallbackHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  return `<div style="${boxStyle}">${fallbackHtml}</div>`;
+}
+
 function getLevelLabel(r) {
-  const round = r.round || (state.selectedMenu && state.selectedMenu.key) || '';
+  const round = (r && r.round) || (state.selectedMenu && state.selectedMenu.key) || '';
   return round.startsWith('M4') ? 'มัธยมศึกษาปีที่ 4' : 'มัธยมศึกษาปีที่ 1';
 }
 
 function getRoundDisplayTitle(r) {
-  const round = r.round || (state.selectedMenu && state.selectedMenu.key) || '';
-  const subType = r.subType || (state.selectedMenu && state.selectedMenu.subType) || '';
+  const round = (r && r.round) || (state.selectedMenu && state.selectedMenu.key) || '';
+  const subType = (r && r.subType) || (state.selectedMenu && state.selectedMenu.subType) || '';
   if (round === 'M4_Quota') return 'ระดับชั้นมัธยมศึกษาปีที่ 4 (รอบโควตา นักเรียน ม.3 เดิม)';
-  if (round === 'M4_General') return `ระดับชั้นมัธยมศึกษาปีที่ 4 (ประเภท${subType || 'ทั่วไป'})`;
-  return `ระดับชั้นมัธยมศึกษาปีที่ 1 (ประเภท${subType || 'ทั่วไป'})`;
+  if (round === 'M4_General') return `ระดับชั้นมัธยมศึกษาปีที่ 4 (ประเภท${pEsc(subType || 'ทั่วไป')})`;
+  return `ระดับชั้นมัธยมศึกษาปีที่ 1 (ประเภท${pEsc(subType || 'ทั่วไป')})`;
 }
 
 // ================= 1. ใบสมัคร ม.1 และ ม.4 (ทั่วไป / เงื่อนไขพิเศษ) =================
 
 function renderGeneralApplicationHTML(r) {
-  const isM4 = (r.round || '').startsWith('M4');
+  const round = r.round || (state.selectedMenu && state.selectedMenu.key) || '';
+  const isM4 = round.startsWith('M4');
   const isSpecial = r.subType === 'เงื่อนไขพิเศษ';
   const fullName = `${r.prefix || ''}${r.firstName || ''} ${r.lastName || ''}`.trim();
   const fatherFullName = `${r.fatherPrefix || ''}${r.fatherFirstName || ''} ${r.fatherLastName || ''}`.trim();
@@ -120,11 +220,11 @@ function renderGeneralApplicationHTML(r) {
         <table class="a4-table" style="width:auto; font-size:11.5px;">
           <tr>
             <td style="padding:2px 8px; background:#f8fafc;"><strong>เลขประจำตัวผู้สมัคร (จนท.)</strong></td>
-            <td style="padding:2px 10px; min-width:90px; text-align:center; font-weight:bold;">${r.officialNo || '&nbsp;'}</td>
+            <td style="padding:2px 10px; min-width:90px; text-align:center; font-weight:bold;">${r.officialNo ? pEsc(r.officialNo) : '&nbsp;'}</td>
           </tr>
           <tr>
             <td style="padding:2px 8px; background:#f8fafc;"><strong>ห้องสอบ / เลขที่นั่งสอบ</strong></td>
-            <td style="padding:2px 10px; text-align:center;">${r.examRoom ? `${r.examRoom} / ${r.examSeatNo || '-'}` : '&nbsp;'}</td>
+            <td style="padding:2px 10px; text-align:center;">${r.examRoom ? `${pEsc(r.examRoom)} / ${pEsc(r.examSeatNo || '-')}` : '&nbsp;'}</td>
           </tr>
         </table>
       </div>
@@ -133,16 +233,14 @@ function renderGeneralApplicationHTML(r) {
         <img
           src="logo.png"
           onerror="this.onerror=null; this.src='73100365_0_20240908-152549.jpeg';"
-          style="width:60px; height:60px; object-fit:contain;"
+          style="width:60px; height:60px; object-fit:contain; flex-shrink:0;"
         />
         <div style="text-align:center; flex:1;">
           <div style="font-size:15.5px; font-weight:700;">ใบสมัครเข้าศึกษาต่อ${getRoundDisplayTitle(r)}</div>
           <div style="font-size:14px; font-weight:700;">โรงเรียนภัทรญาณวิทยา อำเภอนครชัยศรี จังหวัดนครปฐม</div>
           <div style="font-size:12.5px; font-weight:600;">สำนักงานเขตพื้นที่การศึกษามัธยมศึกษานครปฐม ประจำปีการศึกษา 2570</div>
         </div>
-        <div style="width:25mm; height:32mm; border:1px solid #000; display:flex; align-items:center; justify-content:center; text-align:center; font-size:10.5px; line-height:1.2;">
-          ติดรูปถ่าย<br/>1.5 นิ้ว<br/>(ไม่เกิน 6 เดือน)
-        </div>
+        ${pPhotoBox(r, 25, 32, 'ติดรูปถ่าย<br/>1.5 นิ้ว<br/>(ไม่เกิน 6 เดือน)')}
       </div>
 
       <div style="font-weight:700; background:#f1f5f9; border:1px solid #000; padding:2px 8px; margin-bottom:5px;">
@@ -156,9 +254,9 @@ function renderGeneralApplicationHTML(r) {
           หมู่เลือด ${pDot(r.bloodGroup || '-', 40)}
         </div>
         <div style="margin-top:3px;">
-          เลขประจำตัวประชาชน / Passport ${pDot(pFormatId(r.idNumber), 165)}
-          เกิดวันที่ ${pDot(pThaiDate(r.birthDate), 135)}
-          อายุ ${pDot(r.age, 35)} ปี
+          เลขประจำตัวประชาชน / รหัส G / Passport ${pDot(pFormatId(r.idNumber, r.idType), 165)}
+          เกิดวันที่ ${pDot(pThaiDate(r.birthDate), 130)}
+          อายุ ${pDot(r.age, 32)} ปี
         </div>
         <div style="margin-top:3px;">
           เชื้อชาติ ${pDot(r.race, 70)}
@@ -252,11 +350,11 @@ function renderGeneralApplicationHTML(r) {
         <div style="display:flex; justify-content:space-around; text-align:center; margin-top:12px;">
           <div>
             <div>ลงชื่อ .................................................... ผู้สมัคร</div>
-            <div>(${fullName})</div>
+            <div>(${pEsc(fullName)})</div>
           </div>
           <div>
             <div>ลงชื่อ .................................................... ผู้ปกครอง</div>
-            <div>(${guardianFullName})</div>
+            <div>(${pEsc(guardianFullName)})</div>
           </div>
         </div>
       </div>
@@ -282,18 +380,19 @@ function renderGeneralApplicationHTML(r) {
 // ================= 2. บัตรประจำตัวผู้เข้าสอบ (A4 แผ่นเดียว 2 ส่วน) =================
 
 function renderExamCardHTML(r) {
+  const round = r.round || (state.selectedMenu && state.selectedMenu.key) || '';
   const fullName = `${r.prefix || ''}${r.firstName || ''} ${r.lastName || ''}`.trim();
-  const cfg = (state.config && state.config[r.round]) || {};
+  const cfg = (state.config && state.config[round]) || {};
   const examDateText = cfg.examDate || 'ตามกำหนดการประกาศรับสมัคร ปีการศึกษา 2570';
 
   const cardBlock = (partLabel, noteText) => `
     <div style="border:1.5px solid #000; padding:12px 14px; position:relative;">
-      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1.5px solid #000; padding-bottom:8px; margin-bottom:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1.5px solid #000; padding-bottom:8px; margin-bottom:10px; gap:10px;">
         <div style="display:flex; align-items:center; gap:10px;">
           <img
             src="logo.png"
             onerror="this.onerror=null; this.src='73100365_0_20240908-152549.jpeg';"
-            style="width:54px; height:54px; object-fit:contain;"
+            style="width:54px; height:54px; object-fit:contain; flex-shrink:0;"
           />
           <div>
             <div style="font-size:16px; font-weight:700;">บัตรประจำตัวผู้เข้าสอบคัดเลือก ปีการศึกษา 2570</div>
@@ -301,11 +400,11 @@ function renderExamCardHTML(r) {
             <div style="font-size:12.5px; color:#be185d; font-weight:700;">${getRoundDisplayTitle(r)}</div>
           </div>
         </div>
-        <div style="text-align:right;">
+        <div style="text-align:right; flex-shrink:0;">
           <span style="display:inline-block; border:1px solid #000; padding:2px 8px; font-size:11.5px; font-weight:700; background:#f1f5f9;">
             ${partLabel}
           </span>
-          <div style="font-size:12px; margin-top:4px;">ลำดับออนไลน์: <strong>${r.appNo || '-'}</strong></div>
+          <div style="font-size:12px; margin-top:4px;">ลำดับออนไลน์: <strong>${pEsc(r.appNo || '-')}</strong></div>
         </div>
       </div>
 
@@ -320,8 +419,8 @@ function renderExamCardHTML(r) {
             <strong>ชื่อ - นามสกุล ผู้เข้าสอบ:</strong> ${pDot(fullName, 290, true)}
           </div>
           <div style="margin-top:4px;">
-            <strong>เลขประจำตัวประชาชน / Passport:</strong> ${pDot(pFormatId(r.idNumber), 175)}
-            &nbsp;&nbsp;<strong>เบอร์โทร:</strong> ${pDot(pPhone(r.phone), 110)}
+            <strong>เลขประจำตัวประชาชน / รหัส G / Passport:</strong> ${pDot(pFormatId(r.idNumber, r.idType), 160)}
+            &nbsp;&nbsp;<strong>เบอร์โทร:</strong> ${pDot(pPhone(r.phone), 105)}
           </div>
           <div style="margin-top:4px;">
             <strong>สถานศึกษาเดิม:</strong> ${pDot(r.oldSchool, 240, true)}
@@ -332,15 +431,13 @@ function renderExamCardHTML(r) {
           </div>
         </div>
 
-        <div style="width:27mm; height:34mm; border:1px solid #000; display:flex; align-items:center; justify-content:center; text-align:center; font-size:11px; line-height:1.25; shrink:0;">
-          ติดรูปถ่าย<br/>ขนาด 1.5 นิ้ว<br/>(รูปเดียวกับ<br/>ใบสมัคร)
-        </div>
+        ${pPhotoBox(r, 27, 34, 'ติดรูปถ่าย<br/>ขนาด 1.5 นิ้ว<br/>(รูปเดียวกับ<br/>ใบสมัคร)')}
       </div>
 
       <div style="display:flex; justify-content:space-around; text-align:center; margin-top:18px; font-size:12.5px;">
         <div>
           <div>ลงชื่อ ............................................................ ผู้เข้าสอบ</div>
-          <div>(${fullName})</div>
+          <div>(${pEsc(fullName)})</div>
         </div>
         <div>
           <div>ลงชื่อ ............................................................ เจ้าหน้าที่รับสมัคร</div>
@@ -386,13 +483,13 @@ function renderEnrollmentSetHTML(r) {
 
   // แผ่นที่ 1: ใบมอบตัวนักเรียน
   const enrollPage1 = `
-    <div class="a4-sheet" style="font-size:13.5px; line-height:1.52; position:relative;">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
+    <div class="a4-sheet" style="font-size:13.5px; line-height:1.52; position:relative; padding-bottom:18mm;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px; gap:8px;">
         <div style="font-size:12px;">
           <div><strong>ระดับชั้นที่มอบตัว:</strong> ${levelLabel} ปีการศึกษา 2570</div>
           <div><strong>ลำดับออนไลน์:</strong> ${pDot(r.appNo, 50)} | <strong>เลขประจำตัวผู้สมัคร:</strong> ${pDot(r.officialNo || '', 75)}</div>
         </div>
-        <div style="border:1px solid #000; padding:4px 10px; font-size:12px;">
+        <div style="border:1px solid #000; padding:4px 10px; font-size:12px; flex-shrink:0;">
           <strong>เลขประจำตัวนักเรียนใหม่ (งานทะเบียนกรอก):</strong> ..............................
         </div>
       </div>
@@ -401,16 +498,14 @@ function renderEnrollmentSetHTML(r) {
         <img
           src="logo.png"
           onerror="this.onerror=null; this.src='73100365_0_20240908-152549.jpeg';"
-          style="width:66px; height:66px; object-fit:contain;"
+          style="width:66px; height:66px; object-fit:contain; flex-shrink:0;"
         />
         <div style="text-align:center; flex:1;">
           <div style="font-size:18px; font-weight:700;">ใบมอบตัวนักเรียนเข้าศึกษาต่อ ปีการศึกษา 2570</div>
           <div style="font-size:15px; font-weight:700;">โรงเรียนภัทรญาณวิทยา อำเภอนครชัยศรี จังหวัดนครปฐม</div>
           <div style="font-size:13px;">สำนักงานเขตพื้นที่การศึกษามัธยมศึกษานครปฐม</div>
         </div>
-        <div style="width:27mm; height:34mm; border:1px solid #000; display:flex; align-items:center; justify-content:center; text-align:center; font-size:11px; line-height:1.25;">
-          ติดรูปถ่าย<br/>เครื่องแบบ<br/>ภัทรญาณวิทยา<br/>1.5 นิ้ว
-        </div>
+        ${pPhotoBox(r, 27, 34, 'ติดรูปถ่าย<br/>เครื่องแบบ<br/>ภัทรญาณวิทยา<br/>1.5 นิ้ว')}
       </div>
 
       <div style="text-align:right; margin-bottom:8px;">
@@ -425,16 +520,16 @@ function renderEnrollmentSetHTML(r) {
 
       <div style="text-indent:32px; margin-bottom:6px;">
         ข้าพเจ้า ${pDot(guardianFullName, 235, true)} อายุ ${pDot('', 35)} ปี
-        เลขประจำตัวประชาชน ${pDot(pFormatId(r.guardianIdCard) || '', 155)}
+        เลขประจำตัวประชาชน / รหัส G ${pDot(pFormatId(r.guardianIdCard) || '', 155)}
         อาชีพ ${pDot(r.guardianJob || '-', 135)}
-        รายได้/เดือน ${pDot(r.guardianIncome ? Number(r.guardianIncome).toLocaleString() : '0', 70)} บาท
+        รายได้/เดือน ${pDot(pMoney(r.guardianIncome), 70)} บาท
         โทรศัพท์ ${pDot(pPhone(r.guardianPhone), 115)}
         เกี่ยวข้องเป็น ${pDot(r.guardianRel, 75)} ของนักเรียน
       </div>
 
       <div style="text-indent:32px; margin-bottom:8px;">
         ขอมอบตัว ${pDot(fullName, 240, true)} ชื่อเล่น ${pDot(r.nickName || '-', 75)}
-        เลขประจำตัวประชาชน ${pDot(pFormatId(r.idNumber), 165)}
+        เลขประจำตัวประชาชน / รหัส G / Passport ${pDot(pFormatId(r.idNumber, r.idType), 165)}
         เกิดวันที่ ${pDot(pThaiDate(r.birthDate), 135)} อายุ ${pDot(r.age, 35)} ปี
         เชื้อชาติ ${pDot(r.race, 65)} สัญชาติ ${pDot(r.nationality, 65)} ศาสนา ${pDot(r.religion, 65)}
         หมู่เลือด ${pDot(r.bloodGroup || '-', 45)} น้ำหนัก ${pDot(r.weight || '-', 40)} กก. ส่วนสูง ${pDot(r.height || '-', 40)} ซม.
@@ -452,11 +547,11 @@ function renderEnrollmentSetHTML(r) {
       <div style="display:flex; justify-content:space-around; text-align:center; margin-top:24px;">
         <div>
           <div>ลงชื่อ ............................................................ ผู้ปกครองผู้มอบตัว</div>
-          <div style="margin-top:4px;">(${guardianFullName})</div>
+          <div style="margin-top:4px;">(${pEsc(guardianFullName)})</div>
         </div>
         <div>
           <div>ลงชื่อ ............................................................ นักเรียนผู้เข้ามอบตัว</div>
-          <div style="margin-top:4px;">(${fullName})</div>
+          <div style="margin-top:4px;">(${pEsc(fullName)})</div>
         </div>
       </div>
 
@@ -487,15 +582,15 @@ function renderEnrollmentSetHTML(r) {
 
   // แผ่นที่ 2: แบบกรอกประวัตินักเรียนรายบุคคล (ระบบ DMC / งานทะเบียน)
   const enrollPage2 = `
-    <div class="a4-sheet" style="font-size:13px; line-height:1.48; position:relative;">
-      <div style="display:flex; justify-content:space-between; border-bottom:2px solid #000; padding-bottom:6px; margin-bottom:10px;">
+    <div class="a4-sheet" style="font-size:13px; line-height:1.48; position:relative; padding-bottom:18mm;">
+      <div style="display:flex; justify-content:space-between; border-bottom:2px solid #000; padding-bottom:6px; margin-bottom:10px; gap:10px;">
         <div>
           <div style="font-size:16px; font-weight:700;">แบบบันทึกประวัตินักเรียนรายบุคคล (สำหรับระบบฐานข้อมูล DMC และงานทะเบียน)</div>
           <div style="font-size:13px;">โรงเรียนภัทรญาณวิทยา ปีการศึกษา 2570 — ระดับชั้น ${levelLabel}</div>
         </div>
-        <div style="text-align:right; font-size:12px;">
-          <div><strong>ผู้สมัคร:</strong> ${fullName}</div>
-          <div><strong>ลำดับที่:</strong> ${r.appNo || '-'}</div>
+        <div style="text-align:right; font-size:12px; flex-shrink:0;">
+          <div><strong>ผู้สมัคร:</strong> ${pEsc(fullName)}</div>
+          <div><strong>ลำดับที่:</strong> ${pEsc(r.appNo || '-')}</div>
         </div>
       </div>
 
@@ -510,7 +605,7 @@ function renderEnrollmentSetHTML(r) {
         <div style="margin-top:4px;">
           อำเภอ/เขต ${pDot(r.birthDistrict || '-', 125)}
           จังหวัด ${pDot(r.birthProvince || '-', 125)}
-          ความพิการ/ความต้องการพิเศษ: ${pChk(r.disabilityStatus === 'ไม่มี' || !r.disabilityStatus)} ไม่มี &nbsp; ${pChk(r.disabilityStatus === 'มี')} มี (${r.disabilityType || '-'})
+          ความพิการ/ความต้องการพิเศษ: ${pChk(r.disabilityStatus === 'ไม่มี' || !r.disabilityStatus)} ไม่มี &nbsp; ${pChk(r.disabilityStatus === 'มี')} มี (${r.disabilityStatus === 'มี' ? pEsc(r.disabilityType || '-') : '-'})
         </div>
         <div style="margin-top:4px;">
           ความสามารถพิเศษ ${pDot(r.specialSkill || '-', 230, true)}
@@ -545,7 +640,7 @@ function renderEnrollmentSetHTML(r) {
         </div>
         <div style="margin-top:4px;">
           <strong>ขณะเรียนพักอาศัยอยู่กับ:</strong> ${pDot(r.liveWith === 'อื่นๆ' ? (r.liveWithOther || 'อื่นๆ') : (r.liveWith || 'บิดา-มารดา'), 180)}
-          &nbsp;&nbsp;<strong>จำนวนพี่น้องร่วมบิดามารดา:</strong> พี่ชาย ${r.siblingBrothers || 0} คน, พี่สาว ${r.siblingSisters || 0} คน, น้องชาย ${r.siblingYoungerBrothers || 0} คน, น้องสาว ${r.siblingYoungerSisters || 0} คน (รวม ${r.siblingTotal || 0} คน / เรียนที่โรงเรียนนี้ ${r.siblingInSchool || 0} คน)
+          &nbsp;&nbsp;<strong>จำนวนพี่น้องร่วมบิดามารดา:</strong> พี่ชาย ${pEsc(r.siblingBrothers || 0)} คน, พี่สาว ${pEsc(r.siblingSisters || 0)} คน, น้องชาย ${pEsc(r.siblingYoungerBrothers || 0)} คน, น้องสาว ${pEsc(r.siblingYoungerSisters || 0)} คน (รวม ${pEsc(r.siblingTotal || 0)} คน / เรียนที่โรงเรียนนี้ ${pEsc(r.siblingInSchool || 0)} คน)
         </div>
       </div>
 
@@ -555,30 +650,30 @@ function renderEnrollmentSetHTML(r) {
       <div style="padding:0 4px;">
         <div>
           <strong>1. บิดา:</strong> ชื่อ-สกุล ${pDot(fatherFullName, 210, true)}
-          เลขบัตรประชาชน ${pDot(pFormatId(r.fatherIdCard) || '-', 155)}
+          เลขบัตรฯ / รหัส G ${pDot(pFormatId(r.fatherIdCard) || '-', 150)}
           หมู่เลือด ${pDot(r.fatherBlood || '-', 40)}
         </div>
         <div style="margin-top:4px;">
           อาชีพ ${pDot(r.fatherJob || '-', 140)}
           สถานที่ทำงาน ${pDot(r.fatherWorkplace || '-', 145)}
-          รายได้/เดือน ${pDot(r.fatherIncome ? Number(r.fatherIncome).toLocaleString() : '0', 70)} บาท
+          รายได้/เดือน ${pDot(pMoney(r.fatherIncome), 70)} บาท
           โทร ${pDot(pPhone(r.fatherPhone) || '-', 105)}
         </div>
 
         <div style="margin-top:8px;">
           <strong>2. มารดา:</strong> ชื่อ-สกุล ${pDot(motherFullName, 205, true)}
-          เลขบัตรประชาชน ${pDot(pFormatId(r.motherIdCard) || '-', 155)}
+          เลขบัตรฯ / รหัส G ${pDot(pFormatId(r.motherIdCard) || '-', 150)}
           หมู่เลือด ${pDot(r.motherBlood || '-', 40)}
         </div>
         <div style="margin-top:4px;">
           อาชีพ ${pDot(r.motherJob || '-', 140)}
           สถานที่ทำงาน ${pDot(r.motherWorkplace || '-', 145)}
-          รายได้/เดือน ${pDot(r.motherIncome ? Number(r.motherIncome).toLocaleString() : '0', 70)} บาท
+          รายได้/เดือน ${pDot(pMoney(r.motherIncome), 70)} บาท
           โทร ${pDot(pPhone(r.motherPhone) || '-', 105)}
         </div>
 
         <div style="margin-top:6px;">
-          <strong>รายได้รวมของบิดา - มารดา:</strong> ${pDot(r.parentsTotalIncome ? Number(r.parentsTotalIncome).toLocaleString() : '0', 95)} บาท/เดือน
+          <strong>รายได้รวมของบิดา - มารดา:</strong> ${pDot(pMoney(r.parentsTotalIncome), 95)} บาท/เดือน
         </div>
 
         <div style="margin-top:6px;">
@@ -592,6 +687,7 @@ function renderEnrollmentSetHTML(r) {
             &nbsp;&nbsp;${pChk(hasStatus('มารดาถึงแก่กรรม'))} มารดาถึงแก่กรรม
             &nbsp;&nbsp;${pChk(hasStatus('บิดาสมรสใหม่'))} บิดาสมรสใหม่
             &nbsp;&nbsp;${pChk(hasStatus('มารดาสมรสใหม่'))} มารดาสมรสใหม่
+            &nbsp;&nbsp;${pChk(hasStatus('ไม่สามารถติดต่อได้'))} ไม่สามารถติดต่อได้
             &nbsp;&nbsp;${pChk(hasStatus('อื่นๆ'))} อื่นๆ ${pDot(r.parentsStatusOther || '', 110, true)}
           </div>
         </div>
@@ -602,15 +698,15 @@ function renderEnrollmentSetHTML(r) {
           หมู่เลือด ${pDot(r.guardianBlood || '-', 40)}
         </div>
         <div style="margin-top:4px;">
-          เลขบัตรประชาชน ${pDot(pFormatId(r.guardianIdCard) || '-', 155)}
+          เลขบัตรฯ / รหัส G ${pDot(pFormatId(r.guardianIdCard) || '-', 150)}
           อาชีพ ${pDot(r.guardianJob || '-', 135)}
-          รายได้/เดือน ${pDot(r.guardianIncome ? Number(r.guardianIncome).toLocaleString() : '0', 70)} บาท
+          รายได้/เดือน ${pDot(pMoney(r.guardianIncome), 70)} บาท
           โทร ${pDot(pPhone(r.guardianPhone), 105)}
         </div>
 
         <div style="text-align:right; margin-top:20px;">
           <div>ลงชื่อ ............................................................ ผู้ปกครองผู้ให้ข้อมูล</div>
-          <div style="margin-top:3px; padding-right:36px;">(${guardianFullName})</div>
+          <div style="margin-top:3px; padding-right:36px;">(${pEsc(guardianFullName)})</div>
         </div>
       </div>
 
@@ -622,7 +718,7 @@ function renderEnrollmentSetHTML(r) {
 
   // แผ่นที่ 3: บันทึกข้อตกลงความร่วมมือและรายการตรวจสอบหลักฐานวันมอบตัว
   const enrollPage3 = `
-    <div class="a4-sheet" style="font-size:13.2px; line-height:1.5; position:relative;">
+    <div class="a4-sheet" style="font-size:13.2px; line-height:1.5; position:relative; padding-bottom:18mm;">
       <div style="border-bottom:2px solid #000; padding-bottom:6px; margin-bottom:10px; text-align:center;">
         <div style="font-size:16.5px; font-weight:700;">บันทึกข้อตกลงความร่วมมือระหว่างผู้ปกครองกับโรงเรียน และรายการตรวจหลักฐานมอบตัว</div>
         <div style="font-size:13.5px; font-weight:600;">โรงเรียนภัทรญาณวิทยา อำเภอนครชัยศรี จังหวัดนครปฐม ปีการศึกษา 2570</div>
@@ -636,22 +732,22 @@ function renderEnrollmentSetHTML(r) {
 
       <div style="border:1px solid #000; padding:10px 14px; margin-bottom:12px;">
         <div style="font-weight:700; margin-bottom:6px; text-decoration:underline;">ข้อตกลงความร่วมมือในการดูแลช่วยเหลือนักเรียน:</div>
-        <ol style="margin:0; padding-left:20px; space-y:4px;">
-          <li><strong>ด้านการมาเรียนและเวลาเรียน:</strong> ผู้ปกครองจะกำกับดูแลให้นักเรียนมาโรงเรียนทันเวลาเข้าแถวเคารพธงชาติ (ก่อนเวลา 07.50 น.) และแจ้งครูที่ปรึกษาทุกครั้งหากนักเรียนมีความจำเป็นต้องลาเรียน</li>
-          <li><strong>ด้านการแต่งกายและทรงผม:</strong> นักเรียนต้องแต่งกายด้วยเครื่องแบบนักเรียนโรงเรียนภัทรญาณวิทยา และไว้ทรงผมให้ถูกต้องตามระเบียบของโรงเรียนอย่างเคร่งครัด</li>
-          <li><strong>ด้านพฤติกรรมและความปลอดภัย:</strong> นักเรียนต้องไม่เกี่ยวข้องกับสารเสพติด บุหรี่ บุหรี่ไฟฟ้า การพนัน การทะเลาะวิวาท หรือพกพาอาวุธและสิ่งผิดกฎหมายทุกชนิด รวมถึงปฏิบัติตามกฎจราจรเมื่อขับขี่ยานพาหนะมาโรงเรียน</li>
-          <li><strong>ด้านการใช้เครื่องมือสื่อสาร:</strong> นักเรียนต้องปฏิบัติตามข้อตกลงการใช้โทรศัพท์มือถือในห้องเรียนและในสถานศึกษาของโรงเรียน</li>
+        <ol style="margin:0; padding-left:20px;">
+          <li style="margin-bottom:4px;"><strong>ด้านการมาเรียนและเวลาเรียน:</strong> ผู้ปกครองจะกำกับดูแลให้นักเรียนมาโรงเรียนทันเวลาเข้าแถวเคารพธงชาติ (ก่อนเวลา 07.50 น.) และแจ้งครูที่ปรึกษาทุกครั้งหากนักเรียนมีความจำเป็นต้องลาเรียน</li>
+          <li style="margin-bottom:4px;"><strong>ด้านการแต่งกายและทรงผม:</strong> นักเรียนต้องแต่งกายด้วยเครื่องแบบนักเรียนโรงเรียนภัทรญาณวิทยา และไว้ทรงผมให้ถูกต้องตามระเบียบของโรงเรียนอย่างเคร่งครัด</li>
+          <li style="margin-bottom:4px;"><strong>ด้านพฤติกรรมและความปลอดภัย:</strong> นักเรียนต้องไม่เกี่ยวข้องกับสารเสพติด บุหรี่ บุหรี่ไฟฟ้า การพนัน การทะเลาะวิวาท หรือพกพาอาวุธและสิ่งผิดกฎหมายทุกชนิด รวมถึงปฏิบัติตามกฎจราจรเมื่อขับขี่ยานพาหนะมาโรงเรียน</li>
+          <li style="margin-bottom:4px;"><strong>ด้านการใช้เครื่องมือสื่อสาร:</strong> นักเรียนต้องปฏิบัติตามข้อตกลงการใช้โทรศัพท์มือถือในห้องเรียนและในสถานศึกษาของโรงเรียน</li>
           <li><strong>ด้านการประสานงานร่วมกัน:</strong> ผู้ปกครองยินดีเข้าร่วมประชุมผู้ปกครอง และให้ความร่วมมือกับครูที่ปรึกษาและฝ่ายบริหารงานกิจการนักเรียนในการดูแลช่วยเหลือนักเรียน</li>
         </ol>
 
         <div style="display:flex; justify-content:space-around; text-align:center; margin-top:20px;">
           <div>
             <div>ลงชื่อ ............................................................ ผู้ปกครอง</div>
-            <div style="margin-top:3px;">(${guardianFullName})</div>
+            <div style="margin-top:3px;">(${pEsc(guardianFullName)})</div>
           </div>
           <div>
             <div>ลงชื่อ ............................................................ นักเรียน</div>
-            <div style="margin-top:3px;">(${fullName})</div>
+            <div style="margin-top:3px;">(${pEsc(fullName)})</div>
           </div>
         </div>
       </div>
