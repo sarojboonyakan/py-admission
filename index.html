@@ -82,12 +82,76 @@
     .a4-scale-inner {
       transform-origin: top left;
     }
+    /* ===== A4 Document & Print Styles ===== */
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+    .a4-sheet {
+      width: 210mm;
+      min-height: 297mm;
+      padding: 10mm 12mm;
+      margin: 0 auto 14px auto;
+      background: #ffffff;
+      color: #000000;
+      box-sizing: border-box;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
+      position: relative;
+      font-family: 'Sarabun', sans-serif;
+    }
+    .a4-sheet:last-child {
+      margin-bottom: 0;
+    }
+    .dotted-val {
+      display: inline-block;
+      border-bottom: 1px dotted #000000;
+      padding: 0 4px;
+      text-align: center;
+      line-height: 1.25;
+      vertical-align: baseline;
+    }
+    .dotted-val.left {
+      text-align: left;
+    }
+    .chk-box {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 12px;
+      height: 12px;
+      border: 1px solid #000000;
+      font-size: 10px;
+      line-height: 1;
+      vertical-align: middle;
+      margin-right: 2px;
+      box-sizing: border-box;
+    }
+    .a4-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .a4-table th,
+    .a4-table td {
+      border: 1px solid #000000;
+      box-sizing: border-box;
+    }
     @media print {
       .no-print {
         display: none !important;
       }
-      body {
+      html, body {
+        width: 210mm;
+        margin: 0 !important;
+        padding: 0 !important;
         background: #ffffff !important;
+      }
+      #print-wrapper {
+        background: #ffffff !important;
+        min-height: auto !important;
+      }
+      #a4-render-target {
+        padding: 0 !important;
+        margin: 0 !important;
       }
       .a4-scale-outer {
         width: auto !important;
@@ -97,6 +161,18 @@
       }
       .a4-scale-inner {
         transform: none !important;
+      }
+      .a4-sheet {
+        width: 210mm !important;
+        min-height: 296mm !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        page-break-after: always;
+        break-after: page;
+      }
+      .a4-sheet:last-child {
+        page-break-after: auto;
+        break-after: auto;
       }
     }
   </style>
@@ -119,12 +195,12 @@
       <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <div class="w-12 h-12 rounded-full bg-white p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
-          <img
-            src="logo.png"
-            alt="โลโก้โรงเรียนภัทรญาณวิทยา"
-            class="w-full h-full object-contain"
-          >
-        </div>
+            <img
+              src="logo.png"
+              alt="โลโก้โรงเรียนภัทรญาณวิทยา"
+              class="w-full h-full object-contain"
+            >
+          </div>
           <div>
             <h1 class="text-base sm:text-xl font-bold leading-tight">ระบบรับสมัครนักเรียนออนไลน์ ปีการศึกษา 2570</h1>
             <p class="text-xs sm:text-sm text-pink-100">โรงเรียนภัทรญาณวิทยา อำเภอนครชัยศรี จังหวัดนครปฐม</p>
@@ -1252,7 +1328,7 @@
   <script src="app.js?v=8"></script>
   <script src="print-quota.js?v=5"></script>
   <script src="print.js?v=5"></script>
-  <script src="print-examcard.js?v=4"></script>
+  <script src="print-examcard.js?v=5"></script>
   <script src="print-general.js?v=5"></script>
   <script src="print-enroll.js?v=5"></script>
 </body>
