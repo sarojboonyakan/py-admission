@@ -1,8 +1,9 @@
 /**
- * ระบบรับสมัครนักเรียน Online ปีการศึกษา 2570 - โรงเรียนภัทรญาณวิทยา
- * อัปเดต: รองรับรหัส G (G-code), แนบ/ย่อขนาดรูปถ่ายผู้สมัคร, ปรับพรีวิว A4 พอดีจอมือถือ,
- *         โหลดสถานะเปิด-ปิดหน้าแรกทันที (Cache Config), โหลดข้อมูล 77 จังหวัดครบทุกช่อง,
- *         เติมเลข 0 หน้าเบอร์โทร/เลขบัตรอัตโนมัติ
+- ระบบรับสมัครนักเรียน Online ปีการศึกษา 2570 - โรงเรียนภัทรญาณวิทยา
+- อัปเดต: รองรับรหัส G (G-code), แนบ/ย่อขนาดรูปถ่ายผู้สมัคร, ปรับพรีวิว A4 พอดีจอมือถือ,
+-         โหลดสถานะเปิด-ปิดหน้าแรกทันที (Cache Config), โหลดข้อมูล 77 จังหวัดครบทุกช่อง,
+-         เติมเลข 0 หน้าเบอร์โทร/เลขบัตรอัตโนมัติ,
+-         บังคับรหัสประจำบ้าน 11 หลัก (ตัดขีด/เว้นวรรคอัตโนมัติ, ยกเว้นรหัส G/Passport) + Pop-up ภาพจำลอง ท.ร.14
  */
 
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzP17ytiivgnmxrmRcW0Yoc_IedwKfGGvWnBeRZl4JY7xJsKyxlvL2l_ENgs3GBU0kL-g/exec';
@@ -245,6 +246,124 @@ let autoSaveTimer = null;
 let printResizeTimer = null;
 let suppressAutoServiceArea = false;
 
+// ================= ตัวช่วยรหัสประจำบ้าน 11 หลัก + Pop-up ภาพจำลอง =================
+function sanitizeHouseCode(raw) {
+  return String(raw || '').replace(/\D/g, '').slice(0, 11);
+}
+
+function isHouseCodeExempt() {
+  const idType = String(state.gateIdType || '').trim().toUpperCase();
+  const idNum = String(state.gateIdNumber || '').trim().toUpperCase();
+  return idType === 'PASSPORT' || idNum.startsWith('G');
+}
+
+function syncHouseCodeRequirementUI() {
+  const input = document.getElementById('f-houseCode');
+  const reqMark = document.getElementById('f-houseCode-req');
+  const hintEl = document.getElementById('f-houseCode-hint');
+  const errEl = document.getElementById('f-houseCode-error');
+  if (!input) return;
+
+  const exempt = isHouseCodeExempt();
+  input.required = !exempt;
+  if (reqMark) reqMark.style.display = exempt ? 'none' : 'inline';
+  if (hintEl) {
+    hintEl.textContent = exempt
+      ? 'กรณีรหัส G หรือ Passport สามารถเว้นว่างได้ (หากกรอก ต้องเป็นตัวเลขครบ 11 หลัก)'
+      : 'บังคับกรอกตัวเลขครบ 11 หลัก ระบบตัดขีด (-) และเว้นวรรคให้อัตโนมัติ';
+  }
+  if (exempt && !sanitizeHouseCode(input.value)) {
+    input.classList.remove('input-valid', 'input-invalid');
+    if (errEl) {
+      errEl.textContent = '';
+      errEl.classList.add('hidden');
+    }
+  }
+}
+
+function validateHouseCode(showError = true) {
+  const input = document.getElementById('f-houseCode');
+  const errEl = document.getElementById('f-houseCode-error');
+  if (!input) return true;
+
+  const cleaned = sanitizeHouseCode(input.value);
+  input.value = cleaned;
+
+  const exempt = isHouseCodeExempt();
+  let msg = '';
+
+  if (!cleaned) {
+    if (!exempt) {
+      msg = 'กรุณากรอกรหัสประจำบ้านให้ครบ 11 หลัก';
+    }
+  } else if (cleaned.length !== 11) {
+    msg = `รหัสประจำบ้านต้องมีตัวเลขครบ 11 หลัก (ปัจจุบันกรอก ${cleaned.length}/11 หลัก)`;
+  }
+
+  if (msg) {
+    input.classList.remove('input-valid');
+    if (showError) {
+      input.classList.add('input-invalid');
+      if (errEl) {
+        errEl.textContent = msg;
+        errEl.classList.remove('hidden');
+      }
+    }
+    return false;
+  }
+
+  input.classList.remove('input-invalid');
+  if (cleaned.length === 11) {
+    input.classList.add('input-valid');
+  } else {
+    input.classList.remove('input-valid');
+  }
+  if (errEl) {
+    errEl.textContent = '';
+    errEl.classList.add('hidden');
+  }
+  return true;
+}
+
+function openHouseCodeGuideModal() {
+  const modal = document.getElementById('house-code-guide-modal');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeHouseCodeGuideModal() {
+  const modal = document.getElementById('house-code-guide-modal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+function initHouseCodeValidation() {
+  const input = document.getElementById('f-houseCode');
+  if (input) {
+    input.addEventListener('input', () => {
+      const cleaned = sanitizeHouseCode(input.value);
+      if (input.value !== cleaned) input.value = cleaned;
+      if (cleaned.length === 11) {
+        validateHouseCode(true);
+      } else if (cleaned.length === 0) {
+        validateHouseCode(false);
+      } else {
+        input.classList.remove('input-valid');
+      }
+    });
+    input.addEventListener('blur', () => validateHouseCode(true));
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeHouseCodeGuideModal();
+  });
+}
+
+window.openHouseCodeGuideModal = openHouseCodeGuideModal;
+window.closeHouseCodeGuideModal = closeHouseCodeGuideModal;
+
 // ================= ตัวช่วยจัดรูปแบบเบอร์โทร / เลขบัตร / รหัส G / รูปภาพ =================
 function normalizePhoneStr(p) {
   const digits = String(p || '').replace(/[^0-9]/g, '');
@@ -282,6 +401,7 @@ function normalizeRecordPhones(rec) {
   ['fatherIdCard', 'motherIdCard', 'guardianIdCard'].forEach(k => {
     if (rec[k]) rec[k] = normalizeId13Str(rec[k], 'THAI_ID');
   });
+  if (rec.houseCode) rec.houseCode = sanitizeHouseCode(rec.houseCode);
   return rec;
 }
 
@@ -318,6 +438,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initStandardDropdowns();
   initHospitalDropdown();
   initM1SchoolDropdown();
+  initHouseCodeValidation();
   initAutoSaveListeners();
 
   renderPortalMenus();
@@ -719,7 +840,6 @@ function saveDraftToLocalStorage() {
       statusEl.textContent = `✓ บันทึกร่างอัตโนมัติแล้ว (${draft.savedAt} น.)`;
     }
   } catch (e) {
-    // กรณีพื้นที่เต็มจากการเก็บรูปในร่าง ให้บันทึกเฉพาะข้อความแทน
     try {
       delete draft.photoBase64;
       localStorage.setItem(key, JSON.stringify(draft));
@@ -767,6 +887,13 @@ function restoreDraftFromLocalStorage() {
     toggleTransportCost();
     calcSiblings();
     calcParentsIncome();
+
+    // ตัดขีดรหัสประจำบ้านจากร่างเก่า และตรวจสถานะ
+    const houseCodeEl = document.getElementById('f-houseCode');
+    if (houseCodeEl && houseCodeEl.value) {
+      houseCodeEl.value = sanitizeHouseCode(houseCodeEl.value);
+    }
+    syncHouseCodeRequirementUI();
 
     Object.keys(draft.radios || {}).forEach(name => {
       const r = document.querySelector(`input[name="${name}"][value="${draft.radios[name]}"]`);
@@ -1182,6 +1309,9 @@ function setupFormForCurrentSelection(record, skipDraftRestore = false) {
 
   renderPlanSelectors(isM4, isSpecial);
   if (isM4) updateEligiblePlans();
+
+  // อัปเดตเงื่อนไขบังคับกรอกรหัสประจำบ้าน 11 หลักตามประเภทบัตร
+  syncHouseCodeRequirementUI();
 
   if (record) {
     populateFormFromRecord(record);
@@ -1775,6 +1905,7 @@ function populateFormFromRecord(r) {
     );
   }
 
+  syncHouseCodeRequirementUI();
   document.getElementById('f-creditBank').checked = r.creditBank === 'ใช่' || r.creditBank === true;
   if (r.gpa5) updateEligiblePlans();
   toggleTransportCost();
@@ -1783,6 +1914,17 @@ function populateFormFromRecord(r) {
 // ================= บันทึกข้อมูลลง Google Sheets =================
 async function submitApplicationForm(event) {
   event.preventDefault();
+
+  // ตรวจสอบรหัสประจำบ้าน 11 หลัก (ตัดขีด/เว้นวรรคอัตโนมัติ ยกเว้นรหัส G หรือ Passport)
+  if (!validateHouseCode(true)) {
+    const hcEl = document.getElementById('f-houseCode');
+    if (hcEl) {
+      hcEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      hcEl.focus();
+    }
+    alert('กรุณากรอกรหัสประจำบ้านให้ครบ 11 หลัก (ระบบตัดขีด (-) และเว้นวรรคให้อัตโนมัติ)');
+    return;
+  }
 
   const studentId = state.gateIdType === 'THAI_ID'
     ? sanitizeThaiOrGCode(state.gateIdNumber)
@@ -1851,7 +1993,7 @@ async function submitApplicationForm(event) {
     plan4: (document.getElementById('f-plan4') || {}).value || '',
     plan5: (document.getElementById('f-plan5') || {}).value || '',
     creditBank: document.getElementById('f-creditBank').checked ? 'ใช่' : 'ไม่ใช่',
-    houseCode: document.getElementById('f-houseCode').value.trim(),
+    houseCode: sanitizeHouseCode(document.getElementById('f-houseCode').value),
     villageName: document.getElementById('f-villageName').value.trim(),
     houseName: document.getElementById('f-houseName').value.trim(),
     regHouseNo: document.getElementById('f-regHouseNo').value.trim(),
