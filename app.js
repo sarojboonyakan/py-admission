@@ -4,7 +4,8 @@
 -         โหลดสถานะเปิด-ปิดหน้าแรกทันที (Cache Config), โหลดข้อมูล 77 จังหวัดครบทุกช่อง,
 -         เติมเลข 0 หน้าเบอร์โทร/เลขบัตรอัตโนมัติ,
 -         บังคับรหัสประจำบ้าน 11 หลัก (ตัดขีด/เว้นวรรคอัตโนมัติ, ยกเว้นรหัส G/Passport) + Pop-up ภาพจำลอง ท.ร.14,
--         ปรับชื่อแผนห้องเพชรภัทร SMART + เช็กอังกฤษ 3.00, ล็อกแผนเงื่อนไขพิเศษ ม.4 + ยกเว้น GPAX 2.00, Pop-up คุณสมบัติทุกแผน
+-         ปรับชื่อแผนห้องเพชรภัทร SMART + เช็กอังกฤษ 3.00, ล็อกแผนเงื่อนไขพิเศษ ม.4 + ยกเว้น GPAX 2.00, Pop-up คุณสมบัติทุกแผน,
+-         แก้การจับคู่ชื่ออำเภอ/ตำบล (รองรับคำนำหน้า อำเภอ/เขต/ตำบล/แขวง จากข้อมูล 77 จังหวัด v3)
  */
 
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzP17ytiivgnmxrmRcW0Yoc_IedwKfGGvWnBeRZl4JY7xJsKyxlvL2l_ENgs3GBU0kL-g/exec';
@@ -1542,6 +1543,12 @@ async function fetchMasterM3Student() {
 }
 
 // ================= ฐานข้อมูล 77 จังหวัด / อำเภอ / ตำบล / โรงพยาบาล =================
+function normalizeGeoName(name) {
+  return String(name || '')
+    .trim()
+    .replace(/^(อำเภอ|เขต|ตำบล|แขวง)\s*/, '');
+}
+
 async function loadThaiGeoData() {
   const v2Sources = [
     'https://raw.githubusercontent.com/kongvut/thai-province-data/refs/heads/master/api/v2/province_with_amphure_tambon.json',
@@ -1663,11 +1670,14 @@ function onGeoProvinceChange(prefix, targetDist = null, targetSub = null) {
     return;
   }
 
+  const targetDistNorm = normalizeGeoName(targetDist);
   provObj.amphure.forEach(a => {
     const opt = document.createElement('option');
     opt.value = a.name_th;
     opt.textContent = a.name_th;
-    if (targetDist && a.name_th === targetDist) opt.selected = true;
+    if (targetDistNorm && normalizeGeoName(a.name_th) === targetDistNorm) {
+      opt.selected = true;
+    }
     distSel.appendChild(opt);
   });
 
@@ -1680,7 +1690,10 @@ function onGeoDistrictChange(prefix, targetSub = null) {
   const subSel = document.getElementById(`f-${prefix}SubDistrict`);
 
   const provObj = state.geoData.find(p => p.name_th === provName);
-  const distObj = provObj ? (provObj.amphure || []).find(a => a.name_th === distName) || (provObj.amphure || [])[0] : null;
+  const distNorm = normalizeGeoName(distName);
+  const distObj = provObj
+    ? (provObj.amphure || []).find(a => normalizeGeoName(a.name_th) === distNorm) || (provObj.amphure || [])[0]
+    : null;
 
   subSel.innerHTML = '';
   if (!distObj || !distObj.tambon || distObj.tambon.length === 0) {
@@ -1692,12 +1705,15 @@ function onGeoDistrictChange(prefix, targetSub = null) {
     return;
   }
 
+  const targetSubNorm = normalizeGeoName(targetSub);
   distObj.tambon.forEach(t => {
     const opt = document.createElement('option');
     opt.value = t.name_th;
     opt.textContent = t.name_th;
     opt.dataset.zip = t.zip_code || '';
-    if (targetSub && t.name_th === targetSub) opt.selected = true;
+    if (targetSubNorm && normalizeGeoName(t.name_th) === targetSubNorm) {
+      opt.selected = true;
+    }
     subSel.appendChild(opt);
   });
 
@@ -1781,7 +1797,10 @@ function autoDetectM1ServiceArea() {
   const sub = document.getElementById('f-regSubDistrict').value;
   const school = document.getElementById('f-oldSchool').value.trim();
 
-  const inSub = prov === 'นครปฐม' && dist === 'นครชัยศรี' && SERVICE_SUBDISTRICTS.includes(sub);
+  const inSub =
+    prov === 'นครปฐม' &&
+    normalizeGeoName(dist) === 'นครชัยศรี' &&
+    SERVICE_SUBDISTRICTS.includes(normalizeGeoName(sub));
   const inSchool = SERVICE_SCHOOLS.includes(school);
 
   const radios = document.getElementsByName('f-serviceArea');
