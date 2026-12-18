@@ -13,15 +13,21 @@ function resolveOfficialExamDate(round, cfg) {
 }
 
 function ecEscape(val) {
+  if (typeof pEsc === 'function') return pEsc(val);
   return String(val === undefined || val === null ? '' : val)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function ecNormalizePhotoUrl(r) {
   if (!r) return '';
+  if (typeof resolvePhotoDisplayUrl === 'function') {
+    const resolved = resolvePhotoDisplayUrl(r.photoUrl);
+    if (resolved) return resolved;
+  }
   const rawUrl = String(r.photoUrl || '').trim();
   const rawId = String(r.photoFileId || '').trim();
 
@@ -44,10 +50,10 @@ function ecNormalizePhotoUrl(r) {
 
 function ecBuildPhotoBox(r) {
   const photoUrl = ecNormalizePhotoUrl(r);
-  const baseStyle = 'width:21mm; height:27mm; border:1px solid #000; flex-shrink:0; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#fff; position:relative;';
+  const baseStyle = 'width:21mm; height:27mm; border:1px solid #000; flex-shrink:0; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#fff; position:relative; box-sizing:border-box;';
 
   if (!photoUrl) {
-    return `<div style="${baseStyle} font-size:10px; color:#94a3b8;">+</div>`;
+    return `<div style="${baseStyle} font-size:10px; color:#94a3b8;">ติดรูป<br/>1 นิ้ว</div>`;
   }
 
   return `
@@ -56,10 +62,10 @@ function ecBuildPhotoBox(r) {
         src="${ecEscape(photoUrl)}"
         alt="รูปถ่ายผู้สมัคร"
         referrerpolicy="no-referrer"
-        style="width:100%; height:100%; object-fit:cover; object-position:center top; display:block;"
+        style="width:100%; height:100%; object-fit:cover; object-position:top center; display:block;"
         onerror="this.style.display='none'; if(this.nextElementSibling){this.nextElementSibling.style.display='flex';}"
       />
-      <span style="display:none; width:100%; height:100%; align-items:center; justify-content:center; font-size:10px; color:#94a3b8;">+</span>
+      <span style="display:none; width:100%; height:100%; align-items:center; justify-content:center; text-align:center; font-size:10px; color:#94a3b8; line-height:1.2;">ติดรูป<br/>1 นิ้ว</span>
     </div>
   `;
 }
@@ -111,7 +117,7 @@ function renderExamCardHTML(r) {
           <div style="text-align:center; flex:1; min-width:0; padding-top:1px;">
             <div style="font-size:14.5px; font-weight:700; line-height:1.3;">โรงเรียนภัทรญาณวิทยา</div>
             <div style="font-size:13.2px; font-weight:700; line-height:1.3;">บัตรประจำตัวผู้เข้าสอบ ปีการศึกษา 2570</div>
-            <div style="font-size:12.8px; font-weight:700; line-height:1.35;">${levelLine}</div>
+            <div style="font-size:12.8px; font-weight:700; line-height:1.35;">${ecEscape(levelLine)}</div>
             ${typeLine ? `<div style="font-size:12.8px; font-weight:700; line-height:1.35;">${typeLine}</div>` : ''}
           </div>
 
