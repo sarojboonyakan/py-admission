@@ -1,7 +1,8 @@
 /**
- * ระบบสั่งพิมพ์เอกสารขนาด A4 (ใบสมัครทั่วไป/เงื่อนไขพิเศษ, บัตรประจำตัวสอบ, เอกสารมอบตัว 3 แผ่น)
- * โรงเรียนภัทรญาณวิทยา ปีการศึกษา 2570
- * อัปเดต: รองรับรหัส G, แสดงรูปถ่ายผู้สมัคร (pPhotoBox), ย่อ/ขยายพรีวิว A4 พอดีจอมือถือ, ป้องกันอักขระ HTML เพี้ยน
+- ระบบสั่งพิมพ์เอกสารขนาด A4 (ใบสมัครทั่วไป/เงื่อนไขพิเศษ, บัตรประจำตัวสอบ, เอกสารมอบตัว 3 แผ่น)
+- โรงเรียนภัทรญาณวิทยา ปีการศึกษา 2570
+- อัปเดต: รองรับรหัส G, แสดงรูปถ่ายผู้สมัคร (pPhotoBox), ย่อ/ขยายพรีวิว A4 พอดีจอมือถือ,
+-         ป้องกันอักขระ HTML เพี้ยน, วันที่กรอกใบสมัครอิง createdAt (วัน-เดือนไทยเต็ม-ปี พ.ศ.)
  */
 
 function openPrintPreview(docType) {
@@ -126,7 +127,7 @@ function pFormatId(id, idType = '') {
 
 function pThaiDate(isoDate) {
   if (!isoDate) return '';
-  const datePart = String(isoDate).trim().split('T')[0];
+  const datePart = String(isoDate).trim().split(/[T\s]/)[0];
   const parts = datePart.split('-');
   if (parts.length !== 3) return String(isoDate).trim();
   const months = [
@@ -139,6 +140,29 @@ function pThaiDate(isoDate) {
   if (isNaN(y) || isNaN(m) || isNaN(d) || m < 1 || m > 12) return String(isoDate).trim();
   const thaiYear = y < 2400 ? y + 543 : y;
   return `${d} ${months[m - 1] || ''} ${thaiYear}`;
+}
+
+function pThaiDateParts(isoDate) {
+  if (!isoDate) return { day: '', month: '', year: '' };
+  const datePart = String(isoDate).trim().split(/[T\s]/)[0];
+  const parts = datePart.split('-');
+  if (parts.length !== 3) return { day: '', month: '', year: '' };
+  const months = [
+    'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+    'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+  ];
+  const y = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10);
+  const d = parseInt(parts[2], 10);
+  if (isNaN(y) || isNaN(m) || isNaN(d) || m < 1 || m > 12) {
+    return { day: '', month: '', year: '' };
+  }
+  const thaiYear = y < 2400 ? y + 543 : y;
+  return {
+    day: String(d),
+    month: months[m - 1] || '',
+    year: String(thaiYear)
+  };
 }
 
 function pResolvePhotoSrc(url) {
@@ -201,6 +225,7 @@ function renderGeneralApplicationHTML(r) {
   const round = r.round || (state.selectedMenu && state.selectedMenu.key) || '';
   const isM4 = round.startsWith('M4');
   const isSpecial = r.subType === 'เงื่อนไขพิเศษ';
+  const applyDate = pThaiDateParts(r.createdAt);
   const fullName = `${r.prefix || ''}${r.firstName || ''} ${r.lastName || ''}`.trim();
   const fatherFullName = `${r.fatherPrefix || ''}${r.fatherFirstName || ''} ${r.fatherLastName || ''}`.trim();
   const motherFullName = `${r.motherPrefix || ''}${r.motherFirstName || ''} ${r.motherLastName || ''}`.trim();
@@ -229,7 +254,7 @@ function renderGeneralApplicationHTML(r) {
         </table>
       </div>
 
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; border-bottom:2px solid #000; padding-bottom:6px; margin-bottom:8px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; border-bottom:2px solid #000; padding-bottom:6px; margin-bottom:6px;">
         <img
           src="logo.png"
           onerror="this.onerror=null; this.src='73100365_0_20240908-152549.jpeg';"
@@ -243,8 +268,12 @@ function renderGeneralApplicationHTML(r) {
         ${pPhotoBox(r, 25, 32, 'ติดรูปถ่าย<br/>1.5 นิ้ว<br/>(ไม่เกิน 6 เดือน)')}
       </div>
 
+      <div style="text-align:right; font-size:12.5px; margin-bottom:4px;">
+        วันที่ ${pDot(applyDate.day, 38)} เดือน ${pDot(applyDate.month, 95)} พ.ศ. ${pDot(applyDate.year, 52)}
+      </div>
+
       <div style="font-weight:700; background:#f1f5f9; border:1px solid #000; padding:2px 8px; margin-bottom:5px;">
-        1. ข้อมูลส่วนตัวผู้สมัคร
+1. ข้อมูลส่วนตัวผู้สมัคร
       </div>
       <div style="padding:0 4px; margin-bottom:6px;">
         <div>
@@ -268,7 +297,7 @@ function renderGeneralApplicationHTML(r) {
       </div>
 
       <div style="font-weight:700; background:#f1f5f9; border:1px solid #000; padding:2px 8px; margin-bottom:5px;">
-        2. ข้อมูลการศึกษาเดิมและประเภทเขตพื้นที่บริการ
+2. ข้อมูลการศึกษาเดิมและประเภทเขตพื้นที่บริการ
       </div>
       <div style="padding:0 4px; margin-bottom:6px;">
         <div>
@@ -298,7 +327,7 @@ function renderGeneralApplicationHTML(r) {
       </div>
 
       <div style="font-weight:700; background:#f1f5f9; border:1px solid #000; padding:2px 8px; margin-bottom:5px;">
-        3. แผนการเรียนที่ประสงค์สมัครเข้าศึกษาต่อ
+3. แผนการเรียนที่ประสงค์สมัครเข้าศึกษาต่อ
       </div>
       <div style="padding:0 4px; margin-bottom:6px;">
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:3px 14px;">
@@ -315,7 +344,7 @@ function renderGeneralApplicationHTML(r) {
       </div>
 
       <div style="font-weight:700; background:#f1f5f9; border:1px solid #000; padding:2px 8px; margin-bottom:5px;">
-        4. ที่อยู่ตามทะเบียนบ้าน และที่อยู่ปัจจุบัน
+4. ที่อยู่ตามทะเบียนบ้าน และที่อยู่ปัจจุบัน
       </div>
       <div style="padding:0 4px; margin-bottom:6px;">
         <div>
@@ -329,7 +358,7 @@ function renderGeneralApplicationHTML(r) {
       </div>
 
       <div style="font-weight:700; background:#f1f5f9; border:1px solid #000; padding:2px 8px; margin-bottom:5px;">
-        5. ข้อมูลบิดา มารดา และผู้ปกครอง
+5. ข้อมูลบิดา มารดา และผู้ปกครอง
       </div>
       <div style="padding:0 4px; margin-bottom:6px;">
         <div>
@@ -481,7 +510,6 @@ function renderEnrollmentSetHTML(r) {
   const statusStr = String(r.parentsStatus || '');
   const hasStatus = (label) => statusStr.includes(label);
 
-  // แผ่นที่ 1: ใบมอบตัวนักเรียน
   const enrollPage1 = `
     <div class="a4-sheet" style="font-size:13.5px; line-height:1.52; position:relative; padding-bottom:18mm;">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px; gap:8px;">
@@ -580,7 +608,6 @@ function renderEnrollmentSetHTML(r) {
     </div>
   `;
 
-  // แผ่นที่ 2: แบบกรอกประวัตินักเรียนรายบุคคล (ระบบ DMC / งานทะเบียน)
   const enrollPage2 = `
     <div class="a4-sheet" style="font-size:13px; line-height:1.48; position:relative; padding-bottom:18mm;">
       <div style="display:flex; justify-content:space-between; border-bottom:2px solid #000; padding-bottom:6px; margin-bottom:10px; gap:10px;">
@@ -716,7 +743,6 @@ function renderEnrollmentSetHTML(r) {
     </div>
   `;
 
-  // แผ่นที่ 3: บันทึกข้อตกลงความร่วมมือและรายการตรวจสอบหลักฐานวันมอบตัว
   const enrollPage3 = `
     <div class="a4-sheet" style="font-size:13.2px; line-height:1.5; position:relative; padding-bottom:18mm;">
       <div style="border-bottom:2px solid #000; padding-bottom:6px; margin-bottom:10px; text-align:center;">
