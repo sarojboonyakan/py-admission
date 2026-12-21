@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>มอบตัวและชำระเงินออนไลน์ (รอบพิเศษ) - โรงเรียนภัทรญาณวิทยา</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    html, body { font-family: 'Sarabun', sans-serif; background-color: #f8fafc; color: #1e293b; }
+    .field-label { display: block; font-size: 0.875rem; font-weight: 600; color: #334155; margin-bottom: 0.25rem; }
+    .req { color: #dc2626; font-weight: 700; }
+    .inp { width: 100%; border: 1px solid #cbd5e1; border-radius: 0.75rem; padding: 0.6rem 0.8rem; font-size: 16px; background: #fff; }
+    .inp:focus { outline: none; border-color: #db2777; box-shadow: 0 0 0 3px rgba(219, 39, 119, 0.14); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Loading -->
+  <div id="loading" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl px-6 py-5 shadow-xl text-center space-y-2 max-w-xs">
+      <div class="w-9 h-9 mx-auto border-4 border-pink-200 border-t-pink-600 rounded-full animate-spin"></div>
+      <div id="loading-text" class="text-sm font-semibold text-slate-700">กำลังดำเนินการ...</div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-pink-700 via-pink-600 to-rose-600 text-white shadow-md">
+    <div class="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <img src="logo.png" alt="โลโก้โรงเรียนภัทรญาณวิทยา" class="w-11 h-11 rounded-full bg-white p-1 object-contain shrink-0">
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold truncate">มอบตัวออนไลน์ (รอบพิเศษ) ปีการศึกษา 2570</h1>
+          <p class="text-xs text-pink-100 truncate">โรงเรียนภัทรญาณวิทยา • ชำระเงินและแนบเอกสารผ่านมือถือ</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="special-admin.html" class="px-2.5 py-1.5 rounded-lg bg-slate-900/75 hover:bg-slate-900 text-xs font-semibold">🔒 ตรวจ</a>
+        <a href="index.html" class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold">หน้าแรก</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-5 space-y-4">
+
+    <!-- ขั้นที่ 1: ตรวจสถานะ / ค้นหาข้อมูลเดิม -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+      <h2 class="text-base font-bold text-slate-800">1. ตรวจสอบสถานะการมอบตัว</h2>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input id="lookup-id" type="text" maxlength="13" placeholder="เลขบัตรประชาชน 13 หลัก / รหัส G / Passport" class="inp flex-1">
+        <button type="button" onclick="lookupStatus()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold cursor-pointer shrink-0">
+          🔍 ตรวจสถานะ
+        </button>
+      </div>
+      <div id="lookup-result" class="hidden rounded-xl border p-3.5 text-sm space-y-1"></div>
+    </section>
+
+    <!-- ขั้นที่ 2: ข้อตกลงก่อนส่งข้อมูล -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+      <h2 class="text-base font-bold text-pink-700">2. ข้อตกลงและคำแนะนำก่อนส่งข้อมูล</h2>
+      <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs sm:text-sm text-amber-950 space-y-1.5">
+        <p>• <strong>การตรวจสลิป:</strong> ระบบยังไม่ยืนยันยอดเงินอัตโนมัติ เจ้าหน้าที่การเงินและฝ่ายรับสมัครจะตรวจสอบจากไฟล์สลิปและยอดเข้าบัญชีจริง ห้ามใช้สลิปซ้ำ</p>
+        <p>• <strong>เอกสารตัวจริง:</strong> เซ็นรับรองสำเนาถูกต้องก่อนถ่ายรูปทุกแผ่น หาก ปพ.1 ฉบับจริงยังไม่สมบูรณ์ ให้เก็บฉบับจริงไว้ส่งตามวันนัดหรือวันเปิดภาคเรียน</p>
+        <p>• <strong>การจัดเก็บไฟล์:</strong> เมื่อส่งแล้ว ระบบจะเก็บไฟล์แยกโฟลเดอร์รายบุคคลใน Google Drive ของโรงเรียน</p>
+      </div>
+      <label class="flex items-start gap-2.5 text-sm text-slate-800 cursor-pointer">
+        <input id="agree-pdpa" type="checkbox" class="mt-1 w-4 h-4 accent-pink-600">
+        <span>ข้าพเจ้ารับทราบข้อตกลง PDPA กติกาการชำระเงิน และรับรองว่าเอกสารที่อัปโหลดเป็นความจริง</span>
+      </label>
+    </section>
+
+    <!-- ขั้นที่ 3: ฟอร์มมอบตัวและอัปโหลด -->
+    <form id="special-form" onsubmit="submitEnrollment(event)" class="space-y-4">
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+        <h2 class="text-base font-bold text-slate-800 border-b border-slate-100 pb-2">3. ข้อมูลนักเรียนและรอบที่สมัคร</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="field-label">เลขประจำตัวผู้สมัคร <span class="req">*</span></label>
+            <input id="f-idNumber" type="text" required maxlength="13" class="inp" placeholder="13 หลัก">
+          </div>
+          <div>
+            <label class="field-label">ระดับชั้น / รอบ <span class="req">*</span></label>
+            <select id="f-round" class="inp">
+              <option value="M1_General">ม.1 (รอบพิเศษ)</option>
+              <option value="M4_General">ม.4 (รอบพิเศษ)</option>
+              <option value="M4_Quota">ม.4 โควตา (รอบพิเศษ)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">ประเภท</label>
+            <select id="f-subType" class="inp">
+              <option value="เงื่อนไขพิเศษ">เงื่อนไขพิเศษ</option>
+              <option value="ทั่วไป">ทั่วไป</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="field-label">คำนำหน้า</label>
+            <input id="f-prefix" type="text" class="inp" placeholder="เด็กชาย / เด็กหญิง / นาย / นางสาว">
+          </div>
+          <div>
+            <label class="field-label">ชื่อ <span class="req">*</span></label>
+            <input id="f-firstName" type="text" required class="inp">
+          </div>
+          <div>
+            <label class="field-label">นามสกุล <span class="req">*</span></label>
+            <input id="f-lastName" type="text" required class="inp">
+          </div>
+          <div>
+            <label class="field-label">เบอร์โทรติดต่อ <span class="req">*</span></label>
+            <input id="f-phone" type="tel" required maxlength="10" class="inp" placeholder="08xxxxxxxx">
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="field-label">แผนการเรียน</label>
+            <input id="f-plan1" type="text" class="inp" placeholder="เช่น พหุศักยภาพ">
+          </div>
+          <div>
+            <label class="field-label">เลขใบสมัครเดิม (ถ้ามี)</label>
+            <input id="f-appNo" type="text" class="inp">
+          </div>
+          <div>
+            <label class="field-label">เลขที่นั่งสอบเดิม (ถ้ามี)</label>
+            <input id="f-officialNo" type="text" class="inp">
+          </div>
+        </div>
+      </section>
+
+      <!-- อัปโหลดเอกสารทีละช่อง -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+        <h2 class="text-base font-bold text-slate-800 border-b border-slate-100 pb-2">4. อัปโหลดเอกสารมอบตัว (1 ช่อง = 1 ไฟล์ ไม่เกิน 5 MB)</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+          <label class="border border-slate-200 rounded-xl p-3 space-y-1 cursor-pointer block">
+            <span class="font-semibold text-slate-800">ปพ.1 / ใบรับรองผลการศึกษา <span class="req">*</span></span>
+            <input type="file" accept="image/*,application/pdf" data-doc="transcript" required class="block w-full text-xs mt-1">
+          </label>
+          <label class="border border-slate-200 rounded-xl p-3 space-y-1 cursor-pointer block">
+            <span class="font-semibold text-slate-800">สำเนาทะเบียนบ้าน <span class="req">*</span></span>
+            <input type="file" accept="image/*,application/pdf" data-doc="houseReg" required class="block w-full text-xs mt-1">
+          </label>
+          <label class="border border-slate-200 rounded-xl p-3 space-y-1 cursor-pointer block">
+            <span class="font-semibold text-slate-800">สำเนาบัตรประชาชน / สูติบัตร <span class="req">*</span></span>
+            <input type="file" accept="image/*,application/pdf" data-doc="idCard" required class="block w-full text-xs mt-1">
+          </label>
+          <label class="border border-slate-200 rounded-xl p-3 space-y-1 cursor-pointer block">
+            <span class="font-semibold text-slate-800">หนังสือมอบอำนาจ / ใบผ่อนผัน (ถ้ามี)</span>
+            <input type="file" accept="image/*,application/pdf" data-doc="consent" class="block w-full text-xs mt-1">
+          </label>
+          <label class="border border-slate-200 rounded-xl p-3 space-y-1 cursor-pointer block sm:col-span-2">
+            <span class="font-semibold text-slate-800">เอกสารอื่น ๆ (ถ้ามี)</span>
+            <input type="file" accept="image/*,application/pdf" data-doc="other" class="block w-full text-xs mt-1">
+          </label>
+        </div>
+      </section>
+
+      <!-- ชำระเงินและสลิป -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+        <h2 class="text-base font-bold text-slate-800 border-b border-slate-100 pb-2">5. ชำระเงินและแนบสลิปโอนเงิน</h2>
+        <div id="bank-box" class="bg-sky-50 border border-sky-200 rounded-xl p-3.5 text-sm text-sky-950">
+          กำลังโหลดข้อมูลบัญชีโรงเรียน...
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="field-label">ชื่อผู้โอน / ชำระแทนนักเรียน <span class="req">*</span></label>
+            <input id="f-payerName" type="text" required class="inp" placeholder="ระบุว่าโอนชำระค่าเทอมของใคร">
+          </div>
+          <div>
+            <label class="field-label">ยอดเงินที่โอน (บาท) <span class="req">*</span></label>
+            <input id="f-transferAmount" type="number" required min="1" step="0.01" class="inp">
+          </div>
+          <div>
+            <label class="field-label">วัน-เวลาที่โอน <span class="req">*</span></label>
+            <input id="f-transferDateTime" type="text" required class="inp" placeholder="เช่น 21/12/2569 14:30">
+          </div>
+          <div>
+            <label class="field-label">เลขที่อ้างอิงสลิป (กันซ้ำ)</label>
+            <input id="f-slipRefNo" type="text" class="inp" placeholder="ถ้ามี">
+          </div>
+        </div>
+        <label class="border-2 border-dashed border-pink-300 bg-pink-50/50 rounded-xl p-4 block cursor-pointer">
+          <span class="font-bold text-pink-800 text-sm">แนบสลิปโอนเงิน (JPG / PNG / PDF) <span class="req">*</span></span>
+          <input type="file" accept="image/*,application/pdf" data-doc="slip" required class="block w-full text-xs mt-1.5">
+        </label>
+      </section>
+
+      <button type="submit" class="w-full py-3.5 rounded-2xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-base shadow-md cursor-pointer">
+        📤 ส่งเอกสารมอบตัวและสลิปโอนเงิน
+      </button>
+    </form>
+
+    <div id="submit-result" class="hidden rounded-2xl border p-5 bg-white shadow-sm space-y-2"></div>
+  </main>
+
+  <script>
+    const SPECIAL_API_URL = 'https://script.google.com/macros/s/AKfycbwaGMT9urY0aMaswZtOOZu7wBnK71ZxIgbcM5-OU4Hzt-Ay6H7B_7RSwiaCNPEmMWCN7g/exec';
+
+    function setLoading(show, text) {
+      const el = document.getElementById('loading');
+      document.getElementById('loading-text').textContent = text || 'กำลังดำเนินการ...';
+      el.classList.toggle('hidden', !show);
+      el.classList.toggle('flex', show);
+    }
+
+    async function loadBankInfo() {
+      try {
+        const res = await fetch(`${SPECIAL_API_URL}?action=getPaymentInfo`);
+        const json = await res.json();
+        if (json.status === 'SUCCESS' && json.paymentInfo) {
+          const p = json.paymentInfo;
+          document.getElementById('bank-box').innerHTML =
+            `<strong>${p.bankName}</strong> • ชื่อบัญชี: <strong>${p.accountName}</strong> • เลขที่บัญชี: <strong>${p.accountNo}</strong>`;
+        }
+      } catch (e) {
+        document.getElementById('bank-box').textContent = 'กรุณาตรวจสอบเลขที่บัญชีจากประกาศของโรงเรียน';
+      }
+    }
+
+    async function lookupStatus() {
+      const id = document.getElementById('lookup-id').value.trim();
+      if (!id) return alert('กรุณากรอกเลขประจำตัว');
+      setLoading(true, 'กำลังค้นหาข้อมูล...');
+      try {
+        const res = await fetch(`${SPECIAL_API_URL}?action=lookupEnrollment&idNumber=${encodeURIComponent(id)}`);
+        const json = await res.json();
+        const box = document.getElementById('lookup-result');
+        box.classList.remove('hidden');
+        if (json.status === 'FOUND') {
+          const r = json.record;
+          box.className = 'rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-950 space-y-1';
+          box.innerHTML = `
+            <div><strong>รหัสมอบตัว:</strong> ${r.enrollId} • <strong>สถานะ:</strong> ${r.enrollStatus}</div>
+            <div><strong>ผู้สมัคร:</strong> ${r.prefix || ''}${r.firstName || ''} ${r.lastName || ''}</div>
+            ${r.rejectReason ? `<div class="text-rose-700 font-semibold">เหตุผลที่ตีกลับ: ${r.rejectReason}</div>` : ''}
+          `;
+          ['idNumber','prefix','firstName','lastName','phone','plan1','appNo','officialNo','payerName','transferAmount','transferDateTime','slipRefNo'].forEach(k => {
+            const el = document.getElementById('f-' + k);
+            if (el && r[k]) el.value = r[k];
+          });
+          if (r.round) document.getElementById('f-round').value = r.round;
+          if (r.subType) document.getElementById('f-subType').value = r.subType;
+        } else {
+          box.className = 'rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700';
+          box.textContent = 'ยังไม่พบข้อมูลการมอบตัวในระบบ สามารถกรอกและส่งใหม่ได้เลยครับ';
+        }
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function submitEnrollment(e) {
+      e.preventDefault();
+      if (!document.getElementById('agree-pdpa').checked) {
+        return alert('กรุณายอมรับข้อตกลงก่อนส่งข้อมูล');
+      }
+      setLoading(true, 'กำลังอัปโหลดเอกสารและสลิป...');
+      try {
+        const files = {};
+        const inputs = document.querySelectorAll('input[type="file"][data-doc]');
+        for (const inp of inputs) {
+          const f = inp.files && inp.files[0];
+          if (!f) continue;
+          if (f.size > 5 * 1024 * 1024) {
+            throw new Error(`ไฟล์ "${inp.dataset.doc}" มีขนาดเกิน 5 MB`);
+          }
+          files[inp.dataset.doc] = await fileToBase64(f);
+        }
+
+        const payload = {
+          action: 'submitSpecialEnrollment',
+          data: {
+            idNumber: document.getElementById('f-idNumber').value.trim(),
+            round: document.getElementById('f-round').value,
+            subType: document.getElementById('f-subType').value,
+            prefix: document.getElementById('f-prefix').value.trim(),
+            firstName: document.getElementById('f-firstName').value.trim(),
+            lastName: document.getElementById('f-lastName').value.trim(),
+            phone: document.getElementById('f-phone').value.trim(),
+            plan1: document.getElementById('f-plan1').value.trim(),
+            appNo: document.getElementById('f-appNo').value.trim(),
+            officialNo: document.getElementById('f-officialNo').value.trim(),
+            payerName: document.getElementById('f-payerName').value.trim(),
+            transferAmount: document.getElementById('f-transferAmount').value.trim(),
+            transferDateTime: document.getElementById('f-transferDateTime').value.trim(),
+            slipRefNo: document.getElementById('f-slipRefNo').value.trim()
+          },
+          files: files
+        };
+
+        const res = await fetch(SPECIAL_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+        const out = document.getElementById('submit-result');
+        out.classList.remove('hidden');
+        if (json.status === 'SUCCESS') {
+          out.className = 'rounded-2xl border border-emerald-300 bg-emerald-50 p-5 text-emerald-950 space-y-1.5';
+          out.innerHTML = `
+            <div class="text-base font-bold">✅ ส่งข้อมูลมอบตัวเรียบร้อยแล้ว</div>
+            <div class="text-sm">รหัสมอบตัว: <strong>${json.enrollId}</strong> • สถานะ: <strong>${json.enrollStatus}</strong></div>
+            <div class="text-sm">สถานะสลิป: <strong>${json.slipStatus}</strong> — ${json.slipNote || ''}</div>
+            <div class="text-xs text-emerald-800">กรุณาแคปหน้าจอนี้เก็บไว้เป็นหลักฐาน จนกว่าเจ้าหน้าที่การเงินและฝ่ายรับสมัครจะยืนยัน</div>
+          `;
+          out.scrollIntoView({ behavior: 'smooth' });
+        } else {
+          out.className = 'rounded-2xl border border-rose-300 bg-rose-50 p-5 text-rose-900 text-sm';
+          out.textContent = json.message || 'เกิดข้อผิดพลาดในการส่งข้อมูล';
+        }
+      } catch (err) {
+        alert(err.message || 'เชื่อมต่อระบบไม่ได้');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadBankInfo();
+  </script>
+</body>
+</html>
