@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ตรวจการมอบตัวรอบพิเศษ - โรงเรียนภัทรญาณวิทยา</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    html, body { font-family: 'Sarabun', sans-serif; background-color: #f1f5f9; color: #0f172a; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <header class="bg-slate-900 text-white shadow">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span>🔒</span>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold">ระบบตรวจเอกสารและสลิป (รอบพิเศษ)</h1>
+          <p class="text-xs text-slate-300">โรงเรียนภัทรญาณวิทยา • สำหรับเจ้าหน้าที่รับสมัครและการเงิน</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="special-enroll.html" class="px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-xs font-bold">หน้าผู้ปกครอง</a>
+        <a href="index.html" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold">หน้าแรก</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-5 space-y-4">
+
+    <!-- Login -->
+    <section id="login-card" class="max-w-md mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-3 mt-6">
+      <h2 class="text-base font-bold text-slate-800">เข้าสู่ระบบเจ้าหน้าที่</h2>
+      <input id="admin-pass" type="password" placeholder="รหัสผ่านเจ้าหน้าที่รอบพิเศษ" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm">
+      <button type="button" onclick="login()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer">
+        เข้าสู่ระบบ
+      </button>
+    </section>
+
+    <!-- Dashboard -->
+    <section id="dash-card" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <input id="staff-name" type="text" value="เจ้าหน้าที่รับสมัคร" placeholder="ชื่อผู้ตรวจ" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm">
+          <select id="filter-status" onchange="renderRows()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white">
+            <option value="ALL">ทุกสถานะ</option>
+            <option value="รอตรวจ">รอตรวจ</option>
+            <option value="ยืนยันแล้ว">ยืนยันแล้ว</option>
+            <option value="ตีกลับ">ตีกลับ</option>
+          </select>
+        </div>
+        <button type="button" onclick="loadList()" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold cursor-pointer">
+          🔄 รีเฟรชรายการ
+        </button>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-sm">
+        <table class="w-full text-xs sm:text-sm border-collapse">
+          <thead>
+            <tr class="bg-slate-100 text-slate-700 text-left">
+              <th class="p-3 border-b">ผู้สมัคร</th>
+              <th class="p-3 border-b">การโอนเงิน / สลิป</th>
+              <th class="p-3 border-b">ไฟล์ใน Drive</th>
+              <th class="p-3 border-b">สถานะ</th>
+              <th class="p-3 border-b">ดำเนินการ</th>
+            </tr>
+          </thead>
+          <tbody id="rows-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SPECIAL_API_URL = 'https://script.google.com/macros/s/AKfycbwaGMT9urY0aMaswZtOOZu7wBnK71ZxIgbcM5-OU4Hzt-Ay6H7B_7RSwiaCNPEmMWCN7g/exec';
+    let TOKEN = '';
+    let RECORDS = [];
+
+    async function postApi(payload) {
+      const res = await fetch(SPECIAL_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      return res.json();
+    }
+
+    async function login() {
+      const pass = document.getElementById('admin-pass').value;
+      const json = await postApi({ action: 'specialAdminLogin', password: pass });
+      if (json.status === 'SUCCESS') {
+        TOKEN = json.token;
+        document.getElementById('login-card').classList.add('hidden');
+        document.getElementById('dash-card').classList.remove('hidden');
+        loadList();
+      } else {
+        alert(json.message || 'รหัสผ่านไม่ถูกต้อง');
+      }
+    }
+
+    async function loadList() {
+      const json = await postApi({ action: 'specialAdminList', token: TOKEN });
+      if (json.status === 'SUCCESS') {
+        RECORDS = json.records || [];
+        renderRows();
+      } else {
+        alert(json.message || 'โหลดรายการไม่สำเร็จ');
+      }
+    }
+
+    function renderRows() {
+      const filter = document.getElementById('filter-status').value;
+      const list = RECORDS.filter(r => filter === 'ALL' || r.enrollStatus === filter);
+      const body = document.getElementById('rows-body');
+
+      if (!list.length) {
+        body.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-slate-400">ไม่พบรายการ</td></tr>';
+        return;
+      }
+
+      body.innerHTML = list.map(r => {
+        const dupWarn = r.aiSlipStatus === 'DUPLICATE_REF'
+          ? '<div class="text-rose-600 font-bold text-xs">⚠️ เลขอ้างอิงซ้ำ</div>'
+          : '';
+        const links = [
+          r.docTranscriptUrl && `<a href="${r.docTranscriptUrl}" target="_blank" class="text-sky-700 underline">ปพ.1</a>`,
+          r.docHouseRegUrl && `<a href="${r.docHouseRegUrl}" target="_blank" class="text-sky-700 underline">ทะเบียนบ้าน</a>`,
+          r.docIdCardUrl && `<a href="${r.docIdCardUrl}" target="_blank" class="text-sky-700 underline">บัตร</a>`,
+          r.slipUrl && `<a href="${r.slipUrl}" target="_blank" class="text-pink-700 font-bold underline">สลิป</a>`,
+          r.driveFolderUrl && `<a href="${r.driveFolderUrl}" target="_blank" class="text-emerald-700 underline">โฟลเดอร์</a>`
+        ].filter(Boolean).join(' • ');
+
+        return `
+          <tr class="border-b align-top">
+            <td class="p-3">
+              <div class="font-bold">${r.prefix || ''}${r.firstName || ''} ${r.lastName || ''}</div>
+              <div class="text-xs text-slate-500">${r.idNumber} • ${r.round || ''}</div>
+              <div class="text-xs text-slate-500">โทร: ${r.phone || '-'}</div>
+            </td>
+            <td class="p-3">
+              <div>ผู้โอน: <strong>${r.payerName || '-'}</strong></div>
+              <div>ยอด: <strong>${r.transferAmount || '-'}</strong> บาท (${r.transferDateTime || '-'})</div>
+              <div class="text-xs text-slate-500">Ref: ${r.slipRefNo || '-'}</div>
+              ${dupWarn}
+            </td>
+            <td class="p-3 space-x-1">${links || '-'}</td>
+            <td class="p-3">
+              <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100">${r.enrollStatus || 'รอตรวจ'}</span>
+              ${r.rejectReason ? `<div class="text-xs text-rose-600 mt-1">${r.rejectReason}</div>` : ''}
+            </td>
+            <td class="p-3 space-y-1.5 whitespace-nowrap">
+              <button type="button" onclick="verify('${r.idNumber}', 'ยืนยันแล้ว')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">✓ ยืนยัน</button>
+              <button type="button" onclick="rejectRow('${r.idNumber}')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">ตีกลับ</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function verify(idNumber, enrollStatus, rejectReason) {
+      const verifiedBy = document.getElementById('staff-name').value.trim() || 'เจ้าหน้าที่รับสมัคร';
+      const json = await postApi({ action: 'specialAdminVerify', token: TOKEN, idNumber, enrollStatus, rejectReason: rejectReason || '', verifiedBy });
+      if (json.status === 'SUCCESS') {
+        loadList();
+      } else {
+        alert(json.message || 'อัปเดตไม่สำเร็จ');
+      }
+    }
+
+    function rejectRow(idNumber) {
+      const reason = prompt('ระบุเหตุผลที่ตีกลับ (เช่น สลิปไม่ชัด / ปพ.1 ขาดหน้าหลัง):');
+      if (reason === null) return;
+      verify(idNumber, 'ตีกลับ', reason.trim() || 'เอกสารหรือสลิปไม่ครบถ้วน');
+    }
+  </script>
+</body>
+</html>
