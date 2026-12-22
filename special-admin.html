@@ -3,223 +3,430 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ตรวจการมอบตัวรอบพิเศษ - โรงเรียนภัทรญาณวิทยา</title>
+  <title>ระบบตรวจเอกสารและสลิป (รอบพิเศษ) - โรงเรียนภัทรญาณวิทยา</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    html, body { font-family: 'Sarabun', sans-serif; background-color: #f1f5f9; color: #0f172a; }
+    html, body {
+      font-family: 'Sarabun', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <header class="bg-slate-900 text-white shadow">
-    <div class="max-w-6xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5">
-        <span>🔒</span>
+  <!-- Loading -->
+  <div id="adm-loading" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-xl px-6 py-4 flex items-center gap-3">
+      <div class="w-6 h-6 border-4 border-pink-200 border-t-pink-600 rounded-full animate-spin"></div>
+      <span id="adm-loading-text" class="text-sm font-bold text-slate-700">กำลังประมวลผล...</span>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-slate-950 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="text-xl" aria-hidden="true">🔒</span>
         <div>
-          <h1 class="text-base sm:text-lg font-bold">ระบบตรวจเอกสารและสลิป (รอบพิเศษ)</h1>
+          <h1 class="text-base sm:text-lg font-bold leading-tight">ระบบตรวจเอกสารและสลิป (รอบพิเศษ)</h1>
           <p class="text-xs text-slate-300">โรงเรียนภัทรญาณวิทยา • สำหรับเจ้าหน้าที่รับสมัครและการเงิน</p>
         </div>
       </div>
       <div class="flex items-center gap-2">
-        <a href="special-enroll.html" class="px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-xs font-bold">หน้าผู้ปกครอง</a>
-        <a href="index.html" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold">หน้าแรก</a>
+        <a href="special-enroll.html" class="px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-xs sm:text-sm font-bold">
+          หน้าผู้ปกครอง
+        </a>
+        <a href="index.html" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-semibold border border-slate-700">
+          หน้าแรก
+        </a>
       </div>
     </div>
   </header>
 
-  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-5 space-y-4">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
 
-    <!-- Login -->
-    <section id="login-card" class="max-w-md mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-3 mt-6">
-      <h2 class="text-base font-bold text-slate-800">เข้าสู่ระบบเจ้าหน้าที่</h2>
-      <input id="admin-pass" type="password" placeholder="รหัสผ่านเจ้าหน้าที่รอบพิเศษ" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" onkeydown="if(event.key==='Enter')login()">
-      <button type="button" onclick="login()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer">
-        เข้าสู่ระบบ
-      </button>
+    <!-- ================= LOGIN VIEW ================= -->
+    <section id="view-login" class="max-w-md mx-auto mt-8">
+      <form onsubmit="handleLogin(event)" class="bg-white rounded-2xl shadow-md border border-slate-200 p-6 space-y-4">
+        <h2 class="text-lg font-bold text-slate-900">เข้าสู่ระบบเจ้าหน้าที่</h2>
+        <div>
+          <input
+            type="password"
+            id="login-password"
+            required
+            placeholder="รหัสผ่านเจ้าหน้าที่รอบพิเศษ"
+            class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-pink-600"
+          >
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 text-white font-bold text-sm cursor-pointer">
+          เข้าสู่ระบบ
+        </button>
+      </form>
     </section>
 
-    <!-- Dashboard -->
-    <section id="dash-card" class="hidden space-y-4">
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-2">
-          <input id="staff-name" type="text" value="เจ้าหน้าที่รับสมัคร" placeholder="ชื่อผู้ตรวจ" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm">
-          <select id="filter-status" onchange="renderRows()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white">
-            <option value="ALL">ทุกสถานะ</option>
+    <!-- ================= DASHBOARD VIEW ================= -->
+    <section id="view-dashboard" class="hidden space-y-4">
+
+      <!-- แถบตัวกรองและปุ่ม -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 flex-1">
+          <input
+            type="text"
+            id="filter-search"
+            oninput="renderTable()"
+            placeholder="ค้นหาชื่อ / เลขบัตรฯ / แผนการเรียน"
+            class="border border-slate-300 rounded-xl px-3.5 py-2 text-sm w-full sm:w-64"
+          >
+          <select id="filter-status" onchange="renderTable()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+            <option value="">ทุกสถานะ</option>
             <option value="รอตรวจ">รอตรวจ</option>
             <option value="ยืนยันแล้ว">ยืนยันแล้ว</option>
+            <option value="ยืนยันแบบมีเงื่อนไข">ยืนยันแบบมีเงื่อนไข</option>
             <option value="ตีกลับ">ตีกลับ</option>
           </select>
+          <input
+            type="text"
+            id="staff-name"
+            value="เจ้าหน้าที่รับสมัคร"
+            placeholder="เจ้าหน้าที่รับสมัคร"
+            class="border border-slate-300 rounded-xl px-3 py-2 text-sm w-full sm:w-48"
+          >
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="changeAdminPassword()" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold cursor-pointer">
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="openChangePassModal()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold cursor-pointer">
             🔑 เปลี่ยนรหัส
           </button>
-          <button type="button" onclick="loadList()" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold cursor-pointer">
+          <button type="button" onclick="loadRecords()" class="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs sm:text-sm font-bold cursor-pointer">
             🔄 รีเฟรชรายการ
           </button>
         </div>
       </div>
 
-      <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-sm">
-        <table class="w-full text-xs sm:text-sm border-collapse">
+      <!-- สรุปจำนวน -->
+      <div id="summary-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm"></div>
+
+      <!-- ตาราง -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
           <thead>
-            <tr class="bg-slate-100 text-slate-700 text-left">
-              <th class="p-3 border-b">ผู้สมัคร</th>
-              <th class="p-3 border-b">การโอนเงิน / สลิป</th>
-              <th class="p-3 border-b">ไฟล์ใน Drive</th>
-              <th class="p-3 border-b">สถานะ</th>
-              <th class="p-3 border-b">ดำเนินการ</th>
+            <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+              <th class="p-3">ผู้สมัคร</th>
+              <th class="p-3">การโอนเงิน / สลิป</th>
+              <th class="p-3">ไฟล์ใน Drive</th>
+              <th class="p-3">สถานะ</th>
+              <th class="p-3 text-right">ดำเนินการ</th>
             </tr>
           </thead>
-          <tbody id="rows-body"></tbody>
+          <tbody id="records-tbody" class="divide-y divide-slate-100"></tbody>
         </table>
       </div>
     </section>
+
   </main>
 
+  <!-- ================= MODAL: ตรวจเอกสาร & ตีกลับไปส่งวันเปิดเทอม ================= -->
+  <div id="verify-modal" onclick="if(event.target===this) closeVerifyModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="bg-white max-w-2xl w-full rounded-2xl shadow-2xl overflow-hidden border border-slate-200 max-h-[92vh] flex flex-col">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <h3 id="verify-modal-title" class="font-bold text-sm sm:text-base">ตรวจเอกสารและสลิป</h3>
+        <button type="button" onclick="closeVerifyModal()" class="text-slate-300 hover:text-white font-bold cursor-pointer">×</button>
+      </div>
+      <div class="p-5 space-y-4 overflow-y-auto text-sm">
+        <div id="verify-student-info" class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">ผลการตรวจการมอบตัว</label>
+            <select id="verify-enroll-status" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white">
+              <option value="ยืนยันแล้ว">ยืนยันแล้ว</option>
+              <option value="ยืนยันแบบมีเงื่อนไข">ยืนยันแบบมีเงื่อนไข (ส่งเพิ่มวันเปิดเทอม)</option>
+              <option value="ตีกลับ">ตีกลับ (ให้นำฉบับจริงมาส่งวันเปิดเทอม)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">สถานะการเงิน / ยอดโอน</label>
+            <select id="verify-finance-status" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white">
+              <option value="รอตรวจสอบยอด">รอตรวจสอบยอด</option>
+              <option value="ตรวจสอบแล้ว (เงินเข้าแล้ว)">ตรวจสอบแล้ว (เงินเข้าแล้ว)</option>
+              <option value="ยอดไม่ตรง / รอการเงิน">ยอดไม่ตรง / รอการเงิน</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-bold text-rose-800">รายการที่ต้องนำมาส่งในวันเปิดภาคเรียนวันแรก (ไม่ต้องอัปโหลดซ้ำในเว็บ)</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-rose-50/70 border border-rose-200 rounded-xl p-3">
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="ret-chk" value="ปพ.1 ตัวจริง/สำเนา"> ปพ.1 ตัวจริง/สำเนา</label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="ret-chk" value="สำเนาทะเบียนบ้านนักเรียน"> สำเนาทะเบียนบ้านนักเรียน</label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="ret-chk" value="สำเนาบัตร ปชช. นักเรียน"> สำเนาบัตร ปชช. นักเรียน</label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="ret-chk" value="สำเนาใบสูติบัตร"> สำเนาใบสูติบัตร</label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="ret-chk" value="เอกสารบิดา/มารดา/ผู้ปกครอง"> เอกสารบิดา/มารดา/ผู้ปกครอง</label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="ret-chk" value="หลักฐานเปลี่ยนชื่อ-สกุล"> หลักฐานเปลี่ยนชื่อ-สกุล</label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="ret-chk" value="รูปถ่าย 1.5 นิ้ว"> รูปถ่าย 1.5 นิ้ว</label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="ret-chk" value="เขียนสำเนาถูกต้องใหม่"> เขียนสำเนาถูกต้องใหม่</label>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">หมายเหตุเพิ่มเติมถึงผู้ปกครอง</label>
+          <textarea id="verify-return-note" rows="3" placeholder="เช่น สำเนาทะเบียนบ้านบิดาไม่ชัด ให้ถือฉบับจริงมาส่งวันเปิดเทอมวันแรก" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeVerifyModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold cursor-pointer">ยกเลิก</button>
+          <button type="button" onclick="saveVerify()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold cursor-pointer">บันทึกผลการตรวจ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: เปลี่ยนรหัสผ่าน ================= -->
+  <div id="pass-modal" onclick="if(event.target===this) closeChangePassModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="bg-white max-w-sm w-full rounded-2xl p-5 space-y-3">
+      <h3 class="font-bold text-slate-900">เปลี่ยนรหัสผ่านเจ้าหน้าที่รอบพิเศษ</h3>
+      <input type="password" id="cp-current" placeholder="รหัสผ่านปัจจุบัน" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+      <input type="password" id="cp-new" placeholder="รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="closeChangePassModal()" class="px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer">ยกเลิก</button>
+        <button type="button" onclick="submitChangePassword()" class="px-4 py-1.5 rounded-lg bg-amber-500 text-white text-xs font-bold cursor-pointer">บันทึก</button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    const SPECIAL_API_URL = 'https://script.google.com/macros/s/AKfycbxPtumvGW9PYbSTvkpAlhzVoR6FA8ESZoknPteVuisEkkpddClMBZrZIbD1q-KwwLnHhg/exec';
+    const SPECIAL_GAS_URL = 'PUT_YOUR_SPECIAL_ENROLL_GAS_WEB_APP_URL_HERE';
     let TOKEN = '';
     let RECORDS = [];
+    let CURRENT_REC = null;
 
-    async function postApi(payload) {
-      const res = await fetch(SPECIAL_API_URL, {
+    function setLoading(show, text = 'กำลังประมวลผล...') {
+      const el = document.getElementById('adm-loading');
+      document.getElementById('adm-loading-text').textContent = text;
+      el.classList.toggle('hidden', !show);
+      el.classList.toggle('flex', show);
+    }
+
+    async function postGas(payload) {
+      const res = await fetch(SPECIAL_GAS_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(payload)
       });
-      const text = await res.text();
-      try {
-        return JSON.parse(text);
-      } catch (e) {
-        throw new Error('คำตอบจาก Apps Script ไม่ใช่ JSON: ' + text.slice(0, 120));
-      }
+      return res.json();
     }
 
-    async function login() {
-      const btn = document.querySelector('#login-card button');
-      const pass = document.getElementById('admin-pass').value;
-      btn.disabled = true;
-      btn.textContent = 'กำลังตรวจสอบ...';
+    async function handleLogin(e) {
+      e.preventDefault();
+      const password = document.getElementById('login-password').value;
+      setLoading(true, 'กำลังตรวจสอบรหัสผ่าน...');
       try {
-        const json = await postApi({ action: 'specialAdminLogin', password: pass });
-        if (json.status === 'SUCCESS') {
-          TOKEN = json.token;
-          document.getElementById('login-card').classList.add('hidden');
-          document.getElementById('dash-card').classList.remove('hidden');
-          await loadList();
-        } else {
+        const json = await postGas({ action: 'specialAdminLogin', password });
+        if (json.status !== 'SUCCESS') {
           alert(json.message || 'รหัสผ่านไม่ถูกต้อง');
+          return;
         }
+        TOKEN = json.token;
+        document.getElementById('view-login').classList.add('hidden');
+        document.getElementById('view-dashboard').classList.remove('hidden');
+        await loadRecords();
       } catch (err) {
-        alert(err.message || 'เชื่อมต่อระบบไม่ได้');
+        alert('Exception: ' + err.message);
       } finally {
-        btn.disabled = false;
-        btn.textContent = 'เข้าสู่ระบบ';
+        setLoading(false);
       }
     }
 
-    async function changeAdminPassword() {
-      const currentPassword = prompt('กรอกรหัสผ่านปัจจุบัน:');
-      if (currentPassword === null) return;
-      const newPassword = prompt('กรอกรหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร):');
-      if (newPassword === null) return;
-
+    async function loadRecords() {
+      setLoading(true, 'กำลังโหลดรายการผู้สมัคร...');
       try {
-        const json = await postApi({
-          action: 'specialAdminChangePassword',
-          token: TOKEN,
-          currentPassword: currentPassword.trim(),
-          newPassword: newPassword.trim()
-        });
-        if (json.status === 'SUCCESS') {
-          alert(json.message || 'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว');
-        } else {
-          alert(json.message || 'เปลี่ยนรหัสผ่านไม่สำเร็จ');
+        const json = await postGas({ action: 'specialAdminList', token: TOKEN });
+        if (json.status === 'UNAUTHORIZED') {
+          alert(json.message);
+          location.reload();
+          return;
         }
-      } catch (err) {
-        alert(err.message || 'เชื่อมต่อระบบไม่ได้');
-      }
-    }
-
-    async function loadList() {
-      const json = await postApi({ action: 'specialAdminList', token: TOKEN });
-      if (json.status === 'SUCCESS') {
+        if (json.status !== 'SUCCESS') {
+          alert(json.message || 'โหลดข้อมูลไม่สำเร็จ');
+          return;
+        }
         RECORDS = json.records || [];
-        renderRows();
-      } else {
-        alert(json.message || 'โหลดรายการไม่สำเร็จ');
+        renderSummary();
+        renderTable();
+      } catch (err) {
+        alert('Exception: ' + err.message);
+      } finally {
+        setLoading(false);
       }
     }
 
-    function renderRows() {
-      const filter = document.getElementById('filter-status').value;
-      const list = RECORDS.filter(r => filter === 'ALL' || r.enrollStatus === filter);
-      const body = document.getElementById('rows-body');
+    function renderSummary() {
+      const total = RECORDS.length;
+      const pending = RECORDS.filter(r => r.enrollStatus === 'รอตรวจ').length;
+      const ok = RECORDS.filter(r => r.enrollStatus === 'ยืนยันแล้ว' || r.enrollStatus === 'ยืนยันแบบมีเงื่อนไข').length;
+      const ret = RECORDS.filter(r => r.enrollStatus === 'ตีกลับ').length;
+      document.getElementById('summary-cards').innerHTML = `
+        <div class="bg-white rounded-xl border p-3"><div class="text-xs text-slate-500">ทั้งหมด</div><div class="text-xl font-bold">${total}</div></div>
+        <div class="bg-amber-50 rounded-xl border border-amber-200 p-3"><div class="text-xs text-amber-800">รอตรวจ</div><div class="text-xl font-bold text-amber-900">${pending}</div></div>
+        <div class="bg-emerald-50 rounded-xl border border-emerald-200 p-3"><div class="text-xs text-emerald-800">ยืนยันแล้ว / มีเงื่อนไข</div><div class="text-xl font-bold text-emerald-900">${ok}</div></div>
+        <div class="bg-rose-50 rounded-xl border border-rose-200 p-3"><div class="text-xs text-rose-800">ตีกลับ (ส่งเปิดเทอม)</div><div class="text-xl font-bold text-rose-900">${ret}</div></div>
+      `;
+    }
 
-      if (!list.length) {
-        body.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-slate-400">ไม่พบรายการ</td></tr>';
+    function renderTable() {
+      const q = (document.getElementById('filter-search').value || '').trim().toLowerCase();
+      const st = document.getElementById('filter-status').value;
+      const filtered = RECORDS.filter(r => {
+        const hitStatus = !st || r.enrollStatus === st;
+        const hay = `${r.prefix}${r.firstName} ${r.lastName} ${r.idNumber} ${r.plan1} ${r.payerName}`.toLowerCase();
+        return hitStatus && (!q || hay.includes(q));
+      });
+
+      const tbody = document.getElementById('records-tbody');
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-slate-400">ไม่พบรายการ</td></tr>';
         return;
       }
 
-      body.innerHTML = list.map(r => {
-        const dupWarn = r.aiSlipStatus === 'DUPLICATE_REF'
-          ? '<div class="text-rose-600 font-bold text-xs">⚠️ เลขอ้างอิงซ้ำ</div>'
-          : '';
+      tbody.innerHTML = filtered.map((r, i) => {
         const links = [
-          r.docTranscriptUrl && `<a href="${r.docTranscriptUrl}" target="_blank" class="text-sky-700 underline">ปพ.1</a>`,
-          r.docHouseRegUrl && `<a href="${r.docHouseRegUrl}" target="_blank" class="text-sky-700 underline">ทะเบียนบ้าน</a>`,
-          r.docIdCardUrl && `<a href="${r.docIdCardUrl}" target="_blank" class="text-sky-700 underline">บัตร</a>`,
-          r.docConsentUrl && `<a href="${r.docConsentUrl}" target="_blank" class="text-sky-700 underline">มอบอำนาจ/ผ่อนผัน</a>`,
-          r.docOtherUrl && `<a href="${r.docOtherUrl}" target="_blank" class="text-sky-700 underline">อื่น ๆ</a>`,
-          r.slipUrl && `<a href="${r.slipUrl}" target="_blank" class="text-pink-700 font-bold underline">สลิป</a>`,
-          r.driveFolderUrl && `<a href="${r.driveFolderUrl}" target="_blank" class="text-emerald-700 underline">โฟลเดอร์</a>`
+          r.slipUrl ? `<a href="${r.slipUrl}" target="_blank" class="text-pink-700 underline font-semibold">สลิป</a>` : '',
+          r.docTranscriptUrl ? `<a href="${r.docTranscriptUrl}" target="_blank" class="text-sky-700 underline">ปพ.1</a>` : '',
+          r.docHouseRegUrl ? `<a href="${r.docHouseRegUrl}" target="_blank" class="text-sky-700 underline">ทะ.บ.</a>` : '',
+          r.docIdCardUrl ? `<a href="${r.docIdCardUrl}" target="_blank" class="text-sky-700 underline">ปชช.</a>` : '',
+          r.guardianDocIdUrl ? `<a href="${r.guardianDocIdUrl}" target="_blank" class="text-amber-700 underline">ปชช.ผปค.</a>` : '',
+          r.driveFolderUrl ? `<a href="${r.driveFolderUrl}" target="_blank" class="text-slate-700 underline">โฟลเดอร์</a>` : ''
         ].filter(Boolean).join(' • ');
 
+        const badgeColor = r.enrollStatus === 'ยืนยันแล้ว' ? 'bg-emerald-100 text-emerald-800'
+          : r.enrollStatus === 'ตีกลับ' ? 'bg-rose-100 text-rose-800'
+          : r.enrollStatus === 'ยืนยันแบบมีเงื่อนไข' ? 'bg-sky-100 text-sky-800'
+          : 'bg-amber-100 text-amber-800';
+
         return `
-          <tr class="border-b align-top">
+          <tr class="hover:bg-slate-50">
             <td class="p-3">
-              <div class="font-bold">${r.prefix || ''}${r.firstName || ''} ${r.lastName || ''}</div>
-              <div class="text-xs text-slate-500">${r.idNumber} • ${r.round || ''}</div>
-              <div class="text-xs text-slate-500">โทร: ${r.phone || '-'}</div>
+              <div class="font-bold text-slate-900">${r.prefix || ''}${r.firstName || ''} ${r.lastName || ''}</div>
+              <div class="text-xs text-slate-500">${r.idNumber || ''} • ${r.round || ''}</div>
+              <div class="text-xs text-pink-700">${r.plan1 || ''}</div>
             </td>
+            <td class="p-3 text-xs">
+              <div>ชำระให้นักเรียน: <b>${r.payerName || '-'}</b></div>
+              <div>ยอด: <b>${r.transferAmount || '-'}</b> บาท • ${r.transferDateTime || '-'}</div>
+              <div class="text-slate-500">การเงิน: ${r.financeStatus || 'รอตรวจสอบยอด'}</div>
+            </td>
+            <td class="p-3 text-xs space-x-1">${links || '<span class="text-slate-400">-</span>'}</td>
             <td class="p-3">
-              <div>ผู้โอน: <strong>${r.payerName || '-'}</strong></div>
-              <div>ยอด: <strong>${r.transferAmount || '-'}</strong> บาท (${r.transferDateTime || '-'})</div>
-              <div class="text-xs text-slate-500">Ref: ${r.slipRefNo || '-'}</div>
-              ${dupWarn}
+              <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${badgeColor}">${r.enrollStatus || 'รอตรวจ'}</span>
+              ${r.returnItems ? `<div class="text-[11px] text-rose-700 mt-1">ส่งเปิดเทอม: ${r.returnItems}</div>` : ''}
             </td>
-            <td class="p-3 space-x-1">${links || '-'}</td>
-            <td class="p-3">
-              <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100">${r.enrollStatus || 'รอตรวจ'}</span>
-              ${r.rejectReason ? `<div class="text-xs text-rose-600 mt-1">${r.rejectReason}</div>` : ''}
-            </td>
-            <td class="p-3 space-y-1.5 whitespace-nowrap">
-              <button type="button" onclick="verify('${r.idNumber}', 'ยืนยันแล้ว')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">✓ ยืนยัน</button>
-              <button type="button" onclick="rejectRow('${r.idNumber}')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">ตีกลับ</button>
+            <td class="p-3 text-right">
+              <button type="button" onclick="openVerifyModal(${i})" data-idx="${i}" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-xs font-bold cursor-pointer">
+                ตรวจ / ตีกลับ
+              </button>
             </td>
           </tr>
         `;
       }).join('');
+
+      // ผูกเรกคอร์ดตาม idNumber ให้ชัวร์หลังกรอง
+      tbody.querySelectorAll('button[data-idx]').forEach((btn, idx) => {
+        const rec = filtered[idx];
+        btn.onclick = () => openVerifyByRecord(rec);
+      });
     }
 
-    async function verify(idNumber, enrollStatus, rejectReason) {
+    function openVerifyByRecord(rec) {
+      CURRENT_REC = rec;
+      document.getElementById('verify-modal-title').textContent = `ตรวจเอกสาร: ${rec.prefix || ''}${rec.firstName || ''} ${rec.lastName || ''}`;
+      document.getElementById('verify-student-info').innerHTML = `
+        <div><b>เลขประจำตัว:</b> ${rec.idNumber || '-'} &nbsp;|&nbsp; <b>รอบ/แผน:</b> ${rec.round || '-'} / ${rec.plan1 || '-'}</div>
+        <div><b>เงื่อนไขเอกสาร:</b> ${rec.guardianDocMode === 'GUARDIAN_ONLY' ? `ใช้เอกสารผู้ปกครองแทน (${rec.guardianReason || '-'})` : 'เอกสารบิดา-มารดาตามปกติ'}</div>
+      `;
+      document.getElementById('verify-enroll-status').value = ['ยืนยันแล้ว', 'ยืนยันแบบมีเงื่อนไข', 'ตีกลับ'].includes(rec.enrollStatus) ? rec.enrollStatus : 'ยืนยันแล้ว';
+      document.getElementById('verify-finance-status').value = rec.financeStatus || 'รอตรวจสอบยอด';
+      document.getElementById('verify-return-note').value = rec.returnNote || rec.rejectReason || '';
+
+      const selectedItems = String(rec.returnItems || '').split('|').map(s => s.trim());
+      document.querySelectorAll('.ret-chk').forEach(chk => {
+        chk.checked = selectedItems.includes(chk.value);
+      });
+
+      const modal = document.getElementById('verify-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeVerifyModal() {
+      const modal = document.getElementById('verify-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      CURRENT_REC = null;
+    }
+
+    async function saveVerify() {
+      if (!CURRENT_REC) return;
+      const returnItems = Array.from(document.querySelectorAll('.ret-chk:checked')).map(c => c.value);
+      const returnNote = document.getElementById('verify-return-note').value.trim();
+      const enrollStatus = document.getElementById('verify-enroll-status').value;
+      const financeStatus = document.getElementById('verify-finance-status').value;
       const verifiedBy = document.getElementById('staff-name').value.trim() || 'เจ้าหน้าที่รับสมัคร';
-      const json = await postApi({ action: 'specialAdminVerify', token: TOKEN, idNumber, enrollStatus, rejectReason: rejectReason || '', verifiedBy });
-      if (json.status === 'SUCCESS') {
-        loadList();
-      } else {
-        alert(json.message || 'อัปเดตไม่สำเร็จ');
+
+      setLoading(true, 'กำลังบันทึกผลการตรวจ...');
+      try {
+        const json = await postGas({
+          action: 'specialAdminVerify',
+          token: TOKEN,
+          idNumber: CURRENT_REC.idNumber,
+          enrollStatus,
+          financeStatus,
+          returnItems,
+          returnNote,
+          rejectReason: returnNote || returnItems.join(' | '),
+          verifiedBy
+        });
+        if (json.status !== 'SUCCESS') {
+          alert(json.message || 'บันทึกไม่สำเร็จ');
+          return;
+        }
+        closeVerifyModal();
+        await loadRecords();
+      } catch (err) {
+        alert('Exception: ' + err.message);
+      } finally {
+        setLoading(false);
       }
     }
 
-    function rejectRow(idNumber) {
-      const reason = prompt('ระบุเหตุผลที่ตีกลับ (เช่น สลิปไม่ชัด / ปพ.1 ขาดหน้าหลัง):');
-      if (reason === null) return;
-      verify(idNumber, 'ตีกลับ', reason.trim() || 'เอกสารหรือสลิปไม่ครบถ้วน');
+    function openChangePassModal() {
+      const m = document.getElementById('pass-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeChangePassModal() {
+      const m = document.getElementById('pass-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+    async function submitChangePassword() {
+      const currentPassword = document.getElementById('cp-current').value;
+      const newPassword = document.getElementById('cp-new').value;
+      setLoading(true, 'กำลังเปลี่ยนรหัสผ่าน...');
+      try {
+        const json = await postGas({ action: 'specialAdminChangePassword', token: TOKEN, currentPassword, newPassword });
+        alert(json.message || 'เสร็จสิ้น');
+        if (json.status === 'SUCCESS') {
+          document.getElementById('cp-current').value = '';
+          document.getElementById('cp-new').value = '';
+          closeChangePassModal();
+        }
+      } catch (err) {
+        alert('Exception: ' + err.message);
+      } finally {
+        setLoading(false);
+      }
     }
   </script>
 </body>
