@@ -9,715 +9,791 @@
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    html, body { font-family: 'Sarabun', sans-serif; background-color: #f8fafc; color: #1e293b; overflow-x: hidden; max-width: 100%; }
-    .field-label { display: block; font-size: 0.875rem; font-weight: 600; color: #334155; margin-bottom: 0.25rem; }
+    html, body {
+      font-family: 'Sarabun', sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+      overflow-x: hidden;
+    }
+    .field-label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 0.25rem;
+    }
     .req { color: #dc2626; font-weight: 700; }
-    #special-form .grid > * { min-width: 0; }
-    .inp { width: 100%; max-width: 100%; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 0.625rem; padding: 0.5rem 0.75rem; font-size: 0.925rem; background: #fff; color: #0f172a; }
-    .inp:focus { outline: none; border-color: #db2777; box-shadow: 0 0 0 3px rgba(219, 39, 119, 0.14); }
-    .inp[readonly] { background-color: #f1f5f9; color: #475569; }
-    .inp:disabled { background-color: #e2e8f0; color: #94a3b8; cursor: not-allowed; }
+    .form-input, .form-select, .form-textarea {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.625rem;
+      padding: 0.55rem 0.75rem;
+      font-size: 0.925rem;
+      background-color: #ffffff;
+      color: #0f172a;
+    }
+    .form-input:focus, .form-select:focus, .form-textarea:focus {
+      outline: none;
+      border-color: #db2777;
+      box-shadow: 0 0 0 3px rgba(219, 39, 119, 0.14);
+    }
+    .sig-pad {
+      width: 100%;
+      height: 150px;
+      border: 2px dashed #94a3b8;
+      border-radius: 0.75rem;
+      background: #ffffff;
+      touch-action: none;
+      cursor: crosshair;
+      display: block;
+    }
     @media (max-width: 768px) {
-      .inp, #lookup-id { font-size: 16px !important; }
+      .form-input, .form-select, .form-textarea { font-size: 16px !important; }
+    }
+    @page { size: A4 portrait; margin: 0; }
+    .a4-sheet {
+      width: 210mm;
+      min-height: 297mm;
+      padding: 10mm 12mm;
+      margin: 0 auto 14px auto;
+      background: #ffffff;
+      color: #000000;
+      box-sizing: border-box;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
+    }
+    .a4-table { width: 100%; border-collapse: collapse; }
+    .a4-table th, .a4-table td { border: 1px solid #000000; padding: 5px 7px; font-size: 12.5px; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; margin: 0 !important; }
+      #special-print-wrapper { display: block !important; background: #ffffff !important; }
+      .a4-sheet { box-shadow: none !important; margin: 0 !important; page-break-after: always; }
+      .a4-sheet:last-child { page-break-after: auto; }
     }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
   <!-- Loading -->
-  <div id="loading" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm">
-    <div class="bg-white rounded-2xl px-6 py-5 shadow-xl text-center space-y-2 max-w-xs">
-      <div class="w-9 h-9 mx-auto border-4 border-pink-200 border-t-pink-600 rounded-full animate-spin"></div>
-      <div id="loading-text" class="text-sm font-semibold text-slate-700">กำลังดำเนินการ...</div>
+  <div id="sp-loading" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm no-print">
+    <div class="bg-white rounded-2xl shadow-xl px-6 py-5 flex flex-col items-center gap-3 max-w-xs text-center">
+      <div class="w-10 h-10 border-4 border-pink-200 border-t-pink-600 rounded-full animate-spin"></div>
+      <div id="sp-loading-text" class="text-sm font-semibold text-slate-700">กำลังดำเนินการ...</div>
     </div>
   </div>
 
-  <!-- Header -->
-  <header class="bg-gradient-to-r from-pink-700 via-pink-600 to-rose-600 text-white shadow-md">
-    <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
-        <img src="logo.png" alt="โลโก้โรงเรียนภัทรญาณวิทยา" class="w-11 h-11 rounded-full bg-white p-1 object-contain shrink-0">
-        <div class="min-w-0">
-          <h1 class="text-base sm:text-xl font-bold truncate">มอบตัวและชำระเงินออนไลน์ (รอบพิเศษ) ปีการศึกษา 2570</h1>
-          <p class="text-xs sm:text-sm text-pink-100 truncate">โรงเรียนภัทรญาณวิทยา อำเภอนครชัยศรี จังหวัดนครปฐม</p>
+  <!-- Main App -->
+  <div id="sp-main-app" class="min-h-screen flex flex-col no-print">
+    <header class="bg-gradient-to-r from-pink-700 via-pink-600 to-rose-600 text-white shadow-md">
+      <div class="max-w-5xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <img src="logo.png" alt="โลโก้โรงเรียนภัทรญาณวิทยา" class="w-11 h-11 rounded-full bg-white p-1 object-contain shrink-0">
+          <div>
+            <h1 class="text-base sm:text-xl font-bold leading-tight">มอบตัวและชำระเงินออนไลน์ (รอบพิเศษ)</h1>
+            <p class="text-xs sm:text-sm text-pink-100">โรงเรียนภัทรญาณวิทยา ปีการศึกษา 2570</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="switchTab('status')" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-bold cursor-pointer">
+            ตรวจสถานะมอบตัว
+          </button>
+          <a href="special-admin.html" class="px-3 py-1.5 rounded-lg bg-slate-900/75 hover:bg-slate-900 text-xs sm:text-sm font-semibold border border-white/25">
+            เจ้าหน้าที่
+          </a>
+          <a href="index.html" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs sm:text-sm font-semibold">
+            หน้าแรก
+          </a>
         </div>
       </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <a href="special-admin.html" class="px-3 py-1.5 rounded-lg bg-slate-900/75 hover:bg-slate-900 text-xs sm:text-sm font-semibold">🔒 เจ้าหน้าที่</a>
-        <a href="index.html" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs sm:text-sm font-semibold">หน้าแรก</a>
-      </div>
-    </div>
-  </header>
+    </header>
 
-  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-5 space-y-5">
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 space-y-5">
 
-    <!-- ตรวจสถานะ / ค้นหาข้อมูลเดิม -->
-    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
-      <h2 class="text-base sm:text-lg font-bold text-slate-800">ตรวจสอบสถานะ / ดึงข้อมูลเดิม</h2>
-      <div class="flex flex-col sm:flex-row gap-2">
-        <input id="lookup-id" type="text" maxlength="13" placeholder="กรอกเลขบัตรประชาชน 13 หลัก / รหัส G / Passport" class="inp flex-1">
-        <button type="button" onclick="lookupStatus()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold cursor-pointer shrink-0">
-          🔍 ตรวจสถานะ
+      <!-- แถบเลือกโหมด -->
+      <div class="grid grid-cols-2 gap-3">
+        <button type="button" id="tab-btn-form" onclick="switchTab('form')" class="py-3 rounded-xl bg-pink-600 text-white font-bold text-sm shadow-sm cursor-pointer">
+          1. กรอกข้อมูลมอบตัว / ชำระเงิน / เซ็นใบมอบตัว
+        </button>
+        <button type="button" id="tab-btn-status" onclick="switchTab('status')" class="py-3 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold text-sm cursor-pointer">
+          2. ตรวจสถานะหลังมอบตัว (3 วัน) / รายการส่งวันเปิดเทอม
         </button>
       </div>
-      <div id="lookup-result" class="hidden rounded-xl border p-3.5 text-sm space-y-1"></div>
-    </section>
 
-    <!-- ข้อตกลง PDPA -->
-    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
-      <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ข้อตกลงและนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA)</h2>
-      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs sm:text-sm text-slate-700 space-y-1.5">
-        <p>1. ข้อมูลและไฟล์เอกสารที่ผู้ปกครอง/นักเรียนส่งในระบบ จะใช้เพื่อการมอบตัว ขึ้นทะเบียนนักเรียน และตรวจสอบการชำระเงินของโรงเรียนภัทรญาณวิทยาเท่านั้น</p>
-        <p>2. การตรวจสลิปดำเนินการโดยเจ้าหน้าที่การเงินและฝ่ายรับสมัครจากยอดเข้าบัญชีจริง ห้ามใช้สลิปซ้ำ และโปรดเก็บเอกสารฉบับจริงไว้ส่งตามวันนัดหรือวันเปิดภาคเรียน</p>
-        <p>3. เมื่อยืนยันแล้ว ระบบจะจัดเก็บไฟล์เอกสารและสลิปแยกโฟลเดอร์รายบุคคลใน Google Drive ของโรงเรียน</p>
-      </div>
-      <label class="flex items-start gap-2.5 text-sm text-slate-800 cursor-pointer">
-        <input id="agree-pdpa" type="checkbox" class="mt-1 w-4 h-4 accent-pink-600">
-        <span>ข้าพเจ้ารับทราบ ยินยอมตามนโยบาย PDPA กติกาการชำระเงิน และยืนยันว่าข้อมูลทั้งหมดเป็นความจริง</span>
-      </label>
-    </section>
+      <!-- ================= TAB 1: FORM ================= -->
+      <section id="tab-form" class="space-y-5">
+        <form id="special-enroll-form" onsubmit="submitSpecialForm(event)" class="space-y-5">
 
-    <!-- ฟอร์มครบทั้ง 4 ส่วนเหมือน index.html + เอกสาร + สลิป -->
-    <form id="special-form" onsubmit="submitEnrollment(event)" class="space-y-5">
+          <!-- ส่วนที่ 1: ข้อมูลส่วนตัว + รูป 1.5 นิ้ว -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+            <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 1 ข้อมูลส่วนตัวผู้สมัครและรูปถ่ายติดใบมอบตัว</h2>
 
-      <!-- ส่วนที่ 1: ข้อมูลส่วนตัวผู้สมัคร -->
-      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-        <h3 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 1 ข้อมูลส่วนตัวผู้สมัคร</h3>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row items-center gap-4">
+              <div class="w-24 h-32 rounded-lg border-2 border-dashed border-slate-300 bg-white flex items-center justify-center overflow-hidden shrink-0">
+                <img id="sp-photo-preview" src="" alt="รูปถ่าย 1.5 นิ้ว" class="hidden w-full h-full object-cover">
+                <span id="sp-photo-placeholder" class="text-xs text-slate-400 text-center px-1">รูปถ่าย<br>1.5 นิ้ว</span>
+              </div>
+              <div class="flex-1 space-y-1.5 text-center sm:text-left">
+                <div class="text-sm font-bold text-slate-800">รูปถ่ายชุดนักเรียนหน้าตรง (ขนาด 1.5 นิ้ว) <span class="req">*</span></div>
+                <p class="text-xs text-slate-500">ระบบจะนำรูปนี้ไปแสดงบนใบมอบตัวรอบพิเศษอัตโนมัติ (JPG / PNG / WebP)</p>
+                <label class="inline-block px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">
+                  เลือกรูปถ่ายนักเรียน
+                  <input type="file" id="sp-photo-file" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
+                </label>
+              </div>
+            </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <div>
-            <label class="field-label">เลขประจำตัวประชาชน / รหัส G / Passport <span class="req">*</span></label>
-            <input type="text" id="f-idNumber" required maxlength="13" class="inp" placeholder="13 หลัก">
-          </div>
-          <div>
-            <label class="field-label">วัน/เดือน/ปีเกิด (พ.ศ.)</label>
-            <input type="text" id="f-birthDateDisplay" class="inp" placeholder="เช่น 15/05/2557">
-          </div>
-          <div>
-            <label class="field-label">อายุ (ปี)</label>
-            <input type="number" id="f-age" min="5" max="30" class="inp" placeholder="เช่น 12">
-          </div>
-          <div>
-            <label class="field-label">เลขใบสมัคร / เลขที่นั่งสอบเดิม</label>
-            <div class="grid grid-cols-2 gap-1.5">
-              <input type="text" id="f-appNo" class="inp" placeholder="เลขใบสมัคร">
-              <input type="text" id="f-officialNo" class="inp" placeholder="เลขสอบ">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="field-label">เลขประจำตัวประชาชน / รหัส G <span class="req">*</span></label>
+                <input type="text" id="sp-idNumber" required maxlength="13" class="form-input" placeholder="13 หลัก หรือรหัส G">
+              </div>
+              <div>
+                <label class="field-label">คำนำหน้า <span class="req">*</span></label>
+                <select id="sp-prefix" required class="form-select" onchange="syncPayerNameDefault()">
+                  <option value="">-- เลือก --</option>
+                  <option value="ด.ช.">ด.ช.</option>
+                  <option value="ด.ญ.">ด.ญ.</option>
+                  <option value="นาย">นาย</option>
+                  <option value="นางสาว">นางสาว</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">เบอร์โทรศัพท์ติดต่อ <span class="req">*</span></label>
+                <input type="tel" id="sp-phone" required maxlength="10" class="form-input" placeholder="08xxxxxxxx">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="field-label">ชื่อ (ภาษาไทย) <span class="req">*</span></label>
+                <input type="text" id="sp-firstName" required class="form-input" oninput="syncPayerNameDefault()">
+              </div>
+              <div>
+                <label class="field-label">นามสกุล (ภาษาไทย) <span class="req">*</span></label>
+                <input type="text" id="sp-lastName" required class="form-input" oninput="syncPayerNameDefault()">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <div class="flex items-center justify-between">
+                  <label class="field-label">รหัสประจำบ้าน 11 หลัก (ท.ร.14) <span class="req">*</span></label>
+                  <button type="button" onclick="openModal('modal-house-guide')" class="text-xs font-bold text-sky-700 underline cursor-pointer">
+                    ดูตัวอย่างตำแหน่ง
+                  </button>
+                </div>
+                <input type="text" id="sp-houseCode" required maxlength="15" inputmode="numeric" class="form-input" placeholder="กรอก 11 หลัก ไม่ต้องใส่ขีด" oninput="cleanHouseCode(this)">
+              </div>
+              <div>
+                <label class="field-label">เลขที่ใบสมัคร / เลขที่ประจำตัว (ถ้ามี)</label>
+                <input type="text" id="sp-appNo" class="form-input" placeholder="ระบุถ้ามี">
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <div>
-            <label class="field-label">คำนำหน้า <span class="req">*</span></label>
-            <select id="f-prefix" required class="inp" onchange="syncGenderFromPrefix()">
-              <option value="">-- เลือก --</option>
-              <option value="เด็กชาย">เด็กชาย</option>
-              <option value="เด็กหญิง">เด็กหญิง</option>
-              <option value="นาย">นาย</option>
-              <option value="นางสาว">นางสาว</option>
-            </select>
-          </div>
-          <div>
-            <label class="field-label">ชื่อ (ภาษาไทย) <span class="req">*</span></label>
-            <input type="text" id="f-firstName" required class="inp" placeholder="ไม่ต้องใส่คำนำหน้า">
-          </div>
-          <div>
-            <label class="field-label">นามสกุล (ภาษาไทย) <span class="req">*</span></label>
-            <input type="text" id="f-lastName" required class="inp" placeholder="นามสกุล">
-          </div>
-          <div>
-            <label class="field-label">ชื่อเล่น</label>
-            <input type="text" id="f-nickName" class="inp" placeholder="เช่น นนท์">
-          </div>
-        </div>
+          <!-- ส่วนที่ 2: รอบที่สมัคร + แผนตามชั้น + ล็อกเกรด + โควตา -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+              <h2 class="text-base font-bold text-pink-700">ส่วนที่ 2 รอบที่สมัคร แผนการเรียน และโควตาคงเหลือ</h2>
+              <button type="button" onclick="openModal('modal-grade-guide')" class="px-3 py-1 rounded-full bg-pink-50 text-pink-700 border border-pink-200 text-xs font-bold cursor-pointer">
+                ดูเกณฑ์เกรดแต่ละแผน
+              </button>
+            </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div>
-            <label class="field-label">เพศ</label>
-            <select id="f-gender" class="inp">
-              <option value="ชาย">ชาย</option>
-              <option value="หญิง">หญิง</option>
-            </select>
-          </div>
-          <div>
-            <label class="field-label">เชื้อชาติ</label>
-            <input type="text" id="f-race" class="inp" value="ไทย">
-          </div>
-          <div>
-            <label class="field-label">สัญชาติ</label>
-            <input type="text" id="f-nationality" class="inp" value="ไทย">
-          </div>
-          <div>
-            <label class="field-label">ศาสนา</label>
-            <input type="text" id="f-religion" class="inp" value="พุทธ">
-          </div>
-        </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="field-label">รอบที่สมัคร <span class="req">*</span></label>
+                <select id="sp-round" required class="form-select" onchange="onRoundOrGradeChange()">
+                  <option value="ม.1 (รอบพิเศษ)">ม.1 (รอบพิเศษ)</option>
+                  <option value="ม.4 (รอบพิเศษ)">ม.4 (รอบพิเศษ)</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">ประเภท</label>
+                <select id="sp-subType" class="form-select">
+                  <option value="รอบพิเศษ">รอบพิเศษ</option>
+                  <option value="ผู้มีสิทธิ์ / ไม่มีที่เรียน">ผู้มีสิทธิ์ / ไม่มีที่เรียน</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">แผนการเรียนที่ประสงค์สมัคร <span class="req">*</span></label>
+                <select id="sp-plan" required class="form-select" onchange="renderQuotaHint()">
+                  <option value="">-- เลือกแผนการเรียน --</option>
+                </select>
+                <p id="sp-quota-hint" class="text-xs text-slate-600 mt-1 font-medium"></p>
+              </div>
+            </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <div>
-            <label class="field-label">หมู่เลือด</label>
-            <select id="f-bloodGroup" class="inp">
-              <option value="ไม่ทราบ">ไม่ทราบ</option>
-              <option value="A">A</option>
-              <option value="B">B</option>
-              <option value="AB">AB</option>
-              <option value="O">O</option>
-            </select>
+            <div id="sp-m4-grades" class="hidden bg-pink-50/70 border border-pink-200 rounded-xl p-4 space-y-2">
+              <div class="text-sm font-bold text-pink-900">ผลการเรียน 5 ภาคเรียน (ใช้คัดกรองสิทธิ์เลือกแผน ม.4)</div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label class="field-label">GPAX รวม 5 เทอม</label>
+                  <input type="number" id="sp-gpa5" min="0" max="4" step="0.01" class="form-input" placeholder="เช่น 3.00" oninput="onRoundOrGradeChange()">
+                </div>
+                <div>
+                  <label class="field-label">เกรด วิทย์</label>
+                  <input type="number" id="sp-gpaSci" min="0" max="4" step="0.01" class="form-input" placeholder="เช่น 3.00" oninput="onRoundOrGradeChange()">
+                </div>
+                <div>
+                  <label class="field-label">เกรด คณิต</label>
+                  <input type="number" id="sp-gpaMath" min="0" max="4" step="0.01" class="form-input" placeholder="เช่น 3.00" oninput="onRoundOrGradeChange()">
+                </div>
+                <div>
+                  <label class="field-label">เกรด ภาษาต่างประเทศ</label>
+                  <input type="number" id="sp-gpaEng" min="0" max="4" step="0.01" class="form-input" placeholder="เช่น 3.00" oninput="onRoundOrGradeChange()">
+                </div>
+              </div>
+              <p id="sp-grade-note" class="text-xs text-pink-800">กรอกเกรดเพื่อปลดล็อกแผนที่ผ่านเกณฑ์ (แผนที่ไม่ผ่านเกณฑ์จะกดเลือกไม่ได้)</p>
+            </div>
           </div>
-          <div>
-            <label class="field-label">น้ำหนัก (กก.)</label>
-            <input type="number" id="f-weight" min="10" max="250" step="0.1" class="inp">
-          </div>
-          <div>
-            <label class="field-label">ส่วนสูง (ซม.)</label>
-            <input type="number" id="f-height" min="50" max="250" step="0.1" class="inp">
-          </div>
-          <div>
-            <label class="field-label">เบอร์โทรนักเรียน <span class="req">*</span></label>
-            <input type="tel" id="f-phone" required maxlength="10" class="inp" placeholder="08xxxxxxxx">
-          </div>
-          <div>
-            <label class="field-label">เบอร์โทรบ้าน</label>
-            <input type="tel" id="f-homePhone" maxlength="10" class="inp">
-          </div>
-        </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label class="field-label">ความพิการ / ความบกพร่อง</label>
-            <select id="f-disabilityStatus" class="inp">
-              <option value="ไม่มี">ไม่มี</option>
-              <option value="มี">มี</option>
-            </select>
-          </div>
-          <div>
-            <label class="field-label">ระบุประเภทความบกพร่อง (ถ้ามี)</label>
-            <input type="text" id="f-disabilityType" class="inp">
-          </div>
-          <div>
-            <label class="field-label">ความสามารถพิเศษ</label>
-            <input type="text" id="f-specialSkill" class="inp">
-          </div>
-        </div>
+          <!-- ส่วนที่ 3: เอกสารประกอบ + เคสไม่มีพ่อ/แม่ + วิธีเขียนสำเนาถูกต้อง -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+            <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 3 อัปโหลดเอกสารประกอบมอบตัว</h2>
 
-        <div class="border-t border-slate-100 pt-3 space-y-3">
-          <div class="text-sm font-bold text-slate-700">สถานที่เกิด</div>
-          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <!-- กล่องวิธีเขียนสำเนาถูกต้อง -->
+            <div class="bg-sky-50 border border-sky-200 rounded-xl p-3.5 text-xs sm:text-sm text-sky-950 flex flex-wrap items-center justify-between gap-2">
+              <div class="space-y-0.5">
+                <div class="font-bold">วิธีเขียน "สำเนาถูกต้อง" (ลดการถูกตีกลับ)</div>
+                <div>เขียนคำว่า <span class="font-bold underline">"สำเนาถูกต้อง"</span> ลงบนสำเนาทุกแผ่น พร้อมลงชื่อผู้รับรองและวันที่ (ห้ามเขียนทับตัวเลขสำคัญ)</div>
+              </div>
+              <button type="button" onclick="copyCertText()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">
+                คัดลอกข้อความรับรอง
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="field-label">ปพ.1:ป (ม.1) / ปพ.1:บ (ม.4) <span class="req">*</span></label>
+                <input type="file" id="file-transcript" accept="image/*,.pdf" required class="form-input">
+              </div>
+              <div>
+                <label class="field-label">สำเนาทะเบียนบ้านนักเรียน <span class="req">*</span></label>
+                <input type="file" id="file-houseReg" accept="image/*,.pdf" required class="form-input">
+              </div>
+              <div>
+                <label class="field-label">สำเนาบัตรประจำตัวประชาชนนักเรียน <span class="req">*</span></label>
+                <input type="file" id="file-idCard" accept="image/*,.pdf" required class="form-input">
+              </div>
+              <div>
+                <label class="field-label">สำเนาใบสูติบัตรนักเรียน</label>
+                <input type="file" id="file-consent" accept="image/*,.pdf" class="form-input">
+              </div>
+            </div>
+
+            <!-- เงื่อนไขเอกสารบิดา / มารดา / ผู้ปกครอง -->
+            <div class="border border-amber-200 bg-amber-50/70 rounded-xl p-4 space-y-3">
+              <div class="text-sm font-bold text-amber-950">เอกสารบิดา / มารดา (กรณีไม่มีทั้งบิดาและมารดา หรือติดต่อไม่ได้ ให้ใช้เอกสารผู้ปกครองแทน)</div>
+              <div class="flex flex-wrap gap-4 text-sm">
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="radio" name="guardianDocMode" value="PARENTS" checked onchange="toggleGuardianDocMode()">
+                  <span>มีเอกสารบิดาและมารดา</span>
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="radio" name="guardianDocMode" value="GUARDIAN_ONLY" onchange="toggleGuardianDocMode()">
+                  <span>ไม่มีบิดา/มารดา หรือติดต่อไม่ได้ (ใช้เอกสารผู้ปกครองแทน)</span>
+                </label>
+              </div>
+
+              <div id="box-parents-docs" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="field-label">สำเนาบัตร ปชช. + ทะเบียนบ้าน บิดา</label>
+                  <input type="file" id="file-fatherDoc" accept="image/*,.pdf" class="form-input">
+                </div>
+                <div>
+                  <label class="field-label">สำเนาบัตร ปชช. + ทะเบียนบ้าน มารดา</label>
+                  <input type="file" id="file-motherDoc" accept="image/*,.pdf" class="form-input">
+                </div>
+              </div>
+
+              <div id="box-guardian-docs" class="hidden space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="field-label">สำเนาบัตร ปชช. ผู้ปกครอง <span class="req">*</span></label>
+                    <input type="file" id="file-guardianDocId" accept="image/*,.pdf" class="form-input">
+                  </div>
+                  <div>
+                    <label class="field-label">สำเนาทะเบียนบ้าน ผู้ปกครอง <span class="req">*</span></label>
+                    <input type="file" id="file-guardianDocHouse" accept="image/*,.pdf" class="form-input">
+                  </div>
+                </div>
+                <div>
+                  <label class="field-label">เหตุผลที่ใช้เอกสารผู้ปกครองแทน</label>
+                  <input type="text" id="sp-guardianReason" class="form-input" placeholder="เช่น อยู่กับปู่ย่า / ติดต่อบิดามารดาไม่ได้ / ถึงแก่กรรม">
+                </div>
+              </div>
+
+              <div>
+                <label class="field-label">เอกสารเพิ่มเติม / หลักฐานเปลี่ยนชื่อ-สกุล (ถ้ามี)</label>
+                <input type="file" id="file-other" accept="image/*,.pdf" class="form-input">
+              </div>
+            </div>
+
+            <label class="flex items-start gap-2 text-xs sm:text-sm text-slate-700 cursor-pointer">
+              <input type="checkbox" id="sp-cert-agree" required class="mt-1 w-4 h-4 accent-pink-600">
+              <span>ข้าพเจ้ารับรองว่าได้เขียน "สำเนาถูกต้อง" และลงลายมือชื่อรับรองเอกสารทุกฉบับตามคำแนะนำของโรงเรียน</span>
+            </label>
+          </div>
+
+          <!-- ส่วนที่ 6: ชำระเงิน -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+            <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 6 ชำระเงินและแนบสลิปโอนเงิน</h2>
+            <div class="bg-sky-50 border border-sky-200 rounded-xl px-4 py-3 text-xs sm:text-sm font-semibold text-sky-950">
+              ธนาคารกรุงไทย • ชื่อบัญชี: โรงเรียนภัทรญาณวิทยา • เลขที่บัญชี: ระบุเลขบัญชีโรงเรียน
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="field-label">ชำระให้นักเรียนชื่อ-นามสกุล <span class="req">*</span></label>
+                <input type="text" id="sp-payerName" required class="form-input" placeholder="เช่น ด.ช. ... / น.ส. ... (ไม่ต้องใส่ชื่อผู้โอน)">
+                <p class="text-xs text-slate-500 mt-1">กรอกชื่อ-นามสกุลนักเรียนที่ชำระเงิน (ชื่อผู้โอนตรวจสอบจากสลิปได้โดยตรง)</p>
+              </div>
+              <div>
+                <label class="field-label">ยอดเงินที่โอน (บาท) <span class="req">*</span></label>
+                <input type="number" id="sp-transferAmount" required min="0" step="0.01" class="form-input">
+              </div>
+              <div>
+                <label class="field-label">วัน-เวลาที่โอน <span class="req">*</span></label>
+                <input type="text" id="sp-transferDateTime" required class="form-input" placeholder="เช่น 22/12/2569 11:00">
+              </div>
+              <div>
+                <label class="field-label">เลขที่อ้างอิงสลิป (กันซ้ำ)</label>
+                <input type="text" id="sp-slipRefNo" class="form-input" placeholder="ถ้ามี">
+              </div>
+            </div>
             <div>
-              <label class="field-label">โรงพยาบาล / สถานที่เกิด</label>
-              <input type="text" id="f-birthHospital" class="inp">
-            </div>
-            <div>
-              <label class="field-label">จังหวัดที่เกิด</label>
-              <input type="text" id="f-birthProvince" class="inp">
-            </div>
-            <div>
-              <label class="field-label">อำเภอ/เขตที่เกิด</label>
-              <input type="text" id="f-birthDistrict" class="inp">
-            </div>
-            <div>
-              <label class="field-label">ตำบล/แขวงที่เกิด</label>
-              <input type="text" id="f-birthSubDistrict" class="inp">
+              <label class="field-label">แนบสลิปโอนเงิน (JPG / PNG / PDF) <span class="req">*</span></label>
+              <input type="file" id="file-slip" accept="image/*,.pdf" required class="form-input">
             </div>
           </div>
-        </div>
-      </section>
 
-      <!-- ส่วนที่ 2: การศึกษาเดิมและแผนการเรียน -->
-      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-        <h3 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 2 ข้อมูลการศึกษาเดิมและแผนการเรียน</h3>
+          <!-- ลายเซ็นออนไลน์บนใบมอบตัว -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+            <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ลงลายมือชื่อออนไลน์สำหรับใบมอบตัว</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <label class="field-label !mb-0">ลายมือชื่อผู้ปกครอง <span class="req">*</span></label>
+                  <button type="button" onclick="clearPad('parent')" class="text-xs font-bold text-rose-600 cursor-pointer">ล้างลายเซ็น</button>
+                </div>
+                <canvas id="pad-parent" class="sig-pad"></canvas>
+              </div>
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <label class="field-label !mb-0">ลายมือชื่อนักเรียน</label>
+                  <button type="button" onclick="clearPad('student')" class="text-xs font-bold text-rose-600 cursor-pointer">ล้างลายเซ็น</button>
+                </div>
+                <canvas id="pad-student" class="sig-pad"></canvas>
+              </div>
+            </div>
+          </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label class="field-label">รอบที่สมัคร <span class="req">*</span></label>
-            <select id="f-round" class="inp">
-              <option value="M1_General">ม.1 (รอบพิเศษ)</option>
-              <option value="M4_General">ม.4 (รอบพิเศษ)</option>
-              <option value="M4_Quota">ม.4 โควตา (รอบพิเศษ)</option>
-            </select>
-          </div>
-          <div>
-            <label class="field-label">ประเภท</label>
-            <select id="f-subType" class="inp">
-              <option value="เงื่อนไขพิเศษ">เงื่อนไขพิเศษ</option>
-              <option value="ทั่วไป">ทั่วไป</option>
-            </select>
-          </div>
-          <div>
-            <label class="field-label">แผนการเรียนที่ประสงค์สมัคร <span class="req">*</span></label>
-            <select id="f-plan1" required class="inp">
-              <option value="">-- เลือกแผนการเรียน --</option>
-              <option value="(ห้องเพชรภัทร SMART) วิทยาศาสตร์และคณิตศาสตร์">(ห้องเพชรภัทร SMART) วิทยาศาสตร์และคณิตศาสตร์</option>
-              <option value="วิทยาศาสตร์ - คณิตศาสตร์">วิทยาศาสตร์ - คณิตศาสตร์</option>
-              <option value="สถาปัตย์และนวัตกรรมเทคโนโลยี">สถาปัตย์และนวัตกรรมเทคโนโลยี</option>
-              <option value="ภาษาและสังคมศาสตร์">ภาษาและสังคมศาสตร์</option>
-              <option value="พหุศักยภาพ (อาหาร ดนตรี กีฬา ศิลปะ)">พหุศักยภาพ (อาหาร ดนตรี กีฬา ศิลปะ)</option>
-              <option value="ม.1 ห้องเพชรภัทร">ม.1 ห้องเพชรภัทร</option>
-              <option value="ม.1 ทั่วไป">ม.1 ทั่วไป</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="field-label">ชื่อโรงเรียนเดิม <span class="req">*</span></label>
-            <input type="text" id="f-oldSchool" required class="inp">
-          </div>
-          <div>
-            <label class="field-label">จังหวัดที่ตั้งโรงเรียนเดิม <span class="req">*</span></label>
-            <input type="text" id="f-oldSchoolProvince" required class="inp" value="นครปฐม">
-          </div>
-        </div>
-
-        <div class="bg-pink-50/70 border border-pink-200 rounded-xl p-4 space-y-3">
-          <div class="text-sm font-bold text-pink-900">ผลการเรียน 5 ภาคเรียน (สำหรับ ม.4 / ถ้ามี)</div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div><label class="field-label">GPAX รวม 5 เทอม</label><input type="number" id="f-gpa5" min="0" max="4" step="0.01" class="inp"></div>
-            <div><label class="field-label">เกรด วิทยาศาสตร์</label><input type="number" id="f-gpaSci" min="0" max="4" step="0.01" class="inp"></div>
-            <div><label class="field-label">เกรด คณิตศาสตร์</label><input type="number" id="f-gpaMath" min="0" max="4" step="0.01" class="inp"></div>
-            <div><label class="field-label">เกรด ภาษาต่างประเทศ</label><input type="number" id="f-gpaEng" min="0" max="4" step="0.01" class="inp"></div>
-          </div>
-        </div>
-
-        <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-          <input type="checkbox" id="f-creditBank" class="w-4 h-4 accent-pink-600">
-          <span>ประสงค์เทียบโอน / สะสมหน่วยกิต (Credit Bank)</span>
-        </label>
-      </section>
-
-      <!-- ส่วนที่ 3: ที่อยู่และการเดินทาง -->
-      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-        <h3 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 3 ข้อมูลที่อยู่และการเดินทาง</h3>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="field-label">รหัสประจำบ้าน 11 หลัก (ท.ร.14) <span class="req">*</span></label>
-            <input type="text" id="f-houseCode" required maxlength="15" inputmode="numeric" class="inp" placeholder="เช่น 73010123456">
-          </div>
-          <div>
-            <label class="field-label">ชื่อหมู่บ้าน / อาคาร (ถ้ามี)</label>
-            <input type="text" id="f-villageName" class="inp">
-          </div>
-        </div>
-
-        <div class="space-y-2">
-          <div class="text-sm font-bold text-slate-800">ที่อยู่ตามทะเบียนบ้าน</div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div><label class="field-label">บ้านเลขที่ <span class="req">*</span></label><input type="text" id="f-regHouseNo" required class="inp"></div>
-            <div><label class="field-label">หมู่ที่</label><input type="text" id="f-regMoo" class="inp"></div>
-            <div><label class="field-label">ซอย / ตรอก</label><input type="text" id="f-regSoi" class="inp"></div>
-            <div><label class="field-label">ถนน</label><input type="text" id="f-regRoad" class="inp"></div>
-          </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div><label class="field-label">จังหวัด <span class="req">*</span></label><input type="text" id="f-regProvince" required class="inp"></div>
-            <div><label class="field-label">อำเภอ/เขต <span class="req">*</span></label><input type="text" id="f-regDistrict" required class="inp"></div>
-            <div><label class="field-label">ตำบล/แขวง <span class="req">*</span></label><input type="text" id="f-regSubDistrict" required class="inp"></div>
-            <div><label class="field-label">รหัสไปรษณีย์</label><input type="text" id="f-regZipcode" maxlength="5" class="inp"></div>
-          </div>
-        </div>
-
-        <div class="space-y-2 border-t border-slate-100 pt-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="text-sm font-bold text-slate-800">ที่อยู่ปัจจุบันที่ติดต่อได้</div>
-            <button type="button" onclick="copyRegToCurrentAddress()" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">
-              📋 คัดลอกจากทะเบียนบ้าน
+          <div class="flex flex-wrap gap-3">
+            <button type="button" onclick="previewSpecialEnrollmentSheet()" class="px-5 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm cursor-pointer">
+              ดูตัวอย่างใบมอบตัว (A4)
+            </button>
+            <button type="submit" class="flex-1 py-3 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-base shadow-md cursor-pointer">
+              บันทึกการมอบตัวและสร้างใบมอบตัว
             </button>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div><label class="field-label">บ้านเลขที่</label><input type="text" id="f-curHouseNo" class="inp"></div>
-            <div><label class="field-label">หมู่ที่</label><input type="text" id="f-curMoo" class="inp"></div>
-            <div><label class="field-label">ซอย / ตรอก</label><input type="text" id="f-curSoi" class="inp"></div>
-            <div><label class="field-label">ถนน</label><input type="text" id="f-curRoad" class="inp"></div>
-          </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div><label class="field-label">จังหวัด</label><input type="text" id="f-curProvince" class="inp"></div>
-            <div><label class="field-label">อำเภอ/เขต</label><input type="text" id="f-curDistrict" class="inp"></div>
-            <div><label class="field-label">ตำบล/แขวง</label><input type="text" id="f-curSubDistrict" class="inp"></div>
-            <div><label class="field-label">รหัสไปรษณีย์</label><input type="text" id="f-curZipcode" maxlength="5" class="inp"></div>
-          </div>
-        </div>
-
-        <div class="border-t border-slate-100 pt-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div><label class="field-label">ระยะทางมาโรงเรียน (กม.)</label><input type="number" id="f-distanceKm" min="0" step="0.1" class="inp"></div>
-          <div>
-            <label class="field-label">วิธีเดินทาง</label>
-            <select id="f-transportMode" class="inp">
-              <option value="ผู้ปกครองรับ-ส่ง">ผู้ปกครองรับ-ส่ง</option>
-              <option value="รถประจำทาง / รถสองแถว">รถประจำทาง / รถสองแถว</option>
-              <option value="รถตู้ / รถโรงเรียน">รถตู้ / รถโรงเรียน</option>
-              <option value="รถจักรยานยนต์">รถจักรยานยนต์</option>
-              <option value="รถจักรยาน">รถจักรยาน</option>
-              <option value="เดินเท้า">เดินเท้า</option>
-            </select>
-          </div>
-          <div>
-            <label class="field-label">ค่าใช้จ่ายเดินทาง</label>
-            <select id="f-transportCostType" class="inp" onchange="toggleTransportCost()">
-              <option value="ฟรี">ฟรี / ไม่มีค่าใช้จ่าย</option>
-              <option value="รายวัน">รายวัน</option>
-              <option value="รายเดือน">รายเดือน</option>
-            </select>
-          </div>
-          <div><label class="field-label">จำนวนเงิน (บาท)</label><input type="number" id="f-transportCostAmount" min="0" class="inp" disabled></div>
-        </div>
+        </form>
       </section>
 
-      <!-- ส่วนที่ 4: ครอบครัว บิดา มารดา ผู้ปกครอง -->
-      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-5">
-        <h3 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 4 ข้อมูลครอบครัว บิดา มารดา และผู้ปกครอง</h3>
-
-        <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
-          <div><label class="field-label text-xs">พี่ชาย</label><input type="number" id="f-siblingBrothers" min="0" value="0" class="inp" oninput="calcSiblings()"></div>
-          <div><label class="field-label text-xs">พี่สาว</label><input type="number" id="f-siblingSisters" min="0" value="0" class="inp" oninput="calcSiblings()"></div>
-          <div><label class="field-label text-xs">น้องชาย</label><input type="number" id="f-siblingYoungerBrothers" min="0" value="0" class="inp" oninput="calcSiblings()"></div>
-          <div><label class="field-label text-xs">น้องสาว</label><input type="number" id="f-siblingYoungerSisters" min="0" value="0" class="inp" oninput="calcSiblings()"></div>
-          <div><label class="field-label text-xs">รวม (คน)</label><input type="number" id="f-siblingTotal" value="0" readonly class="inp"></div>
-          <div><label class="field-label text-xs">เรียนที่ รร.นี้</label><input type="number" id="f-siblingInSchool" min="0" value="0" class="inp"></div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="field-label">ปัจจุบันนักเรียนอาศัยอยู่กับ</label>
-            <select id="f-liveWith" class="inp">
-              <option value="บิดาและมารดา">บิดาและมารดา</option>
-              <option value="บิดา">บิดา</option>
-              <option value="มารดา">มารดา</option>
-              <option value="ปู่/ย่า/ตา/ยาย">ปู่/ย่า/ตา/ยาย</option>
-              <option value="ญาติ">ญาติ</option>
-              <option value="อื่นๆ">อื่นๆ</option>
-            </select>
+      <!-- ================= TAB 2: STATUS (3 DAYS AFTER) ================= -->
+      <section id="tab-status" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+          <h2 class="text-lg font-bold text-slate-800">ตรวจสอบสถานะการมอบตัว / ยอดเงิน / รายการที่ต้องนำมาส่งวันเปิดเทอม</h2>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="text" id="lookup-id-input" class="form-input" placeholder="กรอกเลขประจำตัวประชาชน 13 หลัก หรือรหัส G">
+            <button type="button" onclick="lookupStatus()" class="shrink-0 px-5 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-sm cursor-pointer">
+              ตรวจสอบสถานะ
+            </button>
           </div>
-          <div><label class="field-label">ระบุเพิ่มเติม (กรณีอื่นๆ)</label><input type="text" id="f-liveWithOther" class="inp"></div>
-        </div>
 
-        <!-- บิดา -->
-        <div class="border-t border-slate-100 pt-3 space-y-3">
-          <div class="text-sm font-bold text-slate-800">ข้อมูลบิดา</div>
-          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <div><label class="field-label">คำนำหน้า</label><input type="text" id="f-fatherPrefix" class="inp" value="นาย"></div>
-            <div><label class="field-label">ชื่อบิดา</label><input type="text" id="f-fatherFirstName" class="inp"></div>
-            <div><label class="field-label">นามสกุลบิดา</label><input type="text" id="f-fatherLastName" class="inp"></div>
-            <div><label class="field-label">เลขบัตรประชาชนบิดา</label><input type="text" id="f-fatherIdCard" maxlength="13" class="inp"></div>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
-            <div><label class="field-label">อาชีพบิดา</label><input type="text" id="f-fatherJob" class="inp"></div>
-            <div><label class="field-label">สถานที่ทำงาน</label><input type="text" id="f-fatherWorkplace" class="inp"></div>
-            <div><label class="field-label">รายได้/เดือน</label><input type="number" id="f-fatherIncome" min="0" value="0" class="inp" oninput="calcParentsIncome()"></div>
-            <div><label class="field-label">เบอร์โทรบิดา</label><input type="tel" id="f-fatherPhone" maxlength="10" class="inp"></div>
-            <div>
-              <label class="field-label">หมู่เลือด</label>
-              <select id="f-fatherBlood" class="inp">
-                <option value="ไม่ทราบ">ไม่ทราบ</option><option value="A">A</option><option value="B">B</option><option value="AB">AB</option><option value="O">O</option>
-              </select>
+          <div id="status-result-card" class="hidden border border-slate-200 rounded-xl p-4 space-y-3 bg-slate-50">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div id="st-name" class="text-base font-bold text-slate-900"></div>
+                <div id="st-meta" class="text-xs text-slate-600"></div>
+              </div>
+              <div class="flex gap-2">
+                <span id="st-enroll-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900"></span>
+                <span id="st-finance-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-900"></span>
+              </div>
             </div>
-          </div>
-        </div>
-
-        <!-- มารดา -->
-        <div class="border-t border-slate-100 pt-3 space-y-3">
-          <div class="text-sm font-bold text-slate-800">ข้อมูลมารดา</div>
-          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <div><label class="field-label">คำนำหน้า</label><input type="text" id="f-motherPrefix" class="inp" value="นาง"></div>
-            <div><label class="field-label">ชื่อมารดา</label><input type="text" id="f-motherFirstName" class="inp"></div>
-            <div><label class="field-label">นามสกุลมารดา</label><input type="text" id="f-motherLastName" class="inp"></div>
-            <div><label class="field-label">เลขบัตรประชาชนมารดา</label><input type="text" id="f-motherIdCard" maxlength="13" class="inp"></div>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
-            <div><label class="field-label">อาชีพมารดา</label><input type="text" id="f-motherJob" class="inp"></div>
-            <div><label class="field-label">สถานที่ทำงาน</label><input type="text" id="f-motherWorkplace" class="inp"></div>
-            <div><label class="field-label">รายได้/เดือน</label><input type="number" id="f-motherIncome" min="0" value="0" class="inp" oninput="calcParentsIncome()"></div>
-            <div><label class="field-label">เบอร์โทรมารดา</label><input type="tel" id="f-motherPhone" maxlength="10" class="inp"></div>
-            <div>
-              <label class="field-label">หมู่เลือด</label>
-              <select id="f-motherBlood" class="inp">
-                <option value="ไม่ทราบ">ไม่ทราบ</option><option value="A">A</option><option value="B">B</option><option value="AB">AB</option><option value="O">O</option>
-              </select>
+            <div id="st-return-box" class="hidden bg-rose-50 border border-rose-300 rounded-xl p-3.5 text-sm text-rose-950 space-y-1">
+              <div class="font-bold">รายการที่ถูกตีกลับ — ให้นำฉบับจริงมาส่งในวันเปิดภาคเรียนวันแรก (ไม่ต้องอัปโหลดซ้ำในระบบ)</div>
+              <div id="st-return-items" class="font-semibold"></div>
+              <div id="st-return-note" class="text-xs"></div>
             </div>
-          </div>
-        </div>
-
-        <div class="border-t border-slate-100 pt-3 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-          <div><label class="field-label">รายได้รวมบิดา+มารดา/เดือน</label><input type="number" id="f-parentsTotalIncome" value="0" readonly class="inp"></div>
-          <div class="sm:col-span-2">
-            <label class="field-label">สถานภาพบิดา-มารดา</label>
-            <div class="flex flex-wrap gap-3 text-sm mt-1">
-              <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="f-parentsStatus" value="อยู่ด้วยกัน"> อยู่ด้วยกัน</label>
-              <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="f-parentsStatus" value="แยกกันอยู่"> แยกกันอยู่</label>
-              <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="f-parentsStatus" value="หย่าร้าง"> หย่าร้าง</label>
-              <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="f-parentsStatus" value="บิดาถึงแก่กรรม"> บิดาถึงแก่กรรม</label>
-              <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="f-parentsStatus" value="มารดาถึงแก่กรรม"> มารดาถึงแก่กรรม</label>
-            </div>
-          </div>
-        </div>
-
-        <!-- ผู้ปกครอง -->
-        <div class="border-t border-slate-100 pt-3 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="text-sm font-bold text-slate-800">ข้อมูลผู้ปกครอง</div>
-            <div class="flex gap-1.5">
-              <button type="button" onclick="copyParentToGuardian('father')" class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 text-xs font-bold cursor-pointer">ใช้ข้อมูลบิดา</button>
-              <button type="button" onclick="copyParentToGuardian('mother')" class="px-2.5 py-1 rounded-lg bg-pink-50 text-pink-700 border border-pink-200 text-xs font-bold cursor-pointer">ใช้ข้อมูลมารดา</button>
-            </div>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <div><label class="field-label">คำนำหน้า</label><input type="text" id="f-guardianPrefix" class="inp"></div>
-            <div><label class="field-label">ชื่อผู้ปกครอง</label><input type="text" id="f-guardianFirstName" class="inp"></div>
-            <div><label class="field-label">นามสกุลผู้ปกครอง</label><input type="text" id="f-guardianLastName" class="inp"></div>
-            <div><label class="field-label">เลขบัตรประชาชนผู้ปกครอง</label><input type="text" id="f-guardianIdCard" maxlength="13" class="inp"></div>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
-            <div><label class="field-label">ความสัมพันธ์</label><input type="text" id="f-guardianRel" class="inp"></div>
-            <div><label class="field-label">อาชีพผู้ปกครอง</label><input type="text" id="f-guardianJob" class="inp"></div>
-            <div><label class="field-label">รายได้/เดือน</label><input type="number" id="f-guardianIncome" min="0" value="0" class="inp"></div>
-            <div><label class="field-label">เบอร์โทรผู้ปกครอง <span class="req">*</span></label><input type="tel" id="f-guardianPhone" required maxlength="10" class="inp"></div>
-            <div>
-              <label class="field-label">หมู่เลือด</label>
-              <select id="f-guardianBlood" class="inp">
-                <option value="ไม่ทราบ">ไม่ทราบ</option><option value="A">A</option><option value="B">B</option><option value="AB">AB</option><option value="O">O</option>
-              </select>
-            </div>
+            <p class="text-xs text-slate-500">หมายเหตุ: ระบบรอบพิเศษปิดการอัปโหลดไฟล์ซ้ำหน้าเว็บเพื่อลดความสับสน หากมีรายการตีกลับให้เตรียมมาส่งวันเปิดเทอมครับ</p>
           </div>
         </div>
       </section>
+    </main>
+  </div>
 
-      <!-- ส่วนที่ 5: อัปโหลดเอกสารมอบตัว -->
-      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
-        <h3 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 5 อัปโหลดเอกสารมอบตัว (1 ช่อง = 1 ไฟล์ ไม่เกิน 5 MB)</h3>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-          <label class="border border-slate-200 rounded-xl p-3 space-y-1 cursor-pointer block">
-            <span class="font-semibold text-slate-800">ปพ.1 / ใบรับรองผลการศึกษา <span class="req">*</span></span>
-            <input type="file" accept="image/*,application/pdf" data-doc="transcript" required class="block w-full text-xs mt-1">
-          </label>
-          <label class="border border-slate-200 rounded-xl p-3 space-y-1 cursor-pointer block">
-            <span class="font-semibold text-slate-800">สำเนาทะเบียนบ้าน <span class="req">*</span></span>
-            <input type="file" accept="image/*,application/pdf" data-doc="houseReg" required class="block w-full text-xs mt-1">
-          </label>
-          <label class="border border-slate-200 rounded-xl p-3 space-y-1 cursor-pointer block">
-            <span class="font-semibold text-slate-800">สำเนาบัตรประชาชน / สูติบัตร <span class="req">*</span></span>
-            <input type="file" accept="image/*,application/pdf" data-doc="idCard" required class="block w-full text-xs mt-1">
-          </label>
-          <label class="border border-slate-200 rounded-xl p-3 space-y-1 cursor-pointer block">
-            <span class="font-semibold text-slate-800">หนังสือมอบอำนาจ / ใบผ่อนผัน (ถ้ามี)</span>
-            <input type="file" accept="image/*,application/pdf" data-doc="consent" class="block w-full text-xs mt-1">
-          </label>
-          <label class="border border-slate-200 rounded-xl p-3 space-y-1 cursor-pointer block sm:col-span-2">
-            <span class="font-semibold text-slate-800">เอกสารอื่น ๆ (ถ้ามี)</span>
-            <input type="file" accept="image/*,application/pdf" data-doc="other" class="block w-full text-xs mt-1">
-          </label>
-        </div>
-      </section>
+  <!-- ================= PRINT WRAPPER ================= -->
+  <div id="special-print-wrapper" class="hidden min-h-screen bg-slate-200">
+    <div class="no-print sticky top-0 z-40 bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-2">
+      <div class="text-sm font-bold">ใบมอบตัวรอบพิเศษ (A4) — โรงเรียนภัทรญาณวิทยา</div>
+      <div class="flex gap-2">
+        <button type="button" onclick="window.print()" class="px-4 py-1.5 rounded-lg bg-emerald-600 text-xs sm:text-sm font-bold cursor-pointer">พิมพ์ / บันทึก PDF</button>
+        <button type="button" onclick="closePrint()" class="px-3 py-1.5 rounded-lg bg-rose-600 text-xs sm:text-sm font-bold cursor-pointer">ปิดหน้าพิมพ์</button>
+      </div>
+    </div>
+    <div id="special-a4-target" class="p-4"></div>
+  </div>
 
-      <!-- ส่วนที่ 6: ชำระเงินและแนบสลิป -->
-      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
-        <h3 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 6 ชำระเงินและแนบสลิปโอนเงิน</h3>
-        <div id="bank-box" class="bg-sky-50 border border-sky-200 rounded-xl p-3.5 text-sm text-sky-950">
-          กำลังโหลดข้อมูลบัญชีโรงเรียน...
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div><label class="field-label">ชื่อผู้โอน / ชำระแทนนักเรียน <span class="req">*</span></label><input id="f-payerName" type="text" required class="inp"></div>
-          <div><label class="field-label">ยอดเงินที่โอน (บาท) <span class="req">*</span></label><input id="f-transferAmount" type="number" required min="1" step="0.01" class="inp"></div>
-          <div><label class="field-label">วัน-เวลาที่โอน <span class="req">*</span></label><input id="f-transferDateTime" type="text" required class="inp" placeholder="เช่น 22/12/2569 11:00"></div>
-          <div><label class="field-label">เลขที่อ้างอิงสลิป (กันซ้ำ)</label><input id="f-slipRefNo" type="text" class="inp"></div>
-        </div>
-        <label class="border-2 border-dashed border-pink-300 bg-pink-50/50 rounded-xl p-4 block cursor-pointer">
-          <span class="font-bold text-pink-800 text-sm">แนบสลิปโอนเงิน (JPG / PNG / PDF) <span class="req">*</span></span>
-          <input type="file" accept="image/*,application/pdf" data-doc="slip" required class="block w-full text-xs mt-1.5">
-        </label>
-      </section>
+  <!-- Modal ตัวอย่างรหัสประจำบ้าน -->
+  <div id="modal-house-guide" onclick="if(event.target===this) closeModal('modal-house-guide')" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4 no-print">
+    <div class="bg-white max-w-md w-full rounded-2xl p-5 space-y-3">
+      <div class="flex justify-between items-center font-bold text-sky-900">
+        <span>ตำแหน่งรหัสประจำบ้าน 11 หลัก (ท.ร.14)</span>
+        <button type="button" onclick="closeModal('modal-house-guide')" class="cursor-pointer">×</button>
+      </div>
+      <img src="tr14-guide.png" alt="ตัวอย่าง ท.ร.14" class="w-full rounded-xl border">
+      <p class="text-xs text-slate-600">นำตัวเลข 11 หลักในวงกลมสีแดงมากรอก ไม่ต้องใส่ขีด</p>
+    </div>
+  </div>
 
-      <button type="submit" class="w-full py-3.5 rounded-2xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-base shadow-md cursor-pointer">
-        📤 ส่งข้อมูลมอบตัว เอกสาร และสลิปโอนเงิน
-      </button>
-    </form>
-
-    <div id="submit-result" class="hidden rounded-2xl border p-5 bg-white shadow-sm space-y-2"></div>
-  </main>
+  <!-- Modal เกณฑ์เกรด -->
+  <div id="modal-grade-guide" onclick="if(event.target===this) closeModal('modal-grade-guide')" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4 no-print">
+    <div class="bg-white max-w-xl w-full rounded-2xl p-5 space-y-3">
+      <div class="flex justify-between items-center font-bold text-pink-900">
+        <span>เกณฑ์คุณสมบัติแผนการเรียน ม.4</span>
+        <button type="button" onclick="closeModal('modal-grade-guide')" class="cursor-pointer">×</button>
+      </div>
+      <table class="w-full text-xs border-collapse border border-slate-200">
+        <tr class="bg-slate-100"><th class="p-2 text-left">แผนการเรียน</th><th class="p-2">GPAX</th><th class="p-2">วิทย์</th><th class="p-2">คณิต</th><th class="p-2">ตปท.</th></tr>
+        <tr><td class="p-2">(ห้องเพชรภัทร SMART) วิทย์-คณิต</td><td class="p-2 text-center">≥ 3.00</td><td class="p-2 text-center">≥ 3.00</td><td class="p-2 text-center">≥ 3.00</td><td class="p-2 text-center">≥ 3.00</td></tr>
+        <tr><td class="p-2">วิทยาศาสตร์ - คณิตศาสตร์</td><td class="p-2 text-center">≥ 2.50</td><td class="p-2 text-center">≥ 2.50</td><td class="p-2 text-center">≥ 2.50</td><td class="p-2 text-center">-</td></tr>
+        <tr><td class="p-2">สถาปัตย์และนวัตกรรมเทคโนโลยี</td><td class="p-2 text-center">≥ 2.00</td><td class="p-2 text-center">≥ 2.50</td><td class="p-2 text-center">-</td><td class="p-2 text-center">-</td></tr>
+        <tr><td class="p-2">ภาษาและสังคมศาสตร์</td><td class="p-2 text-center">≥ 2.00</td><td class="p-2 text-center">-</td><td class="p-2 text-center">-</td><td class="p-2 text-center">≥ 2.50</td></tr>
+        <tr><td class="p-2">พหุศักยภาพ (อาหาร ดนตรี กีฬา ศิลปะ)</td><td class="p-2 text-center">≥ 2.00</td><td class="p-2 text-center">-</td><td class="p-2 text-center">-</td><td class="p-2 text-center">-</td></tr>
+      </table>
+    </div>
+  </div>
 
   <script>
-    const SPECIAL_API_URL = 'https://script.google.com/macros/s/AKfycbxPtumvGW9PYbSTvkpAlhzVoR6FA8ESZoknPteVuisEkkpddClMBZrZIbD1q-KwwLnHhg/exec';
+    const SPECIAL_GAS_URL = 'PUT_YOUR_SPECIAL_ENROLL_GAS_WEB_APP_URL_HERE';
 
-    function setLoading(show, text) {
-      const el = document.getElementById('loading');
-      document.getElementById('loading-text').textContent = text || 'กำลังดำเนินการ...';
-      el.classList.toggle('hidden', !show);
-      el.classList.toggle('flex', show);
+    const PLANS_BY_ROUND = {
+      'ม.1 (รอบพิเศษ)': [
+        { name: 'ม.1 ห้องเพชรภัทร', req: null },
+        { name: 'ม.1 ทั่วไป', req: null }
+      ],
+      'ม.4 (รอบพิเศษ)': [
+        { name: '(ห้องเพชรภัทร SMART) วิทยาศาสตร์และคณิตศาสตร์', req: { gpax: 3.0, sci: 3.0, math: 3.0, eng: 3.0 } },
+        { name: 'วิทยาศาสตร์ - คณิตศาสตร์', req: { gpax: 2.5, sci: 2.5, math: 2.5 } },
+        { name: 'สถาปัตย์และนวัตกรรมเทคโนโลยี', req: { gpax: 2.0, sci: 2.5 } },
+        { name: 'ภาษาและสังคมศาสตร์', req: { gpax: 2.0, eng: 2.5 } },
+        { name: 'พหุศักยภาพ (อาหาร ดนตรี กีฬา ศิลปะ)', req: { gpax: 2.0 } }
+      ]
+    };
+
+    let QUOTA_MAP = {};
+    let PHOTO_DATA_URL = '';
+    const PADS = {};
+
+    function switchTab(tab) {
+      document.getElementById('tab-form').classList.toggle('hidden', tab !== 'form');
+      document.getElementById('tab-status').classList.toggle('hidden', tab !== 'status');
+      document.getElementById('tab-btn-form').className = tab === 'form'
+        ? 'py-3 rounded-xl bg-pink-600 text-white font-bold text-sm shadow-sm cursor-pointer'
+        : 'py-3 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold text-sm cursor-pointer';
+      document.getElementById('tab-btn-status').className = tab === 'status'
+        ? 'py-3 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm shadow-sm cursor-pointer'
+        : 'py-3 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold text-sm cursor-pointer';
     }
 
-    function syncGenderFromPrefix() {
-      const p = document.getElementById('f-prefix').value;
-      const g = document.getElementById('f-gender');
-      if (p === 'เด็กชาย' || p === 'นาย') g.value = 'ชาย';
-      if (p === 'เด็กหญิง' || p === 'นางสาว') g.value = 'หญิง';
+    function openModal(id) { const el = document.getElementById(id); el.classList.remove('hidden'); el.classList.add('flex'); }
+    function closeModal(id) { const el = document.getElementById(id); el.classList.add('hidden'); el.classList.remove('flex'); }
+    function cleanHouseCode(el) { el.value = el.value.replace(/[^0-9]/g, '').slice(0, 11); }
+
+    function syncPayerNameDefault() {
+      const p = document.getElementById('sp-prefix').value.trim();
+      const f = document.getElementById('sp-firstName').value.trim();
+      const l = document.getElementById('sp-lastName').value.trim();
+      const payer = document.getElementById('sp-payerName');
+      if (!payer.dataset.touched && (f || l)) {
+        payer.value = `${p}${f} ${l}`.trim();
+      }
     }
 
-    function toggleTransportCost() {
-      const t = document.getElementById('f-transportCostType').value;
-      const amt = document.getElementById('f-transportCostAmount');
-      amt.disabled = t === 'ฟรี';
-      if (amt.disabled) amt.value = '';
+    function copyCertText() {
+      const txt = 'สำเนาถูกต้อง';
+      navigator.clipboard?.writeText(txt);
+      alert('คัดลอกคำว่า "สำเนาถูกต้อง" แล้วครับ');
     }
 
-    function copyRegToCurrentAddress() {
-      ['HouseNo','Moo','Soi','Road','Province','District','SubDistrict','Zipcode'].forEach(k => {
-        document.getElementById('f-cur' + k).value = document.getElementById('f-reg' + k).value;
-      });
+    function toggleGuardianDocMode() {
+      const mode = document.querySelector('input[name="guardianDocMode"]:checked')?.value || 'PARENTS';
+      const isGuardian = mode === 'GUARDIAN_ONLY';
+      document.getElementById('box-parents-docs').classList.toggle('hidden', isGuardian);
+      document.getElementById('box-guardian-docs').classList.toggle('hidden', !isGuardian);
+      document.getElementById('file-guardianDocId').required = isGuardian;
+      document.getElementById('file-guardianDocHouse').required = isGuardian;
     }
 
-    function calcSiblings() {
-      const ids = ['f-siblingBrothers','f-siblingSisters','f-siblingYoungerBrothers','f-siblingYoungerSisters'];
-      const sum = ids.reduce((acc, id) => acc + (Number(document.getElementById(id).value) || 0), 0);
-      document.getElementById('f-siblingTotal').value = sum;
+    function handlePhotoUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        PHOTO_DATA_URL = reader.result;
+        const img = document.getElementById('sp-photo-preview');
+        img.src = PHOTO_DATA_URL;
+        img.classList.remove('hidden');
+        document.getElementById('sp-photo-placeholder').classList.add('hidden');
+      };
+      reader.readAsDataURL(file);
     }
 
-    function calcParentsIncome() {
-      const f = Number(document.getElementById('f-fatherIncome').value) || 0;
-      const m = Number(document.getElementById('f-motherIncome').value) || 0;
-      document.getElementById('f-parentsTotalIncome').value = f + m;
-    }
+    function onRoundOrGradeChange() {
+      const round = document.getElementById('sp-round').value;
+      const isM4 = round.indexOf('ม.4') === 0;
+      document.getElementById('sp-m4-grades').classList.toggle('hidden', !isM4);
 
-    function copyParentToGuardian(who) {
-      const p = who === 'father' ? 'father' : 'mother';
-      ['Prefix','FirstName','LastName','IdCard','Job','Income','Phone','Blood'].forEach(k => {
-        const src = document.getElementById('f-' + p + k);
-        const dst = document.getElementById('f-guardian' + k);
-        if (src && dst) dst.value = src.value;
-      });
-      document.getElementById('f-guardianRel').value = who === 'father' ? 'บิดา' : 'มารดา';
-    }
+      const gpax = parseFloat(document.getElementById('sp-gpa5').value);
+      const sci = parseFloat(document.getElementById('sp-gpaSci').value);
+      const math = parseFloat(document.getElementById('sp-gpaMath').value);
+      const eng = parseFloat(document.getElementById('sp-gpaEng').value);
 
-    async function loadBankInfo() {
-      try {
-        const res = await fetch(`${SPECIAL_API_URL}?action=getPaymentInfo`);
-        const json = await res.json();
-        if (json.status === 'SUCCESS' && json.paymentInfo) {
-          const p = json.paymentInfo;
-          document.getElementById('bank-box').innerHTML =
-            `<strong>${p.bankName}</strong> • ชื่อบัญชี: <strong>${p.accountName}</strong> • เลขที่บัญชี: <strong>${p.accountNo}</strong>`;
+      const select = document.getElementById('sp-plan');
+      const prevVal = select.value;
+      select.innerHTML = '<option value="">-- เลือกแผนการเรียน --</option>';
+
+      (PLANS_BY_ROUND[round] || []).forEach(plan => {
+        let pass = true;
+        let reasons = [];
+        if (isM4 && plan.req) {
+          if (plan.req.gpax && (isNaN(gpax) || gpax < plan.req.gpax)) { pass = false; reasons.push(`GPAX ≥ ${plan.req.gpax}`); }
+          if (plan.req.sci && (isNaN(sci) || sci < plan.req.sci)) { pass = false; reasons.push(`วิทย์ ≥ ${plan.req.sci}`); }
+          if (plan.req.math && (isNaN(math) || math < plan.req.math)) { pass = false; reasons.push(`คณิต ≥ ${plan.req.math}`); }
+          if (plan.req.eng && (isNaN(eng) || eng < plan.req.eng)) { pass = false; reasons.push(`ตปท. ≥ ${plan.req.eng}`); }
         }
-      } catch (e) {
-        document.getElementById('bank-box').textContent = 'กรุณาตรวจสอบเลขที่บัญชีจากประกาศของโรงเรียน';
+        const q = QUOTA_MAP[`${round}__${plan.name}`];
+        const full = q && q.capacity > 0 && q.remaining <= 0;
+        const opt = document.createElement('option');
+        opt.value = plan.name;
+        const qLabel = q ? ` (เหลือ ${q.remaining}/${q.capacity})` : '';
+        if (full) {
+          opt.disabled = true;
+          opt.textContent = `${plan.name}${qLabel} — เต็มโควตา`;
+        } else if (!pass) {
+          opt.disabled = true;
+          opt.textContent = `${plan.name} — เกรดไม่ถึง (${reasons.join(', ')})`;
+        } else {
+          opt.textContent = `${plan.name}${qLabel}`;
+        }
+        select.appendChild(opt);
+      });
+
+      const matchedOpt = Array.from(select.options).find(o => o.value === prevVal && !o.disabled);
+      if (matchedOpt) select.value = prevVal;
+      renderQuotaHint();
+    }
+
+    function renderQuotaHint() {
+      const round = document.getElementById('sp-round').value;
+      const plan = document.getElementById('sp-plan').value;
+      const q = QUOTA_MAP[`${round}__${plan}`];
+      const hint = document.getElementById('sp-quota-hint');
+      hint.textContent = q ? `โควตาคงเหลือของแผนนี้: ${q.remaining} ที่นั่ง (จาก ${q.capacity} ที่นั่ง)` : '';
+    }
+
+    async function loadQuotaSummary() {
+      if (!SPECIAL_GAS_URL || SPECIAL_GAS_URL.startsWith('PUT_')) return;
+      try {
+        const res = await fetch(`${SPECIAL_GAS_URL}?action=getQuotaSummary`);
+        const json = await res.json();
+        if (json.status === 'SUCCESS' && Array.isArray(json.quotas)) {
+          QUOTA_MAP = {};
+          json.quotas.forEach(q => { QUOTA_MAP[`${q.round}__${q.planName}`] = q; });
+          onRoundOrGradeChange();
+        }
+      } catch (err) {}
+    }
+
+    function initSignaturePad(key, canvasId) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext('2d');
+      let drawing = false, hasStroke = false;
+      const resize = () => {
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = Math.max(300, Math.floor(rect.width));
+        canvas.height = 150;
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#0f172a';
+      };
+      resize();
+      const pos = (e) => {
+        const r = canvas.getBoundingClientRect();
+        const pt = e.touches ? e.touches[0] : e;
+        return { x: (pt.clientX - r.left) * (canvas.width / r.width), y: (pt.clientY - r.top) * (canvas.height / r.height) };
+      };
+      const start = (e) => { drawing = true; hasStroke = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); e.preventDefault(); };
+      const move = (e) => { if (!drawing) return; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); e.preventDefault(); };
+      const end = () => { drawing = false; };
+      canvas.addEventListener('mousedown', start); canvas.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+      canvas.addEventListener('touchstart', start, { passive: false }); canvas.addEventListener('touchmove', move, { passive: false }); window.addEventListener('touchend', end);
+      PADS[key] = { canvas, ctx, isEmpty: () => !hasStroke, clear: () => { ctx.clearRect(0, 0, canvas.width, canvas.height); hasStroke = false; }, toDataURL: () => hasStroke ? canvas.toDataURL('image/png') : '' };
+    }
+    function clearPad(key) { PADS[key]?.clear(); }
+
+    function fileToBase64(inputId) {
+      const file = document.getElementById(inputId)?.files?.[0];
+      if (!file) return Promise.resolve('');
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = reject;
+        r.readAsDataURL(file);
+      });
+    }
+
+    function buildSpecialEnrollmentSheetHtml(data, photoSrc, parentSig, studentSig) {
+      return `
+        <div class="a4-sheet">
+          <div style="text-align:center;font-weight:700;font-size:18px;margin-bottom:4px;">ใบมอบตัวนักเรียน (รอบพิเศษ) ปีการศึกษา 2570</div>
+          <div style="text-align:center;font-size:14px;margin-bottom:12px;">โรงเรียนภัทรญาณวิทยา อำเภอนครชัยศรี จังหวัดนครปฐม</div>
+          <table class="a4-table" style="margin-bottom:12px;">
+            <tr>
+              <td style="width:72%;">
+                <div><b>ชื่อ-นามสกุลนักเรียน:</b> ${data.prefix}${data.firstName} ${data.lastName}</div>
+                <div><b>เลขประจำตัวประชาชน / รหัส G:</b> ${data.idNumber} &nbsp; <b>รหัสประจำบ้าน:</b> ${data.houseCode}</div>
+                <div><b>รอบที่สมัคร:</b> ${data.round} &nbsp; <b>ประเภท:</b> ${data.subType}</div>
+                <div><b>แผนการเรียน:</b> ${data.plan1}</div>
+                <div><b>เบอร์โทรศัพท์:</b> ${data.phone} &nbsp; <b>ชำระให้นักเรียน:</b> ${data.payerName}</div>
+              </td>
+              <td style="width:28%;text-align:center;vertical-align:middle;">
+                ${photoSrc ? `<img src="${photoSrc}" style="width:92px;height:122px;object-fit:cover;border:1px solid #000;">` : '<div style="height:122px;display:flex;align-items:center;justify-content:center;">รูปถ่าย 1.5 นิ้ว</div>'}
+              </td>
+            </tr>
+          </table>
+          <div style="font-size:13px;margin-bottom:16px;">
+            <b>เอกสารที่แนบ / เงื่อนไข:</b> ${data.guardianDocMode === 'GUARDIAN_ONLY' ? `ใช้เอกสารผู้ปกครองแทน (${data.guardianReason || '-'})` : 'เอกสารบิดา-มารดาตามปกติ'}
+          </div>
+          <table class="a4-table">
+            <tr>
+              <td style="width:50%;text-align:center;height:130px;vertical-align:bottom;">
+                ${parentSig ? `<img src="${parentSig}" style="max-height:70px;margin:0 auto 4px;">` : '<div style="height:70px;"></div>'}
+                <div>ลงชื่อ ............................................. ผู้ปกครอง</div>
+              </td>
+              <td style="width:50%;text-align:center;height:130px;vertical-align:bottom;">
+                ${studentSig ? `<img src="${studentSig}" style="max-height:70px;margin:0 auto 4px;">` : '<div style="height:70px;"></div>'}
+                <div>ลงชื่อ ............................................. นักเรียน</div>
+              </td>
+            </tr>
+          </table>
+        </div>
+      `;
+    }
+
+    function previewSpecialEnrollmentSheet() {
+      const data = collectFormData();
+      document.getElementById('special-a4-target').innerHTML = buildSpecialEnrollmentSheetHtml(
+        data, PHOTO_DATA_URL, PADS.parent?.toDataURL() || '', PADS.student?.toDataURL() || ''
+      );
+      document.getElementById('sp-main-app').classList.add('hidden');
+      document.getElementById('special-print-wrapper').classList.remove('hidden');
+    }
+    function closePrint() {
+      document.getElementById('special-print-wrapper').classList.add('hidden');
+      document.getElementById('sp-main-app').classList.remove('hidden');
+    }
+
+    function collectFormData() {
+      return {
+        idNumber: document.getElementById('sp-idNumber').value.trim(),
+        prefix: document.getElementById('sp-prefix').value.trim(),
+        firstName: document.getElementById('sp-firstName').value.trim(),
+        lastName: document.getElementById('sp-lastName').value.trim(),
+        phone: document.getElementById('sp-phone').value.trim(),
+        houseCode: document.getElementById('sp-houseCode').value.trim(),
+        appNo: document.getElementById('sp-appNo').value.trim(),
+        round: document.getElementById('sp-round').value,
+        subType: document.getElementById('sp-subType').value,
+        plan1: document.getElementById('sp-plan').value,
+        guardianDocMode: document.querySelector('input[name="guardianDocMode"]:checked')?.value || 'PARENTS',
+        guardianReason: document.getElementById('sp-guardianReason').value.trim(),
+        payerName: document.getElementById('sp-payerName').value.trim(),
+        transferAmount: document.getElementById('sp-transferAmount').value.trim(),
+        transferDateTime: document.getElementById('sp-transferDateTime').value.trim(),
+        slipRefNo: document.getElementById('sp-slipRefNo').value.trim()
+      };
+    }
+
+    async function submitSpecialForm(e) {
+      e.preventDefault();
+      if (!PHOTO_DATA_URL) return alert('กรุณาแนบรูปถ่าย 1.5 นิ้วของนักเรียนก่อนครับ');
+      if (PADS.parent?.isEmpty()) return alert('กรุณาลงลายมือชื่อผู้ปกครองก่อนครับ');
+      if (SPECIAL_GAS_URL.startsWith('PUT_')) {
+        previewSpecialEnrollmentSheet();
+        return alert('ยังไม่ได้ใส่ SPECIAL_GAS_URL — แสดงตัวอย่างใบมอบตัวให้ดูก่อนครับ');
+      }
+
+      const loading = document.getElementById('sp-loading');
+      loading.classList.remove('hidden'); loading.classList.add('flex');
+      try {
+        const data = collectFormData();
+        const files = {
+          studentPhoto: PHOTO_DATA_URL,
+          transcript: await fileToBase64('file-transcript'),
+          houseReg: await fileToBase64('file-houseReg'),
+          idCard: await fileToBase64('file-idCard'),
+          consent: await fileToBase64('file-consent'),
+          other: await fileToBase64('file-other'),
+          guardianDocId: await fileToBase64('file-guardianDocId'),
+          guardianDocHouse: await fileToBase64('file-guardianDocHouse'),
+          slip: await fileToBase64('file-slip'),
+          parentSign: PADS.parent.toDataURL(),
+          studentSign: PADS.student.toDataURL()
+        };
+        const res = await fetch(SPECIAL_GAS_URL, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'submitSpecialEnrollment', data, files })
+        });
+        const json = await res.json();
+        if (json.status !== 'SUCCESS') throw new Error(json.message || 'บันทึกไม่สำเร็จ');
+        alert(`บันทึกสำเร็จ รหัส: ${json.enrollId}`);
+        previewSpecialEnrollmentSheet();
+      } catch (err) {
+        alert('เกิดข้อผิดพลาด: ' + err.message);
+      } finally {
+        loading.classList.add('hidden'); loading.classList.remove('flex');
       }
     }
 
     async function lookupStatus() {
-      const id = document.getElementById('lookup-id').value.trim();
+      const id = document.getElementById('lookup-id-input').value.trim();
       if (!id) return alert('กรุณากรอกเลขประจำตัว');
-      setLoading(true, 'กำลังค้นหาข้อมูล...');
-      try {
-        const res = await fetch(`${SPECIAL_API_URL}?action=lookupEnrollment&idNumber=${encodeURIComponent(id)}`);
-        const json = await res.json();
-        const box = document.getElementById('lookup-result');
-        box.classList.remove('hidden');
-        if (json.status === 'FOUND') {
-          const r = json.record;
-          box.className = 'rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-950 space-y-1';
-          box.innerHTML = `
-            <div><strong>รหัสมอบตัว:</strong> ${r.enrollId} • <strong>สถานะ:</strong> ${r.enrollStatus}</div>
-            <div><strong>ผู้สมัคร:</strong> ${r.prefix || ''}${r.firstName || ''} ${r.lastName || ''}</div>
-            ${r.rejectReason ? `<div class="text-rose-700 font-semibold">เหตุผลที่ตีกลับ: ${r.rejectReason}</div>` : ''}
-          `;
-          ['idNumber','prefix','firstName','lastName','phone','plan1','appNo','officialNo','payerName','transferAmount','transferDateTime','slipRefNo'].forEach(k => {
-            const el = document.getElementById('f-' + k);
-            if (el && r[k]) el.value = r[k];
-          });
-          if (r.round) document.getElementById('f-round').value = r.round;
-          if (r.subType) document.getElementById('f-subType').value = r.subType;
-        } else {
-          box.className = 'rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700';
-          box.textContent = 'ยังไม่พบข้อมูลการมอบตัวในระบบ สามารถกรอกและส่งใหม่ได้เลยครับ';
-        }
-      } finally {
-        setLoading(false);
-      }
+      const res = await fetch(`${SPECIAL_GAS_URL}?action=lookupEnrollment&idNumber=${encodeURIComponent(id)}`);
+      const json = await res.json();
+      if (json.status !== 'FOUND') return alert('ไม่พบข้อมูลการมอบตัวรอบพิเศษ');
+      const rec = json.record;
+      document.getElementById('status-result-card').classList.remove('hidden');
+      document.getElementById('st-name').textContent = `${rec.prefix}${rec.firstName} ${rec.lastName}`;
+      document.getElementById('st-meta').textContent = `${rec.round} • ${rec.plan1} • รหัส ${rec.enrollId}`;
+      document.getElementById('st-enroll-badge').textContent = `มอบตัว: ${rec.enrollStatus || 'รอตรวจ'}`;
+      document.getElementById('st-finance-badge').textContent = `การเงิน: ${rec.financeStatus || 'รอตรวจสอบยอด'}`;
+      const retBox = document.getElementById('st-return-box');
+      const hasReturn = rec.enrollStatus === 'ตีกลับ' || rec.returnItems || rec.returnNote;
+      retBox.classList.toggle('hidden', !hasReturn);
+      document.getElementById('st-return-items').textContent = rec.returnItems ? `รายการที่ตีกลับ: ${rec.returnItems}` : '';
+      document.getElementById('st-return-note').textContent = rec.returnNote || rec.rejectReason || '';
     }
 
-    function fileToBase64(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
-
-    function collectFormData() {
-      const ids = [
-        'idNumber','birthDateDisplay','age','appNo','officialNo','prefix','firstName','lastName','nickName',
-        'gender','race','nationality','religion','bloodGroup','weight','height','phone','homePhone',
-        'disabilityStatus','disabilityType','specialSkill','birthHospital','birthProvince','birthDistrict','birthSubDistrict',
-        'round','subType','plan1','oldSchool','oldSchoolProvince','gpa5','gpaSci','gpaMath','gpaEng',
-        'houseCode','villageName','regHouseNo','regMoo','regSoi','regRoad','regProvince','regDistrict','regSubDistrict','regZipcode',
-        'curHouseNo','curMoo','curSoi','curRoad','curProvince','curDistrict','curSubDistrict','curZipcode',
-        'distanceKm','transportMode','transportCostType','transportCostAmount',
-        'siblingBrothers','siblingSisters','siblingYoungerBrothers','siblingYoungerSisters','siblingTotal','siblingInSchool',
-        'liveWith','liveWithOther','fatherPrefix','fatherFirstName','fatherLastName','fatherIdCard','fatherJob','fatherWorkplace','fatherIncome','fatherPhone','fatherBlood',
-        'motherPrefix','motherFirstName','motherLastName','motherIdCard','motherJob','motherWorkplace','motherIncome','motherPhone','motherBlood',
-        'parentsTotalIncome','guardianPrefix','guardianFirstName','guardianLastName','guardianIdCard','guardianRel','guardianJob','guardianIncome','guardianPhone','guardianBlood',
-        'payerName','transferAmount','transferDateTime','slipRefNo'
-      ];
-      const obj = {};
-      ids.forEach(k => {
-        const el = document.getElementById('f-' + k);
-        obj[k] = el ? el.value.trim() : '';
-      });
-      obj.creditBank = document.getElementById('f-creditBank').checked;
-      obj.parentsStatus = Array.from(document.querySelectorAll('input[name="f-parentsStatus"]:checked')).map(c => c.value).join(', ');
-      return obj;
-    }
-
-    async function submitEnrollment(e) {
-      e.preventDefault();
-      if (!document.getElementById('agree-pdpa').checked) {
-        return alert('กรุณายอมรับข้อตกลง PDPA ก่อนส่งข้อมูล');
-      }
-      setLoading(true, 'กำลังอัปโหลดเอกสารและสลิป...');
-      try {
-        const files = {};
-        const inputs = document.querySelectorAll('input[type="file"][data-doc]');
-        for (const inp of inputs) {
-          const f = inp.files && inp.files[0];
-          if (!f) continue;
-          if (f.size > 5 * 1024 * 1024) {
-            throw new Error(`ไฟล์ "${inp.dataset.doc}" มีขนาดเกิน 5 MB`);
-          }
-          files[inp.dataset.doc] = await fileToBase64(f);
-        }
-
-        const payload = {
-          action: 'submitSpecialEnrollment',
-          data: collectFormData(),
-          files: files
-        };
-
-        const res = await fetch(SPECIAL_API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
-        });
-        const json = await res.json();
-        const out = document.getElementById('submit-result');
-        out.classList.remove('hidden');
-        if (json.status === 'SUCCESS') {
-          out.className = 'rounded-2xl border border-emerald-300 bg-emerald-50 p-5 text-emerald-950 space-y-1.5';
-          out.innerHTML = `
-            <div class="text-base font-bold">✅ ส่งข้อมูลมอบตัวเรียบร้อยแล้ว</div>
-            <div class="text-sm">รหัสมอบตัว: <strong>${json.enrollId}</strong> • สถานะ: <strong>${json.enrollStatus}</strong></div>
-            <div class="text-sm">สถานะสลิป: <strong>${json.slipStatus}</strong> — ${json.slipNote || ''}</div>
-            <div class="text-xs text-emerald-800">กรุณาแคปหน้าจอนี้เก็บไว้เป็นหลักฐาน จนกว่าเจ้าหน้าที่การเงินและฝ่ายรับสมัครจะยืนยัน</div>
-          `;
-          out.scrollIntoView({ behavior: 'smooth' });
-        } else {
-          out.className = 'rounded-2xl border border-rose-300 bg-rose-50 p-5 text-rose-900 text-sm';
-          out.textContent = json.message || 'เกิดข้อผิดพลาดในการส่งข้อมูล';
-        }
-      } catch (err) {
-        alert(err.message || 'เชื่อมต่อระบบไม่ได้');
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadBankInfo();
+    document.getElementById('sp-payerName').addEventListener('input', (e) => { e.target.dataset.touched = '1'; });
+    window.addEventListener('DOMContentLoaded', () => {
+      initSignaturePad('parent', 'pad-parent');
+      initSignaturePad('student', 'pad-student');
+      onRoundOrGradeChange();
+      loadQuotaSummary();
+    });
   </script>
 </body>
 </html>
