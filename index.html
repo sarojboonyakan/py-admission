@@ -22,7 +22,1397 @@
       font-weight: 600;
       color: #334155;
       margin-bottom: 0.25rem;
+    }<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบรับสมัครนักเรียนออนไลน์ ปีการศึกษา 2570 - โรงเรียนภัทรญาณวิทยา</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    html, body {
+      font-family: 'Sarabun', sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+      overflow-x: hidden;
+      max-width: 100%;
     }
+    .field-label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 0.25rem;
+    }
+    .req {
+      color: #dc2626;
+      font-weight: 700;
+    }
+    #admission-form .grid > * {
+      min-width: 0;
+    }
+    #admission-form input[type="text"],
+    #admission-form input[type="number"],
+    #admission-form input[type="tel"],
+    #admission-form select,
+    #admission-form textarea {
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.625rem;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.925rem;
+      background-color: #ffffff;
+      color: #0f172a;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    #admission-form input:focus,
+    #admission-form select:focus,
+    #admission-form textarea:focus {
+      outline: none;
+      border-color: #db2777;
+      box-shadow: 0 0 0 3px rgba(219, 39, 119, 0.15);
+    }
+    #admission-form input[readonly] {
+      background-color: #f1f5f9;
+      color: #475569;
+    }
+    #admission-form input:disabled {
+      background-color: #e2e8f0;
+      color: #94a3b8;
+      cursor: not-allowed;
+    }
+    .menu-btn {
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+      transition: all 0.15s ease;
+    }
+    .menu-btn:hover {
+      border-color: #ec4899;
+      background-color: #fdf2f8;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(219, 39, 119, 0.08);
+    }
+    .input-valid {
+      border-color: #10b981 !important;
+      background-color: #f0fdf4 !important;
+    }
+    .input-invalid {
+      border-color: #ef4444 !important;
+      background-color: #fef2f2 !important;
+    }
+    .a4-scale-outer {
+      margin: 0 auto 16px auto;
+      position: relative;
+      overflow: hidden;
+    }
+    .a4-scale-inner {
+      transform-origin: top left;
+    }
+    /* ===== Responsive มือถือ / แท็บเล็ต ===== */
+    @media (max-width: 768px) {
+      .menu-btn,
+      #admission-form button[type="submit"],
+      #btn-edit-existing,
+      #btn-toggle-print-zoom,
+      button[onclick*="copyRegToCurrentAddress"],
+      button[onclick*="copyParentToGuardian"],
+      button[onclick*="openHouseCodeGuideModal"],
+      button[onclick*="openPlanCriteriaModal"] {
+        min-height: 44px;
+        font-size: 0.95rem;
+      }
+      #admission-form input,
+      #admission-form select,
+      #admission-form textarea,
+      #gate-id-input {
+        font-size: 16px !important;
+      }
+      #a4-render-target {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-left: 8px;
+        padding-right: 8px;
+      }
+    }
+    /* ===== A4 Document & Print Styles ===== */
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+    .a4-sheet {
+      width: 210mm;
+      min-height: 297mm;
+      padding: 10mm 12mm;
+      margin: 0 auto 14px auto;
+      background: #ffffff;
+      color: #000000;
+      box-sizing: border-box;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
+      position: relative;
+      font-family: 'Sarabun', sans-serif;
+    }
+    .a4-sheet:last-child {
+      margin-bottom: 0;
+    }
+    .dotted-val {
+      display: inline-block;
+      border-bottom: 1px dotted #000000;
+      padding: 0 4px;
+      text-align: center;
+      line-height: 1.25;
+      vertical-align: baseline;
+    }
+    .dotted-val.left {
+      text-align: left;
+    }
+    .chk-box {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 12px;
+      height: 12px;
+      border: 1px solid #000000;
+      font-size: 10px;
+      line-height: 1;
+      vertical-align: middle;
+      margin-right: 2px;
+      box-sizing: border-box;
+    }
+    .a4-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .a4-table th,
+    .a4-table td {
+      border: 1px solid #000000;
+      box-sizing: border-box;
+    }
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      html, body {
+        width: 210mm;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+      }
+      #print-wrapper {
+        background: #ffffff !important;
+        min-height: auto !important;
+      }
+      #a4-render-target {
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .a4-scale-outer {
+        width: auto !important;
+        height: auto !important;
+        margin: 0 !important;
+        overflow: visible !important;
+      }
+      .a4-scale-inner {
+        transform: none !important;
+      }
+      .a4-sheet {
+        width: 210mm !important;
+        min-height: 296mm !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        page-break-after: always;
+        break-after: page;
+      }
+      .a4-sheet:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm no-print">
+    <div class="bg-white rounded-2xl shadow-xl px-6 py-5 flex flex-col items-center gap-3 max-w-xs text-center">
+      <div class="w-10 h-10 border-4 border-pink-200 border-t-pink-600 rounded-full animate-spin"></div>
+      <div id="loading-text" class="text-sm font-semibold text-slate-700">กำลังเชื่อมต่อฐานข้อมูล...</div>
+    </div>
+  </div>
+
+  <!-- Main App Wrapper -->
+  <div id="main-app" class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-pink-700 via-pink-600 to-rose-600 text-white shadow-md no-print">
+      <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-full bg-white p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+            <img
+              src="logo.png"
+              alt="โลโก้โรงเรียนภัทรญาณวิทยา"
+              class="w-full h-full object-contain"
+            >
+          </div>
+          <div>
+            <h1 class="text-base sm:text-xl font-bold leading-tight">ระบบรับสมัครนักเรียนออนไลน์ ปีการศึกษา 2570</h1>
+            <p class="text-xs sm:text-sm text-pink-100">โรงเรียนภัทรญาณวิทยา อำเภอนครชัยศรี จังหวัดนครปฐม</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <a
+            href="admin.html"
+            title="สำหรับเจ้าหน้าที่รับสมัครเท่านั้น"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900/75 hover:bg-slate-900 border border-white/25 text-slate-100 text-xs sm:text-sm font-semibold transition"
+          >
+            <span aria-hidden="true">🔒</span>
+            <span>เจ้าหน้าที่</span>
+          </a>
+          <button
+            type="button"
+            onclick="showView('view-portal')"
+            class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs sm:text-sm font-semibold transition cursor-pointer"
+          >
+            หน้าแรก
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 no-print">
+
+      <!-- ================= VIEW 1: PORTAL ================= -->
+      <section id="view-portal" class="space-y-5">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+          <h2 class="text-lg sm:text-xl font-bold text-slate-800 mb-1">เลือกรอบและประเภทการรับสมัคร</h2>
+          <p class="text-sm text-slate-500 mb-4">กรุณาเลือกรายการที่ต้องการสมัคร หรือตรวจสอบข้อมูล / พิมพ์เอกสารใบสมัคร</p>
+          <div id="portal-menu-list" class="space-y-3"></div>
+        </div>
+
+        <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 text-xs sm:text-sm text-sky-900 space-y-1">
+          <div class="font-bold">คำแนะนำก่อนสมัครออนไลน์</div>
+          <ul class="list-disc list-inside space-y-0.5 text-sky-800">
+            <li>เตรียมเลขประจำตัวประชาชน 13 หลัก (หรือรหัส G / เลข Passport), วันเดือนปีเกิด และรหัสประจำบ้าน 11 หลัก (จาก ท.ร.14)</li>
+            <li>ผู้สมัครระดับชั้น ม.4 ให้เตรียมผลการเรียนเฉลี่ยสะสม (GPAX) และเกรดกลุ่มสาระฯ วิทย์ / คณิต / ภาษาต่างประเทศ 5 ภาคเรียน</li>
+            <li>ระบบรองรับการบันทึกร่างอัตโนมัติในเครื่อง สามารถกลับมาแก้ไขหรือพิมพ์เอกสารใบสมัครภายหลังได้</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 2: GATE ================= -->
+      <section id="view-gate" class="hidden max-w-2xl mx-auto">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
+          <button
+            type="button"
+            onclick="showView('view-portal')"
+            class="text-sm text-pink-600 hover:text-pink-700 font-semibold cursor-pointer"
+          >
+            ← ย้อนกลับไปเลือกรอบรับสมัคร
+          </button>
+
+          <div class="border-b border-slate-200 pb-3">
+            <h2 id="gate-title" class="text-lg font-bold text-slate-800"></h2>
+            <p id="gate-period-text" class="text-sm text-slate-500 mt-0.5"></p>
+            <p id="gate-status-badge" class="mt-2 font-bold text-sm"></p>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label class="field-label">ประเภทเอกสารประจำตัวผู้สมัคร</label>
+              <div class="flex flex-wrap gap-4 mt-1">
+                <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
+                  <input type="radio" name="gateIdType" value="THAI_ID" checked onchange="onGateIdTypeChange()">
+                  <span>เลขบัตรประชาชน 13 หลัก / รหัส G</span>
+                </label>
+                <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
+                  <input type="radio" name="gateIdType" value="PASSPORT" onchange="onGateIdTypeChange()">
+                  <span>หนังสือเดินทาง (Passport)</span>
+                </label>
+              </div>
+            </div>
+
+            <div>
+              <label for="gate-id-input" class="field-label">เลขประจำตัวประชาชน / รหัส G / Passport <span class="req">*</span></label>
+              <input
+                type="text"
+                id="gate-id-input"
+                maxlength="13"
+                placeholder="กรอกเลขประจำตัวประชาชน 13 หลัก หรือรหัส G (ไม่ต้องใส่ขีด)"
+                oninput="validateGateIdRealtime()"
+                class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-base tracking-wide focus:outline-none focus:border-pink-600"
+              >
+              <p id="gate-id-feedback" class="text-xs mt-1 font-medium"></p>
+            </div>
+
+            <div>
+              <label class="field-label">วัน / เดือน / ปีเกิด (พ.ศ.) <span class="req">*</span></label>
+              <div class="grid grid-cols-3 gap-2">
+                <select id="gate-bd-day" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white"></select>
+                <select id="gate-bd-month" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white"></select>
+                <select id="gate-bd-year" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white"></select>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onclick="handleGateSubmit()"
+              class="w-full py-2.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-sm sm:text-base transition cursor-pointer shadow-sm"
+            >
+              ตรวจสอบข้อมูล / เข้าสู่ระบบรับสมัคร
+            </button>
+          </div>
+
+          <!-- พบข้อมูลเดิมในระบบ -->
+          <div id="found-record-panel" class="hidden mt-4 p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-3">
+            <div>
+              <div class="text-xs font-bold text-emerald-700 uppercase">พบข้อมูลการสมัครในระบบแล้ว</div>
+              <div id="found-student-name" class="text-base font-bold text-slate-900 mt-0.5"></div>
+              <div id="found-app-meta" class="text-xs sm:text-sm text-slate-600 mt-0.5"></div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                id="btn-edit-existing"
+                onclick="openFormWithExistingRecord()"
+                class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold cursor-pointer"
+              >
+                ✏️ แก้ไขข้อมูลใบสมัคร
+              </button>
+              <button
+                type="button"
+                onclick="openPrintPreview('application')"
+                class="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs sm:text-sm font-bold cursor-pointer"
+              >
+                🖨️ พิมพ์ใบสมัคร
+              </button>
+              <button
+                type="button"
+                onclick="openPrintPreview('examCard')"
+                class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold cursor-pointer"
+              >
+                🎫 พิมพ์บัตรประจำตัวสอบ
+              </button>
+              <button
+                type="button"
+                onclick="openPrintPreview('enrollment')"
+                class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold cursor-pointer"
+              >
+                📄 พิมพ์ใบมอบตัว
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 3: PDPA ================= -->
+      <section id="view-pdpa" class="hidden max-w-2xl mx-auto">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
+          <h2 class="text-lg font-bold text-slate-800 border-b border-slate-200 pb-2">ข้อตกลงและนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA)</h2>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-700 space-y-2 leading-relaxed">
+            <p>1. ข้อมูลที่ผู้สมัครกรอกในระบบรับสมัครนักเรียนออนไลน์ของโรงเรียนภัทรญาณวิทยา จะถูกนำไปใช้เพื่อการรับสมัคร ตรวจสอบคุณสมบัติ การสอบคัดเลือก และการรายงานตัวเข้าศึกษาต่อเท่านั้น</p>
+            <p>2. ผู้สมัครขอรับรองว่าข้อมูลทั้งหมดที่กรอกเป็นความจริงทุกประการ หากโรงเรียนตรวจสอบพบว่าข้อมูลเป็นเท็จหรือไม่ตรงตามเกณฑ์การรับสมัคร โรงเรียนขอสงวนสิทธิ์ในการเพิกถอนสิทธิ์การสมัครหรือการเข้าเรียน</p>
+            <p>3. โรงเรียนจะเก็บรักษาข้อมูลส่วนบุคคลตามพระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562</p>
+          </div>
+          <label class="flex items-start gap-2.5 text-sm text-slate-800 cursor-pointer">
+            <input type="checkbox" id="pdpa-agree" class="mt-1 w-4 h-4 accent-pink-600">
+            <span>ข้าพเจ้ารับทราบ ยินยอมให้โรงเรียนภัทรญาณวิทยาเก็บรวบรวมและใช้ข้อมูลเพื่อการรับสมัครนักเรียน และยืนยันว่าข้อมูลที่จะกรอกเป็นความจริง</span>
+          </label>
+          <div class="flex flex-wrap gap-2 pt-2">
+            <button
+              type="button"
+              onclick="showView('view-gate')"
+              class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+            >
+              ย้อนกลับ
+            </button>
+            <button
+              type="button"
+              onclick="proceedToApplicationForm()"
+              class="flex-1 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-sm font-bold cursor-pointer"
+            >
+              ยอมรับและเข้าสู่หน้ากรอกใบสมัคร
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 4: APPLICATION FORM ================= -->
+      <section id="view-form" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-xs font-bold text-pink-600 uppercase">แบบฟอร์มใบสมัครออนไลน์</span>
+            <h2 id="form-header-badge" class="text-base sm:text-lg font-bold text-slate-800"></h2>
+          </div>
+          <div class="text-right">
+            <div id="autosave-status" class="text-xs text-emerald-700 font-medium"></div>
+            <button
+              type="button"
+              onclick="showView('view-portal')"
+              class="text-xs text-slate-500 hover:text-pink-600 font-semibold mt-0.5 cursor-pointer"
+            >
+              กลับหน้าแรก
+            </button>
+          </div>
+        </div>
+
+        <!-- แจ้งเตือนกู้คืนร่าง -->
+        <div id="draft-restored-banner" class="hidden bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-amber-900">
+          <span>ระบบกู้คืนข้อมูลร่างที่คุณกรอกค้างไว้ก่อนหน้านี้แล้ว</span>
+          <button
+            type="button"
+            onclick="clearCurrentDraftAndReset()"
+            class="px-3 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 text-amber-950 font-bold cursor-pointer"
+          >
+            ล้างร่างและกรอกใหม่
+          </button>
+        </div>
+
+        <form id="admission-form" onsubmit="submitApplicationForm(event)" class="space-y-5">
+
+          <!-- ========== ส่วนที่ 1: ข้อมูลผู้สมัคร ========== -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+            <h3 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 1 ข้อมูลส่วนตัวผู้สมัคร</h3>
+
+            <!-- ค้นหานักเรียน ม.3 เดิม -->
+            <div id="m3-lookup-box" class="hidden bg-pink-50 border border-pink-200 rounded-xl p-4 space-y-2">
+              <div class="text-sm font-bold text-pink-900">ดึงข้อมูลอัตโนมัติสำหรับนักเรียน ม.3 โรงเรียนภัทรญาณวิทยา</div>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input type="text" id="f-oldStudentId" placeholder="กรอกเลขประจำตัวนักเรียน 5 หลัก" maxlength="10">
+                <button
+                  type="button"
+                  onclick="fetchMasterM3Student()"
+                  class="shrink-0 px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-sm font-bold cursor-pointer"
+                >
+                  🔍 ดึงข้อมูล ม.3
+                </button>
+              </div>
+              <p class="text-xs text-pink-800">ระบบจะช่วยดึงชื่อ ที่อยู่ และข้อมูลผู้ปกครองจากฐานข้อมูลโรงเรียน (กรุณาตรวจสอบและกรอกเกรด 5 เทอมเพิ่มเติม)</p>
+            </div>
+
+            <div id="m3-room-row" class="hidden grid grid-cols-2 gap-3">
+              <div>
+                <label class="field-label">ห้องเรียนเดิม (ม.3)</label>
+                <input type="text" id="f-oldClassRoom" placeholder="เช่น ม.3/1">
+              </div>
+              <div>
+                <label class="field-label">เลขที่เดิม</label>
+                <input type="number" id="f-oldRoomNo" min="1" max="60" placeholder="เช่น 12">
+              </div>
+            </div>
+
+            <!-- รูปถ่ายผู้สมัคร (ไม่บังคับแนบ) -->
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row items-center gap-4">
+              <div class="w-24 h-32 rounded-lg border-2 border-dashed border-slate-300 bg-white flex items-center justify-center overflow-hidden shrink-0 relative">
+                <img id="f-photo-preview" src="" alt="รูปถ่ายผู้สมัคร" class="hidden w-full h-full object-cover">
+                <div id="f-photo-placeholder" class="text-center text-xs text-slate-400 px-2">
+                  รูปถ่าย<br>1.5 นิ้ว<br>(ไม่บังคับ)
+                </div>
+              </div>
+              <div class="flex-1 text-center sm:text-left space-y-2">
+                <div class="text-sm font-bold text-slate-800">รูปถ่ายชุดนักเรียนหน้าตรง (ไม่บังคับแนบไฟล์)</div>
+                <p class="text-xs text-slate-500">รองรับไฟล์ JPG, PNG หรือ WebP หากยังไม่สะดวกแนบ สามารถนำรูปถ่ายจริงมาติดใบสมัครในวันยื่นเอกสารได้</p>
+                <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                  <label class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">
+                    📷 เลือกรูปถ่าย
+                    <input type="file" id="f-photo-file" accept="image/*" class="hidden" onchange="handlePhotoSelect(event)">
+                  </label>
+                  <button
+                    type="button"
+                    id="f-btn-remove-photo"
+                    onclick="removeSelectedPhoto()"
+                    class="hidden px-3 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold cursor-pointer"
+                  >
+                    ลบรูป
+                  </button>
+                </div>
+                <div id="f-photo-status" class="text-xs text-slate-500 font-medium"></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="field-label">เลขประจำตัวประชาชน / รหัส G / Passport</label>
+                <input type="text" id="f-idNumber" readonly>
+              </div>
+              <div>
+                <label class="field-label">วัน/เดือน/ปีเกิด</label>
+                <input type="text" id="f-birthDateDisplay" readonly>
+              </div>
+              <div>
+                <label class="field-label">อายุ (ปี)</label>
+                <input type="number" id="f-age" readonly>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label class="field-label">คำนำหน้า <span class="req">*</span></label>
+                <select id="f-prefix" required onchange="syncGenderFromPrefix()"></select>
+              </div>
+              <div>
+                <label class="field-label">ชื่อ (ภาษาไทย) <span class="req">*</span></label>
+                <input type="text" id="f-firstName" required placeholder="ไม่ต้องใส่คำนำหน้า">
+              </div>
+              <div>
+                <label class="field-label">นามสกุล (ภาษาไทย) <span class="req">*</span></label>
+                <input type="text" id="f-lastName" required placeholder="นามสกุล">
+              </div>
+              <div>
+                <label class="field-label">ชื่อเล่น</label>
+                <input type="text" id="f-nickName" placeholder="เช่น นนท์">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label class="field-label">เพศ</label>
+                <select id="f-gender">
+                  <option value="ชาย">ชาย</option>
+                  <option value="หญิง">หญิง</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">เชื้อชาติ</label>
+                <select id="f-race" onchange="toggleOtherInput('f-race', 'f-raceOther')"></select>
+                <input type="text" id="f-raceOther" class="hidden mt-1.5" placeholder="ระบุเชื้อชาติ">
+              </div>
+              <div>
+                <label class="field-label">สัญชาติ</label>
+                <select id="f-nationality" onchange="toggleOtherInput('f-nationality', 'f-nationalityOther')"></select>
+                <input type="text" id="f-nationalityOther" class="hidden mt-1.5" placeholder="ระบุสัญชาติ">
+              </div>
+              <div>
+                <label class="field-label">ศาสนา</label>
+                <select id="f-religion" onchange="toggleOtherInput('f-religion', 'f-religionOther')"></select>
+                <input type="text" id="f-religionOther" class="hidden mt-1.5" placeholder="ระบุศาสนา">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <div>
+                <label class="field-label">หมู่เลือด</label>
+                <select id="f-bloodGroup">
+                  <option value="ไม่ทราบ">ไม่ทราบ</option>
+                  <option value="A">A</option>
+                  <option value="B">B</option>
+                  <option value="AB">AB</option>
+                  <option value="O">O</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">น้ำหนัก (กก.)</label>
+                <input type="number" id="f-weight" min="10" max="250" step="0.1" placeholder="เช่น 50">
+              </div>
+              <div>
+                <label class="field-label">ส่วนสูง (ซม.)</label>
+                <input type="number" id="f-height" min="50" max="250" step="0.1" placeholder="เช่น 160">
+              </div>
+              <div>
+                <label class="field-label">เบอร์โทรศัพท์นักเรียน <span class="req">*</span></label>
+                <input type="tel" id="f-phone" required maxlength="10" placeholder="เช่น 0812345678">
+              </div>
+              <div>
+                <label class="field-label">เบอร์โทรศัพท์บ้าน</label>
+                <input type="tel" id="f-homePhone" maxlength="10" placeholder="ถ้ามี">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="field-label">ความพิการ / ความบกพร่อง</label>
+                <select id="f-disabilityStatus">
+                  <option value="ไม่มี">ไม่มี</option>
+                  <option value="มี">มี</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">ระบุประเภทความบกพร่อง (ถ้ามี)</label>
+                <input type="text" id="f-disabilityType" placeholder="เช่น ทางการมองเห็น / การได้ยิน">
+              </div>
+              <div>
+                <label class="field-label">ความสามารถพิเศษ</label>
+                <input type="text" id="f-specialSkill" placeholder="เช่น ดนตรี กีฬา วาดภาพ">
+              </div>
+            </div>
+
+            <!-- สถานที่เกิด -->
+            <div class="border-t border-slate-100 pt-3 space-y-3">
+              <div class="text-sm font-bold text-slate-700">สถานที่เกิด (กรอกภายหลังได้)</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="field-label">เลือกโรงพยาบาลที่เกิด</label>
+                  <select id="f-birthHospitalPreset" onchange="onBirthHospitalChange()"></select>
+                </div>
+                <div id="birth-custom-hospital-wrap" class="hidden">
+                  <label class="field-label">ระบุชื่อโรงพยาบาล / สถานที่เกิด</label>
+                  <input type="text" id="f-birthHospital" placeholder="ระบุชื่อโรงพยาบาล">
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="field-label">จังหวัดที่เกิด</label>
+                  <select id="f-birthProvince" onchange="onGeoProvinceChange('birth')"></select>
+                </div>
+                <div>
+                  <label class="field-label">อำเภอ/เขตที่เกิด</label>
+                  <select id="f-birthDistrict" onchange="onGeoDistrictChange('birth')"></select>
+                </div>
+                <div>
+                  <label class="field-label">ตำบล/แขวงที่เกิด</label>
+                  <select id="f-birthSubDistrict" onchange="onGeoSubDistrictChange('birth')"></select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ========== ส่วนที่ 2: ข้อมูลการศึกษาเดิมและแผนการเรียน ========== -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+              <h3 class="text-base font-bold text-pink-700">ส่วนที่ 2 ข้อมูลการศึกษาเดิมและแผนการเรียนที่ประสงค์สมัคร</h3>
+              <button
+                type="button"
+                onclick="openPlanCriteriaModal()"
+                class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 text-xs font-bold cursor-pointer transition"
+              >
+                📋 ดูเกณฑ์คุณสมบัติทุกแผนการเรียน
+              </button>
+            </div>
+
+            <!-- ม.4 รอบทั่วไป: ประเภทนักเรียน ม.3 เดิม หรือโรงเรียนอื่น -->
+            <div id="m4-student-type-box" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3">
+              <label class="field-label">สถานะโรงเรียนเดิม</label>
+              <div class="flex flex-wrap gap-4 mt-1 text-sm">
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="radio" name="f-studentType" value="M3_OLD" onchange="onM4StudentTypeChange()">
+                  <span>นักเรียน ม.3 เดิม โรงเรียนภัทรญาณวิทยา</span>
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="radio" name="f-studentType" value="NEW" checked onchange="onM4StudentTypeChange()">
+                  <span>นักเรียนจากโรงเรียนอื่น</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- ม.1: เลือกโรงเรียนในเขตพื้นที่บริการ -->
+            <div id="m1-school-select-wrap" class="hidden">
+              <label class="field-label">เลือกโรงเรียนประถมศึกษาเดิม (เพื่อช่วยตรวจเขตพื้นที่บริการอัตโนมัติ)</label>
+              <select id="f-m1SchoolPreset" onchange="onM1SchoolPresetChange()"></select>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="field-label">ชื่อโรงเรียนเดิม <span class="req">*</span></label>
+                <input type="text" id="f-oldSchool" required placeholder="ระบุชื่อโรงเรียนเดิม">
+              </div>
+              <div>
+                <label class="field-label">จังหวัดที่ตั้งโรงเรียนเดิม <span class="req">*</span></label>
+                <select id="f-oldSchoolProvince" required></select>
+              </div>
+            </div>
+
+            <!-- ม.1: เขตพื้นที่บริการ -->
+            <div id="m1-service-area-box" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3">
+              <label class="field-label">ประเภทเขตพื้นที่บริการ (ม.1)</label>
+              <div class="flex flex-wrap gap-4 mt-1 text-sm">
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="radio" name="f-serviceArea" value="IN_AREA">
+                  <span>ในเขตพื้นที่บริการ</span>
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="radio" name="f-serviceArea" value="OUT_AREA">
+                  <span>นอกเขตพื้นที่บริการ</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- ม.4: กรอกเกรด 5 เทอม -->
+            <div id="m4-grades-box" class="hidden bg-pink-50/70 border border-pink-200 rounded-xl p-4 space-y-3">
+              <div class="text-sm font-bold text-pink-900">ผลการเรียน 5 ภาคเรียน (ม.1 เทอม 1 ถึง ม.3 เทอม 1)</div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label class="field-label">GPAX รวม 5 เทอม <span class="req">*</span></label>
+                  <input type="number" id="f-gpa5" min="0" max="4" step="0.01" placeholder="เช่น 3.25" oninput="updateEligiblePlans()">
+                </div>
+                <div>
+                  <label class="field-label">เกรด วิทยาศาสตร์ <span class="req">*</span></label>
+                  <input type="number" id="f-gpaSci" min="0" max="4" step="0.01" placeholder="เช่น 3.00" oninput="updateEligiblePlans()">
+                </div>
+                <div>
+                  <label class="field-label">เกรด คณิตศาสตร์ <span class="req">*</span></label>
+                  <input type="number" id="f-gpaMath" min="0" max="4" step="0.01" placeholder="เช่น 3.00" oninput="updateEligiblePlans()">
+                </div>
+                <div>
+                  <label class="field-label">เกรด ภาษาต่างประเทศ <span class="req">*</span></label>
+                  <input type="number" id="f-gpaEng" min="0" max="4" step="0.01" placeholder="เช่น 3.00" oninput="updateEligiblePlans()">
+                </div>
+              </div>
+              <p class="text-xs text-pink-800">ระบบจะเปิดให้เลือกเฉพาะแผนการเรียนที่ผลการเรียนผ่านเกณฑ์โดยอัตโนมัติ</p>
+            </div>
+
+            <!-- เงื่อนไขพิเศษ -->
+            <div id="special-condition-box" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs sm:text-sm text-amber-900">
+              <strong>หมายเหตุประเภทเงื่อนไขพิเศษ:</strong> กรุณาเตรียมเอกสารหลักฐานประกอบเงื่อนไขพิเศษมายื่นในวันสมัครตามที่โรงเรียนกำหนด
+            </div>
+
+            <!-- Dropdown เลือกแผนการเรียน (render จาก app.js) -->
+            <div id="plan-selectors-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+            <!-- Credit Bank (ม.4) -->
+            <div id="credit-bank-box" class="hidden pt-1">
+              <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                <input type="checkbox" id="f-creditBank" class="w-4 h-4 accent-pink-600">
+                <span>ประสงค์เทียบโอน / สะสมหน่วยกิต (Credit Bank)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- ========== ส่วนที่ 3: ที่อยู่และการเดินทาง ========== -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+            <h3 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 3 ข้อมูลที่อยู่และการเดินทาง</h3>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="sm:col-span-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                  <label for="f-houseCode" class="field-label !mb-0">
+                    รหัสประจำบ้าน 11 หลัก (จากเล่มทะเบียนบ้าน ท.ร.14) <span id="f-houseCode-req" class="req">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onclick="openHouseCodeGuideModal()"
+                    class="text-xs font-bold text-sky-700 hover:text-sky-800 underline cursor-pointer"
+                  >
+                    🔍 ดูตัวอย่างตำแหน่งรหัสประจำบ้าน
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  id="f-houseCode"
+                  maxlength="15"
+                  inputmode="numeric"
+                  placeholder="เช่น 73010123456 (กรอกติดกันไม่ต้องใส่ขีด)"
+                >
+                <p id="f-houseCode-hint" class="text-xs text-slate-500 mt-1">บังคับกรอกตัวเลขครบ 11 หลัก ระบบตัดขีด (-) และเว้นวรรคให้อัตโนมัติ</p>
+                <p id="f-houseCode-error" class="hidden text-xs text-red-600 font-semibold mt-0.5"></p>
+              </div>
+              <div>
+                <label class="field-label">ชื่อหมู่บ้าน / อาคาร (ถ้ามี)</label>
+                <input type="text" id="f-villageName" placeholder="เช่น หมู่บ้านภัทรญาณ">
+              </div>
+            </div>
+
+            <div class="hidden">
+              <input type="text" id="f-houseName">
+            </div>
+
+            <!-- ที่อยู่ตามทะเบียนบ้าน -->
+            <div class="space-y-3 pt-1">
+              <div class="text-sm font-bold text-slate-800">ที่อยู่ตามทะเบียนบ้าน</div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label class="field-label">บ้านเลขที่ <span class="req">*</span></label>
+                  <input type="text" id="f-regHouseNo" required placeholder="เช่น 99/1">
+                </div>
+                <div>
+                  <label class="field-label">หมู่ที่</label>
+                  <input type="text" id="f-regMoo" placeholder="เช่น 5">
+                </div>
+                <div>
+                  <label class="field-label">ซอย / ตรอก</label>
+                  <input type="text" id="f-regSoi" placeholder="-">
+                </div>
+                <div>
+                  <label class="field-label">ถนน</label>
+                  <input type="text" id="f-regRoad" placeholder="-">
+                </div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label class="field-label">จังหวัด <span class="req">*</span></label>
+                  <select id="f-regProvince" required onchange="onGeoProvinceChange('reg')"></select>
+                </div>
+                <div>
+                  <label class="field-label">อำเภอ/เขต <span class="req">*</span></label>
+                  <select id="f-regDistrict" required onchange="onGeoDistrictChange('reg')"></select>
+                </div>
+                <div>
+                  <label class="field-label">ตำบล/แขวง <span class="req">*</span></label>
+                  <select id="f-regSubDistrict" required onchange="onGeoSubDistrictChange('reg')"></select>
+                </div>
+                <div>
+                  <label class="field-label">รหัสไปรษณีย์</label>
+                  <input type="text" id="f-regZipcode" maxlength="5" placeholder="73120">
+                </div>
+              </div>
+            </div>
+
+            <!-- ที่อยู่ปัจจุบัน -->
+            <div class="space-y-3 border-t border-slate-100 pt-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-sm font-bold text-slate-800">ที่อยู่ปัจจุบันที่ติดต่อได้</div>
+                <button
+                  type="button"
+                  onclick="copyRegToCurrentAddress()"
+                  class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                >
+                  📋 คัดลอกจากทะเบียนบ้าน
+                </button>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label class="field-label">บ้านเลขที่</label>
+                  <input type="text" id="f-curHouseNo" placeholder="เช่น 99/1">
+                </div>
+                <div>
+                  <label class="field-label">หมู่ที่</label>
+                  <input type="text" id="f-curMoo" placeholder="เช่น 5">
+                </div>
+                <div>
+                  <label class="field-label">ซอย / ตรอก</label>
+                  <input type="text" id="f-curSoi" placeholder="-">
+                </div>
+                <div>
+                  <label class="field-label">ถนน</label>
+                  <input type="text" id="f-curRoad" placeholder="-">
+                </div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label class="field-label">จังหวัด</label>
+                  <select id="f-curProvince" onchange="onGeoProvinceChange('cur')"></select>
+                </div>
+                <div>
+                  <label class="field-label">อำเภอ/เขต</label>
+                  <select id="f-curDistrict" onchange="onGeoDistrictChange('cur')"></select>
+                </div>
+                <div>
+                  <label class="field-label">ตำบล/แขวง</label>
+                  <select id="f-curSubDistrict" onchange="onGeoSubDistrictChange('cur')"></select>
+                </div>
+                <div>
+                  <label class="field-label">รหัสไปรษณีย์</label>
+                  <input type="text" id="f-curZipcode" maxlength="5" placeholder="73120">
+                </div>
+              </div>
+            </div>
+
+            <!-- การเดินทาง -->
+            <div class="border-t border-slate-100 pt-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label class="field-label">ระยะทางมาโรงเรียน (กม.)</label>
+                <input type="number" id="f-distanceKm" min="0" step="0.1" placeholder="เช่น 5">
+              </div>
+              <div>
+                <label class="field-label">วิธีเดินทางมาโรงเรียน</label>
+                <select id="f-transportMode">
+                  <option value="ผู้ปกครองรับ-ส่ง">ผู้ปกครองรับ-ส่ง</option>
+                  <option value="รถประจำทาง / รถสองแถว">รถประจำทาง / รถสองแถว</option>
+                  <option value="รถตู้ / รถโรงเรียน">รถตู้ / รถโรงเรียน</option>
+                  <option value="รถจักรยานยนต์">รถจักรยานยนต์</option>
+                  <option value="รถจักรยาน">รถจักรยาน</option>
+                  <option value="เดินเท้า">เดินเท้า</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">ค่าใช้จ่ายเดินทาง</label>
+                <select id="f-transportCostType" onchange="toggleTransportCost()">
+                  <option value="ฟรี">ฟรี / ไม่มีค่าใช้จ่าย</option>
+                  <option value="รายวัน">รายวัน</option>
+                  <option value="รายเดือน">รายเดือน</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">จำนวนเงิน (บาท)</label>
+                <input type="number" id="f-transportCostAmount" min="0" placeholder="เช่น 40" disabled>
+              </div>
+            </div>
+          </div>
+
+          <!-- ========== ส่วนที่ 4: ข้อมูลครอบครัวและผู้ปกครอง ========== -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-5">
+            <h3 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 4 ข้อมูลครอบครัว บิดา มารดา และผู้ปกครอง</h3>
+
+            <!-- พี่น้อง -->
+            <div class="space-y-3">
+              <div class="text-sm font-bold text-slate-800">จำนวนพี่น้อง (ไม่นับรวมตัวนักเรียน)</div>
+              <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+                <div>
+                  <label class="field-label text-xs">พี่ชาย</label>
+                  <input type="number" id="f-siblingBrothers" min="0" value="0" oninput="calcSiblings()">
+                </div>
+                <div>
+                  <label class="field-label text-xs">พี่สาว</label>
+                  <input type="number" id="f-siblingSisters" min="0" value="0" oninput="calcSiblings()">
+                </div>
+                <div>
+                  <label class="field-label text-xs">น้องชาย</label>
+                  <input type="number" id="f-siblingYoungerBrothers" min="0" value="0" oninput="calcSiblings()">
+                </div>
+                <div>
+                  <label class="field-label text-xs">น้องสาว</label>
+                  <input type="number" id="f-siblingYoungerSisters" min="0" value="0" oninput="calcSiblings()">
+                </div>
+                <div>
+                  <label class="field-label text-xs">รวม (คน)</label>
+                  <input type="number" id="f-siblingTotal" value="0" readonly>
+                </div>
+                <div>
+                  <label class="field-label text-xs">เรียนที่ รร.นี้</label>
+                  <input type="number" id="f-siblingInSchool" min="0" value="0">
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="field-label">ปัจจุบันนักเรียนอาศัยอยู่กับ</label>
+                  <select id="f-liveWith">
+                    <option value="บิดาและมารดา">บิดาและมารดา</option>
+                    <option value="บิดา">บิดา</option>
+                    <option value="มารดา">มารดา</option>
+                    <option value="ปู่/ย่า/ตา/ยาย">ปู่/ย่า/ตา/ยาย</option>
+                    <option value="ญาติ">ญาติ</option>
+                    <option value="อื่นๆ">อื่นๆ</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">ระบุเพิ่มเติม (กรณีเลือกอื่นๆ)</label>
+                  <input type="text" id="f-liveWithOther" placeholder="-">
+                </div>
+              </div>
+            </div>
+
+            <!-- ข้อมูลบิดา -->
+            <div class="border-t border-slate-100 pt-4 space-y-3">
+              <div class="text-sm font-bold text-slate-800">ข้อมูลบิดา</div>
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div>
+                  <label class="field-label">คำนำหน้า</label>
+                  <select id="f-fatherPrefix" onchange="toggleOtherInput('f-fatherPrefix', 'f-fatherPrefixOther')"></select>
+                  <input type="text" id="f-fatherPrefixOther" class="hidden mt-1.5" placeholder="ระบุคำนำหน้า">
+                </div>
+                <div>
+                  <label class="field-label">ชื่อบิดา</label>
+                  <input type="text" id="f-fatherFirstName" placeholder="ชื่อ">
+                </div>
+                <div>
+                  <label class="field-label">นามสกุลบิดา</label>
+                  <input type="text" id="f-fatherLastName" placeholder="นามสกุล">
+                </div>
+                <div>
+                  <label class="field-label">เลขบัตรประชาชนบิดา</label>
+                  <input type="text" id="f-fatherIdCard" maxlength="13" placeholder="13 หลัก" oninput="validateOptionalThaiId(this)">
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                <div>
+                  <label class="field-label">อาชีพบิดา</label>
+                  <select id="f-fatherJob" onchange="toggleOtherInput('f-fatherJob', 'f-fatherJobOther')"></select>
+                  <input type="text" id="f-fatherJobOther" class="hidden mt-1.5" placeholder="ระบุอาชีพ">
+                </div>
+                <div>
+                  <label class="field-label">สถานที่ทำงาน</label>
+                  <input type="text" id="f-fatherWorkplace" placeholder="-">
+                </div>
+                <div>
+                  <label class="field-label">รายได้/เดือน (บาท)</label>
+                  <input type="number" id="f-fatherIncome" min="0" value="0" oninput="calcParentsIncome()">
+                </div>
+                <div>
+                  <label class="field-label">เบอร์โทรบิดา</label>
+                  <input type="tel" id="f-fatherPhone" maxlength="10" placeholder="08xxxxxxxx">
+                </div>
+                <div>
+                  <label class="field-label">หมู่เลือด</label>
+                  <select id="f-fatherBlood">
+                    <option value="ไม่ทราบ">ไม่ทราบ</option>
+                    <option value="A">A</option>
+                    <option value="B">B</option>
+                    <option value="AB">AB</option>
+                    <option value="O">O</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- ข้อมูลมารดา -->
+            <div class="border-t border-slate-100 pt-4 space-y-3">
+              <div class="text-sm font-bold text-slate-800">ข้อมูลมารดา</div>
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div>
+                  <label class="field-label">คำนำหน้า</label>
+                  <select id="f-motherPrefix" onchange="toggleOtherInput('f-motherPrefix', 'f-motherPrefixOther')"></select>
+                  <input type="text" id="f-motherPrefixOther" class="hidden mt-1.5" placeholder="ระบุคำนำหน้า">
+                </div>
+                <div>
+                  <label class="field-label">ชื่อมารดา</label>
+                  <input type="text" id="f-motherFirstName" placeholder="ชื่อ">
+                </div>
+                <div>
+                  <label class="field-label">นามสกุลมารดา</label>
+                  <input type="text" id="f-motherLastName" placeholder="นามสกุล">
+                </div>
+                <div>
+                  <label class="field-label">เลขบัตรประชาชนมารดา</label>
+                  <input type="text" id="f-motherIdCard" maxlength="13" placeholder="13 หลัก" oninput="validateOptionalThaiId(this)">
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                <div>
+                  <label class="field-label">อาชีพมารดา</label>
+                  <select id="f-motherJob" onchange="toggleOtherInput('f-motherJob', 'f-motherJobOther')"></select>
+                  <input type="text" id="f-motherJobOther" class="hidden mt-1.5" placeholder="ระบุอาชีพ">
+                </div>
+                <div>
+                  <label class="field-label">สถานที่ทำงาน</label>
+                  <input type="text" id="f-motherWorkplace" placeholder="-">
+                </div>
+                <div>
+                  <label class="field-label">รายได้/เดือน (บาท)</label>
+                  <input type="number" id="f-motherIncome" min="0" value="0" oninput="calcParentsIncome()">
+                </div>
+                <div>
+                  <label class="field-label">เบอร์โทรมารดา</label>
+                  <input type="tel" id="f-motherPhone" maxlength="10" placeholder="08xxxxxxxx">
+                </div>
+                <div>
+                  <label class="field-label">หมู่เลือด</label>
+                  <select id="f-motherBlood">
+                    <option value="ไม่ทราบ">ไม่ทราบ</option>
+                    <option value="A">A</option>
+                    <option value="B">B</option>
+                    <option value="AB">AB</option>
+                    <option value="O">O</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- สถานภาพบิดามารดา -->
+            <div class="border-t border-slate-100 pt-4 space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                <div>
+                  <label class="field-label">รายได้รวมบิดา+มารดา/เดือน (บาท)</label>
+                  <input type="number" id="f-parentsTotalIncome" value="0" readonly>
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="field-label">สถานภาพบิดา-มารดา (เลือกได้มากกว่า 1 ข้อ)</label>
+                  <div class="flex flex-wrap gap-3 text-sm mt-1">
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="f-parentsStatus" value="อยู่ด้วยกัน"> อยู่ด้วยกัน</label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="f-parentsStatus" value="แยกกันอยู่"> แยกกันอยู่</label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="f-parentsStatus" value="หย่าร้าง"> หย่าร้าง</label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="f-parentsStatus" value="บิดาถึงแก่กรรม"> บิดาถึงแก่กรรม</label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="f-parentsStatus" value="มารดาถึงแก่กรรม"> มารดาถึงแก่กรรม</label>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <label class="field-label">หมายเหตุสถานภาพครอบครัวเพิ่มเติม (ถ้ามี)</label>
+                <input type="text" id="f-parentsStatusOther" placeholder="-">
+              </div>
+            </div>
+
+            <!-- ข้อมูลผู้ปกครอง -->
+            <div class="border-t border-slate-100 pt-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-sm font-bold text-slate-800">ข้อมูลผู้ปกครอง (ผู้ที่ดูแลและรับผิดชอบนักเรียน)</div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" onclick="copyParentToGuardian('father')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold cursor-pointer">ใช้ข้อมูลบิดา</button>
+                  <button type="button" onclick="copyParentToGuardian('mother')" class="px-2.5 py-1 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 text-xs font-bold cursor-pointer">ใช้ข้อมูลมารดา</button>
+                  <button type="button" onclick="clearGuardianFields()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold cursor-pointer">ล้างช่อง</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div>
+                  <label class="field-label">คำนำหน้า</label>
+                  <select id="f-guardianPrefix" onchange="toggleOtherInput('f-guardianPrefix', 'f-guardianPrefixOther')"></select>
+                  <input type="text" id="f-guardianPrefixOther" class="hidden mt-1.5" placeholder="ระบุคำนำหน้า">
+                </div>
+                <div>
+                  <label class="field-label">ชื่อผู้ปกครอง</label>
+                  <input type="text" id="f-guardianFirstName" placeholder="ชื่อ">
+                </div>
+                <div>
+                  <label class="field-label">นามสกุลผู้ปกครอง</label>
+                  <input type="text" id="f-guardianLastName" placeholder="นามสกุล">
+                </div>
+                <div>
+                  <label class="field-label">เลขบัตรประชาชนผู้ปกครอง</label>
+                  <input type="text" id="f-guardianIdCard" maxlength="13" placeholder="13 หลัก" oninput="validateOptionalThaiId(this)">
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                <div>
+                  <label class="field-label">ความสัมพันธ์</label>
+                  <select id="f-guardianRel" onchange="toggleOtherInput('f-guardianRel', 'f-guardianRelOther')"></select>
+                  <input type="text" id="f-guardianRelOther" class="hidden mt-1.5" placeholder="ระบุความสัมพันธ์">
+                </div>
+                <div>
+                  <label class="field-label">อาชีพผู้ปกครอง</label>
+                  <select id="f-guardianJob" onchange="toggleOtherInput('f-guardianJob', 'f-guardianJobOther')"></select>
+                  <input type="text" id="f-guardianJobOther" class="hidden mt-1.5" placeholder="ระบุอาชีพ">
+                </div>
+                <div>
+                  <label class="field-label">รายได้/เดือน (บาท)</label>
+                  <input type="number" id="f-guardianIncome" min="0" value="0">
+                </div>
+                <div>
+                  <label class="field-label">เบอร์โทรผู้ปกครอง <span class="req">*</span></label>
+                  <input type="tel" id="f-guardianPhone" required maxlength="10" placeholder="08xxxxxxxx">
+                </div>
+                <div>
+                  <label class="field-label">หมู่เลือด</label>
+                  <select id="f-guardianBlood">
+                    <option value="ไม่ทราบ">ไม่ทราบ</option>
+                    <option value="A">A</option>
+                    <option value="B">B</option>
+                    <option value="AB">AB</option>
+                    <option value="O">O</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ปุ่มส่งใบสมัคร -->
+          <div class="flex flex-col sm:flex-row gap-3 pt-1">
+            <button
+              type="button"
+              onclick="showView('view-portal')"
+              class="px-5 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm cursor-pointer"
+            >
+              ยกเลิก / กลับหน้าแรก
+            </button>
+            <button
+              type="submit"
+              class="flex-1 py-3 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-base shadow-md transition cursor-pointer"
+            >
+              💾 บันทึกใบสมัครและแสดงเอกสารสำหรับพิมพ์
+            </button>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="max-w-5xl w-full mx-auto px-4 py-4 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 no-print">
+      <span>โรงเรียนภัทรญาณวิทยา • ระบบรับสมัครนักเรียนออนไลน์ ปีการศึกษา 2570</span>
+      <a
+        href="admin.html"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold border border-slate-300/80 transition"
+      >
+        <span aria-hidden="true">🔒</span>
+        <span>ระบบเจ้าหน้าที่ / แอดมิน (เฉพาะผู้มีสิทธิ์)</span>
+      </a>
+    </footer>
+
+  </div><!-- /#main-app -->
+
+  <!-- ================= PRINT PREVIEW WRAPPER ================= -->
+  <div id="print-wrapper" class="hidden min-h-screen bg-slate-200">
+    <div class="no-print sticky top-0 z-40 bg-slate-900 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-md">
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          id="btn-preview-app"
+          onclick="openPrintPreview('application')"
+          class="px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-xs font-bold cursor-pointer"
+        >
+          ใบสมัคร
+        </button>
+        <button
+          type="button"
+          id="btn-preview-card"
+          onclick="openPrintPreview('examCard')"
+          class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold cursor-pointer"
+        >
+          บัตรสอบ
+        </button>
+        <button
+          type="button"
+          id="btn-preview-enroll"
+          onclick="openPrintPreview('enrollment')"
+          class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-bold cursor-pointer"
+        >
+          ใบมอบตัว (3 แผ่น)
+        </button>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          id="btn-toggle-print-zoom"
+          onclick="togglePrintPreviewZoom()"
+          class="hidden px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold cursor-pointer"
+        >
+          🔍 ขยาย 100%
+        </button>
+        <button
+          type="button"
+          onclick="window.print()"
+          class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs sm:text-sm font-bold cursor-pointer"
+        >
+          🖨️ สั่งพิมพ์ / บันทึกเป็น PDF
+        </button>
+        <button
+          type="button"
+          onclick="closePrintPreview()"
+          class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs sm:text-sm font-bold cursor-pointer"
+        >
+          ปิดหน้านี้
+        </button>
+      </div>
+    </div>
+    <div id="a4-render-target" class="p-3 sm:p-6"></div>
+  </div>
+
+  <!-- ================= MODAL: ตัวอย่างตำแหน่งรหัสประจำบ้าน ท.ร.14 ================= -->
+  <div
+    id="house-code-guide-modal"
+    onclick="if(event.target === this) closeHouseCodeGuideModal();"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 no-print"
+  >
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+      <div class="flex items-center justify-between px-5 py-3.5 bg-sky-50 border-b border-sky-200">
+        <h3 class="font-bold text-sky-900 text-base">ตำแหน่งรหัสประจำบ้าน 11 หลัก (ท.ร.14)</h3>
+        <button
+          type="button"
+          onclick="closeHouseCodeGuideModal()"
+          aria-label="ปิดหน้าต่าง"
+          class="w-8 h-8 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold flex items-center justify-center cursor-pointer"
+        >×</button>
+      </div>
+      <div class="p-5 space-y-4 text-sm text-slate-700">
+        <div class="rounded-xl overflow-hidden border border-slate-200 bg-white">
+          <img
+            src="tr14-guide.png"
+            alt="ตัวอย่างตำแหน่งรหัสประจำบ้าน 11 หลัก ในเล่มทะเบียนบ้าน ท.ร.14"
+            class="w-full h-auto block"
+          >
+        </div>
+        <p class="text-xs sm:text-sm text-slate-600">
+          ให้นำตัวเลขทั้งหมด <strong>11 หลัก</strong> ในวงกลมสีแดงมากรอก (ไม่ต้องใส่ขีด เช่น <code class="bg-slate-100 px-1.5 py-0.5 rounded font-bold">73010123456</code>) หากกรอกแบบมีขีด ระบบจะตัดขีดออกให้อัตโนมัติครับ
+        </p>
+        <div class="flex justify-end">
+          <button
+            type="button"
+            onclick="closeHouseCodeGuideModal()"
+            class="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold cursor-pointer"
+          >
+            เข้าใจแล้ว / ปิด
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: สรุปเกณฑ์คุณสมบัติทุกแผนการเรียน ================= -->
+  <div
+    id="plan-criteria-modal"
+    onclick="if(event.target === this) closePlanCriteriaModal();"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 no-print"
+  >
+    <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden border border-slate-200 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between px-5 py-3.5 bg-pink-50 border-b border-pink-200">
+        <h3 class="font-bold text-pink-900 text-base">สรุปเกณฑ์คุณสมบัติแผนการเรียน ปีการศึกษา 2570</h3>
+        <button
+          type="button"
+          onclick="closePlanCriteriaModal()"
+          aria-label="ปิดหน้าต่าง"
+          class="w-8 h-8 rounded-full bg-pink-100 hover:bg-pink-200 text-pink-800 font-bold flex items-center justify-center cursor-pointer"
+        >×</button>
+      </div>
+      <div class="p-4 sm:p-5 space-y-4 overflow-y-auto text-sm text-slate-700">
+        <div>
+          <div class="font-bold text-slate-900 mb-1.5">ระดับชั้นมัธยมศึกษาปีที่ 4 (รอบโควตา และรอบทั่วไป ประเภททั่วไป)</div>
+          <ul class="list-disc list-inside text-xs text-slate-600 mb-2 space-y-0.5">
+            <li>นักเรียนต้องได้รับการตัดสินผลการเรียนผ่านทุกรายวิชา</li>
+            <li>ผลการเรียนเฉลี่ยสะสม (GPA) 5 ภาคเรียน ไม่น้อยกว่า 2.00</li>
+          </ul>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-xs sm:text-sm border-collapse">
+              <thead>
+                <tr class="bg-slate-100 text-slate-800">
+                  <th class="p-2 text-left border-b border-slate-200">แผนการเรียน</th>
+                  <th class="p-2 text-center border-b border-slate-200">GPAX</th>
+                  <th class="p-2 text-center border-b border-slate-200">วิทย์</th>
+                  <th class="p-2 text-center border-b border-slate-200">คณิต</th>
+                  <th class="p-2 text-center border-b border-slate-200">ภาษาต่างประเทศ</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="border-b border-slate-100">
+                  <td class="p-2 font-medium">(ห้องเพชรภัทร SMART) วิทยาศาสตร์และคณิตศาสตร์</td>
+                  <td class="p-2 text-center font-bold text-pink-700">≥ 3.00</td>
+                  <td class="p-2 text-center font-bold text-pink-700">≥ 3.00</td>
+                  <td class="p-2 text-center font-bold text-pink-700">≥ 3.00</td>
+                  <td class="p-2 text-center font-bold text-pink-700">≥ 3.00</td>
+                </tr>
+                <tr class="border-b border-slate-100 bg-slate-50/60">
+                  <td class="p-2 font-medium">วิทยาศาสตร์ - คณิตศาสตร์</td>
+                  <td class="p-2 text-center font-semibold">≥ 2.50</td>
+                  <td class="p-2 text-center font-semibold">≥ 2.50</td>
+                  <td class="p-2 text-center font-semibold">≥ 2.50</td>
+                  <td class="p-2 text-center text-slate-400">-</td>
+                </tr>
+                <tr class="border-b border-slate-100">
+                  <td class="p-2 font-medium">สถาปัตย์และนวัตกรรมเทคโนโลยี</td>
+                  <td class="p-2 text-center font-semibold">≥ 2.00</td>
+                  <td class="p-2 text-center font-semibold">≥ 2.50</td>
+                  <td class="p-2 text-center text-slate-400">-</td>
+                  <td class="p-2 text-center text-slate-400">-</td>
+                </tr>
+                <tr class="border-b border-slate-100 bg-slate-50/60">
+                  <td class="p-2 font-medium">ภาษาและสังคมศาสตร์</td>
+                  <td class="p-2 text-center font-semibold">≥ 2.00</td>
+                  <td class="p-2 text-center text-slate-400">-</td>
+                  <td class="p-2 text-center text-slate-400">-</td>
+                  <td class="p-2 text-center font-semibold">≥ 2.50</td>
+                </tr>
+                <tr>
+                  <td class="p-2 font-medium">พหุศักยภาพ (อาหาร ดนตรี กีฬา ศิลปะ)</td>
+                  <td class="p-2 text-center font-semibold">≥ 2.00</td>
+                  <td class="p-2 text-center text-slate-400">-</td>
+                  <td class="p-2 text-center text-slate-400">-</td>
+                  <td class="p-2 text-center text-slate-400">-</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs sm:text-sm text-amber-900">
+          <strong>ม.4 ประเภทเงื่อนไขพิเศษ:</strong> สมัครได้เฉพาะแผนการเรียน <strong>พหุศักยภาพ (อาหาร ดนตรี กีฬา ศิลปะ)</strong> เท่านั้น และได้รับการยกเว้นเกณฑ์ GPAX 2.00 ขึ้นไป
+        </div>
+
+        <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 text-xs sm:text-sm text-sky-900">
+          <strong>ระดับชั้นมัธยมศึกษาปีที่ 1:</strong> แผนการเรียนห้องเพชรภัทร และทั่วไป <strong>ไม่มีเกณฑ์เกรดขั้นต่ำ</strong>
+        </div>
+
+        <div class="flex justify-end pt-1">
+          <button
+            type="button"
+            onclick="closePlanCriteriaModal()"
+            class="px-5 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-sm font-bold cursor-pointer"
+          >
+            เข้าใจแล้ว / ปิด
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="app.js?v=9"></script>
+  <script src="print-quota.js?v=5"></script>
+  <script src="print.js?v=5"></script>
+  <script src="print-examcard.js?v=5"></script>
+  <script src="print-general.js?v=5"></script>
+  <script src="print-enroll.js?v=5"></script>
+</body>
+</html>
+
     .req {
       color: #dc2626;
       font-weight: 700;
