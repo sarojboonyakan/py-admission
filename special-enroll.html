@@ -1,751 +1,578 @@
-<!DOCTYPE html>
-<html lang="th">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>มอบตัวและชำระเงินออนไลน์ (รอบพิเศษ) - โรงเรียนภัทรญาณวิทยา</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    html, body {
-      font-family: 'Sarabun', sans-serif;
-      background-color: #f8fafc;
-      color: #1e293b;
-      overflow-x: hidden;
+/**
+ * ระบบมอบตัวและชำระเงินออนไลน์ (รอบพิเศษ) - โรงเรียนภัทรญาณวิทยา
+ * แยกโปรเจกต์ Apps Script ออกจากระบบรับสมัครเดิม
+ */
+
+const SPECIAL_SPREADSHEET_ID = '14rd1_bfgNAYiZH-lNJyATcZTAc0e8rl0J1SKs7NejtU';
+const SPECIAL_SHEET_NAME = 'Special_Enroll';
+const SPECIAL_QUOTA_SHEET_NAME = 'Special_Quota';
+const SPECIAL_ROOT_FOLDER_ID = '17hAzkL5972PG6Xv-cLFDB_o5NGA0lMjE';
+const SPECIAL_ADMIN_PASS_PROP = 'SPECIAL_ADMIN_PASSWORD';
+const SPECIAL_DEFAULT_ADMIN_PASS = 'py2570special';
+
+// ปรับข้อมูลบัญชีโรงเรียน QR โค้ด และยอดเงินเบื้องต้นได้ตรงนี้
+const SPECIAL_PAYMENT_INFO = {
+  bankName: 'ธนาคารกรุงไทย',
+  accountName: 'โรงเรียนภัทรญาณวิทยา',
+  accountNo: 'ใส่เลขบัญชีจริงของโรงเรียน',
+  qrImageUrl: 'special-payment-qr.png',
+  expectedAmountM1: 0,
+  expectedAmountM4: 0
+};
+
+// โควตาเริ่มต้นของรอบพิเศษ (ใช้เฉพาะเมื่อยังไม่มีชีต Special_Quota)
+const SPECIAL_DEFAULT_QUOTAS = [
+  { round: 'ม.1 (รอบพิเศษ)', planName: 'ม.1 ห้องเพชรภัทร', capacity: 40, countPending: 0 },
+  { round: 'ม.1 (รอบพิเศษ)', planName: 'ม.1 ทั่วไป', capacity: 80, countPending: 0 },
+  { round: 'ม.4 (รอบพิเศษ)', planName: '(ห้องเพชรภัทร SMART) วิทยาศาสตร์และคณิตศาสตร์', capacity: 36, countPending: 0 },
+  { round: 'ม.4 (รอบพิเศษ)', planName: 'วิทยาศาสตร์ - คณิตศาสตร์', capacity: 40, countPending: 0 },
+  { round: 'ม.4 (รอบพิเศษ)', planName: 'สถาปัตย์และนวัตกรรมเทคโนโลยี', capacity: 36, countPending: 0 },
+  { round: 'ม.4 (รอบพิเศษ)', planName: 'ภาษาและสังคมศาสตร์', capacity: 36, countPending: 0 },
+  { round: 'ม.4 (รอบพิเศษ)', planName: 'พหุศักยภาพ (อาหาร ดนตรี กีฬา ศิลปะ)', capacity: 40, countPending: 0 }
+];
+
+const SPECIAL_HEADERS = [
+  'enrollId', 'createdAt', 'updatedAt', 'appNo', 'officialNo', 'round', 'subType',
+  'idNumber', 'prefix', 'firstName', 'lastName', 'phone', 'plan1',
+  'enrollStatus', 'verifiedAt', 'verifiedBy', 'rejectReason',
+  'driveFolderId', 'driveFolderUrl',
+  'docTranscriptUrl', 'docHouseRegUrl', 'docIdCardUrl', 'docConsentUrl', 'docOtherUrl',
+  'payerName', 'transferAmount', 'transferDateTime',
+  'slipUrl', 'slipFileId', 'slipRefNo',
+  'aiSlipStatus', 'aiSlipNote', 'aiCheckedAt',
+  // คอลัมน์เพิ่มต่อท้ายหลัง aiCheckedAt (AH เป็นต้นไป)
+  'houseCode',
+  'financeStatus', 'returnItems', 'returnNote',
+  'guardianDocMode', 'guardianDocIdUrl', 'guardianDocHouseUrl', 'guardianReason',
+  'studentPhotoUrl', 'parentSignUrl', 'studentSignUrl'
+];
+
+function doGet(e) {
+  try {
+    const action = (e && e.parameter && e.parameter.action) || 'getPaymentInfo';
+    if (action === 'getPaymentInfo') {
+      return specialJson_({ status: 'SUCCESS', paymentInfo: SPECIAL_PAYMENT_INFO });
     }
-    .field-label {
-      display: block;
-      font-size: 0.875rem;
-      font-weight: 600;
-      color: #334155;
-      margin-bottom: 0.25rem;
+    if (action === 'getQuotaSummary') {
+      return specialJson_(specialGetQuotaSummary_());
     }
-    .req { color: #dc2626; font-weight: 700; }
-    .form-input, .form-select, .form-textarea {
-      width: 100%;
-      box-sizing: border-box;
-      border: 1px solid #cbd5e1;
-      border-radius: 0.625rem;
-      padding: 0.55rem 0.75rem;
-      font-size: 0.925rem;
-      background-color: #ffffff;
-      color: #0f172a;
+    if (action === 'lookupEnrollment') {
+      const idNumber = specialCleanId_(e.parameter.idNumber);
+      return specialJson_(specialLookupById_(idNumber));
     }
-    .form-input:focus, .form-select:focus, .form-textarea:focus {
-      outline: none;
-      border-color: #db2777;
-      box-shadow: 0 0 0 3px rgba(219, 39, 119, 0.14);
+    return specialJson_({ status: 'ERROR', message: 'Invalid GET action' });
+  } catch (err) {
+    return specialJson_({ status: 'ERROR', message: err.toString() });
+  }
+}
+
+function doPost(e) {
+  try {
+    if (!e || !e.postData || !e.postData.contents) {
+      return specialJson_({ status: 'ERROR', message: 'Empty POST payload' });
     }
-    .sig-pad {
-      width: 100%;
-      height: 150px;
-      border: 2px dashed #94a3b8;
-      border-radius: 0.75rem;
-      background: #ffffff;
-      touch-action: none;
-      cursor: crosshair;
-      display: block;
+    const payload = JSON.parse(e.postData.contents);
+    const action = payload.action;
+
+    if (action === 'getQuotaSummary') {
+      return specialJson_(specialGetQuotaSummary_());
     }
-    @media (max-width: 768px) {
-      .form-input, .form-select, .form-textarea { font-size: 16px !important; }
+    if (action === 'lookupEnrollment') {
+      return specialJson_(specialLookupById_(specialCleanId_(payload.idNumber)));
     }
-    @page { size: A4 portrait; margin: 0; }
-    @media print {
-      .no-print { display: none !important; }
-      body { background: #ffffff !important; margin: 0 !important; }
-      #special-print-wrapper { display: block !important; background: #ffffff !important; }
-      .a4-sheet { box-shadow: none !important; margin: 0 !important; page-break-after: always; }
-      .a4-sheet:last-child { page-break-after: auto; }
+    if (action === 'submitSpecialEnrollment') {
+      return specialJson_(specialSubmitEnrollment_(payload));
     }
-  </style>
-</head>
-<body class="min-h-screen flex flex-col">
 
-  <!-- Loading -->
-  <div id="sp-loading" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm no-print">
-    <div class="bg-white rounded-2xl shadow-xl px-6 py-5 flex flex-col items-center gap-3 max-w-xs text-center">
-      <div class="w-10 h-10 border-4 border-pink-200 border-t-pink-600 rounded-full animate-spin"></div>
-      <div id="sp-loading-text" class="text-sm font-semibold text-slate-700">กำลังดำเนินการ...</div>
-    </div>
-  </div>
+    // ฝั่งครู / เจ้าหน้าที่ฝ่ายรับสมัคร / การเงิน
+    if (action === 'specialAdminLogin') {
+      return specialJson_(specialAdminLogin_(payload.password));
+    }
+    if (action === 'specialAdminChangePassword') {
+      if (!specialVerifyToken_(payload.token)) {
+        return specialJson_({ status: 'UNAUTHORIZED', message: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' });
+      }
+      return specialJson_(specialAdminChangePassword_(payload));
+    }
+    if (action === 'specialAdminList') {
+      if (!specialVerifyToken_(payload.token)) {
+        return specialJson_({ status: 'UNAUTHORIZED', message: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' });
+      }
+      return specialJson_(specialAdminList_());
+    }
+    if (action === 'specialAdminVerify') {
+      if (!specialVerifyToken_(payload.token)) {
+        return specialJson_({ status: 'UNAUTHORIZED', message: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' });
+      }
+      return specialJson_(specialAdminVerify_(payload));
+    }
 
-  <!-- Main App -->
-  <div id="sp-main-app" class="min-h-screen flex flex-col no-print">
-    <header class="bg-gradient-to-r from-pink-700 via-pink-600 to-rose-600 text-white shadow-md">
-      <div class="max-w-5xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <img src="logo.png" alt="โลโก้โรงเรียนภัทรญาณวิทยา" class="w-11 h-11 rounded-full bg-white p-1 object-contain shrink-0">
-          <div>
-            <h1 class="text-base sm:text-xl font-bold leading-tight">มอบตัวและชำระเงินออนไลน์ (รอบพิเศษ)</h1>
-            <p class="text-xs sm:text-sm text-pink-100">โรงเรียนภัทรญาณวิทยา ปีการศึกษา 2570</p>
-          </div>
-        </div>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="switchTab('status')" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-bold cursor-pointer">
-            ตรวจสถานะมอบตัว
-          </button>
-          <a href="special-admin.html" class="px-3 py-1.5 rounded-lg bg-slate-900/75 hover:bg-slate-900 text-xs sm:text-sm font-semibold border border-white/25">
-            เจ้าหน้าที่
-          </a>
-          <a href="index.html" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs sm:text-sm font-semibold">
-            หน้าแรก
-          </a>
-        </div>
-      </div>
-    </header>
+    return specialJson_({ status: 'ERROR', message: 'Unknown action: ' + action });
+  } catch (err) {
+    return specialJson_({ status: 'ERROR', message: err.toString() });
+  }
+}
 
-    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 space-y-5">
+function specialGetSheet_() {
+  const ss = SpreadsheetApp.openById(SPECIAL_SPREADSHEET_ID);
+  let sheet = ss.getSheetByName(SPECIAL_SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SPECIAL_SHEET_NAME);
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, SPECIAL_HEADERS.length).setValues([SPECIAL_HEADERS]);
+    sheet.getRange(1, 1, 1, SPECIAL_HEADERS.length).setFontWeight('bold').setBackground('#fce4ec');
+    sheet.setFrozenRows(1);
+  } else {
+    const currentLastCol = sheet.getLastColumn();
+    const existingHeaders = sheet.getRange(1, 1, 1, currentLastCol).getValues()[0].map(h => String(h || '').trim());
+    SPECIAL_HEADERS.forEach((h) => {
+      if (existingHeaders.indexOf(h) === -1) {
+        const nextCol = sheet.getLastColumn() + 1;
+        sheet.getRange(1, nextCol).setValue(h).setFontWeight('bold').setBackground('#fce4ec');
+      }
+    });
+  }
+  return sheet;
+}
 
-      <!-- แถบเลือกโหมด -->
-      <div class="grid grid-cols-2 gap-3">
-        <button type="button" id="tab-btn-form" onclick="switchTab('form')" class="py-3 rounded-xl bg-pink-600 text-white font-bold text-sm shadow-sm cursor-pointer">
-          1. กรอกข้อมูลมอบตัว / ชำระเงิน / เซ็นใบมอบตัว
-        </button>
-        <button type="button" id="tab-btn-status" onclick="switchTab('status')" class="py-3 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold text-sm cursor-pointer">
-          2. ตรวจสถานะหลังมอบตัว (3 วัน) / รายการส่งวันเปิดเทอม
-        </button>
-      </div>
+function specialGetQuotaSheet_() {
+  const ss = SpreadsheetApp.openById(SPECIAL_SPREADSHEET_ID);
+  let qSheet = ss.getSheetByName(SPECIAL_QUOTA_SHEET_NAME);
+  const qHeaders = ['round', 'planName', 'capacity', 'countPending'];
+  if (!qSheet) {
+    qSheet = ss.insertSheet(SPECIAL_QUOTA_SHEET_NAME);
+    qSheet.getRange(1, 1, 1, qHeaders.length).setValues([qHeaders]);
+    qSheet.getRange(1, 1, 1, qHeaders.length).setFontWeight('bold').setBackground('#fff3e0');
+    qSheet.setFrozenRows(1);
+    const rows = SPECIAL_DEFAULT_QUOTAS.map(q => [q.round, q.planName, q.capacity, q.countPending]);
+    qSheet.getRange(2, 1, rows.length, qHeaders.length).setValues(rows);
+  }
+  return qSheet;
+}
 
-      <!-- ================= TAB 1: FORM ================= -->
-      <section id="tab-form" class="space-y-5">
-        <form id="special-enroll-form" onsubmit="submitSpecialForm(event)" class="space-y-5">
+function specialGetQuotaSummary_() {
+  const qSheet = specialGetQuotaSheet_();
+  const qLastRow = qSheet.getLastRow();
+  const quotas = [];
+  if (qLastRow >= 2) {
+    const qRows = qSheet.getRange(2, 1, qLastRow - 1, 4).getValues();
+    qRows.forEach(r => {
+      const round = String(r[0] || '').trim();
+      const planName = String(r[1] || '').trim();
+      const capacity = Number(r[2] || 0);
+      const countPending = Number(r[3] || 0) === 1;
+      if (round && planName) {
+        quotas.push({
+          round: round,
+          planName: planName,
+          capacity: capacity,
+          countPending: countPending,
+          used: 0,
+          remaining: capacity
+        });
+      }
+    });
+  }
 
-          <!-- ส่วนที่ 1: ข้อมูลส่วนตัว + รูป 1.5 นิ้ว -->
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-            <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 1 ข้อมูลส่วนตัวผู้สมัครและรูปถ่ายติดใบมอบตัว</h2>
+  const sheet = specialGetSheet_();
+  const lastRow = sheet.getLastRow();
+  if (lastRow >= 2) {
+    const lastCol = sheet.getLastColumn();
+    const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim());
+    const idxRound = headers.indexOf('round');
+    const idxPlan = headers.indexOf('plan1');
+    const idxStatus = headers.indexOf('enrollStatus');
+    const rows = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
 
-            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row items-center gap-4">
-              <div class="w-24 h-32 rounded-lg border-2 border-dashed border-slate-300 bg-white flex items-center justify-center overflow-hidden shrink-0">
-                <img id="sp-photo-preview" src="" alt="รูปถ่าย 1.5 นิ้ว" class="hidden w-full h-full object-cover">
-                <span id="sp-photo-placeholder" class="text-xs text-slate-400 text-center px-1">รูปถ่าย<br>1.5 นิ้ว</span>
-              </div>
-              <div class="flex-1 space-y-1.5 text-center sm:text-left">
-                <div class="text-sm font-bold text-slate-800">รูปถ่ายชุดนักเรียนหน้าตรง (ขนาด 1.5 นิ้ว) <span class="req">*</span></div>
-                <p class="text-xs text-slate-500">ระบบจะนำรูปนี้ไปแสดงบนใบมอบตัวรอบพิเศษอัตโนมัติ (JPG / PNG / WebP)</p>
-                <label class="inline-block px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">
-                  เลือกรูปถ่ายนักเรียน
-                  <input type="file" id="sp-photo-file" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
-                </label>
-              </div>
-            </div>
+    rows.forEach(r => {
+      const rRound = String(r[idxRound] || '').trim();
+      const rPlan = String(r[idxPlan] || '').trim();
+      const rStatus = String(r[idxStatus] || '').trim();
+      if (rStatus === 'ยกเลิก') return;
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="field-label">เลขประจำตัวประชาชน / รหัส G <span class="req">*</span></label>
-                <input type="text" id="sp-idNumber" required maxlength="13" class="form-input" placeholder="13 หลัก หรือรหัส G">
-              </div>
-              <div>
-                <label class="field-label">คำนำหน้า <span class="req">*</span></label>
-                <select id="sp-prefix" required class="form-select" onchange="syncPayerNameDefault()">
-                  <option value="">-- เลือก --</option>
-                  <option value="ด.ช.">ด.ช.</option>
-                  <option value="ด.ญ.">ด.ญ.</option>
-                  <option value="นาย">นาย</option>
-                  <option value="นางสาว">นางสาว</option>
-                </select>
-              </div>
-              <div>
-                <label class="field-label">เบอร์โทรศัพท์ติดต่อ <span class="req">*</span></label>
-                <input type="tel" id="sp-phone" required maxlength="10" class="form-input" placeholder="08xxxxxxxx">
-              </div>
-            </div>
+      quotas.forEach(q => {
+        if (q.round === rRound && q.planName === rPlan) {
+          const isConfirmed = rStatus === 'ยืนยันแล้ว' || rStatus === 'ยืนยันแบบมีเงื่อนไข';
+          const isPending = rStatus === 'รอตรวจ';
+          if (isConfirmed || (q.countPending && isPending)) {
+            q.used += 1;
+          }
+        }
+      });
+    });
+  }
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="field-label">ชื่อ (ภาษาไทย) <span class="req">*</span></label>
-                <input type="text" id="sp-firstName" required class="form-input" oninput="syncPayerNameDefault()">
-              </div>
-              <div>
-                <label class="field-label">นามสกุล (ภาษาไทย) <span class="req">*</span></label>
-                <input type="text" id="sp-lastName" required class="form-input" oninput="syncPayerNameDefault()">
-              </div>
-            </div>
+  quotas.forEach(q => {
+    q.remaining = Math.max(0, q.capacity - q.used);
+  });
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <div class="flex items-center justify-between">
-                  <label class="field-label">รหัสประจำบ้าน 11 หลัก (ท.ร.14) <span class="req">*</span></label>
-                  <button type="button" onclick="openModal('modal-house-guide')" class="text-xs font-bold text-sky-700 underline cursor-pointer">
-                    ดูตัวอย่างตำแหน่ง
-                  </button>
-                </div>
-                <input type="text" id="sp-houseCode" required maxlength="15" inputmode="numeric" class="form-input" placeholder="กรอก 11 หลัก ไม่ต้องใส่ขีด" oninput="cleanHouseCode(this)">
-              </div>
-              <div>
-                <label class="field-label">เลขที่ใบสมัคร / เลขที่ประจำตัว (ถ้ามี)</label>
-                <input type="text" id="sp-appNo" class="form-input" placeholder="ระบุถ้ามี">
-              </div>
-            </div>
-          </div>
+  return { status: 'SUCCESS', quotas: quotas };
+}
 
-          <!-- ส่วนที่ 2: รอบที่สมัคร + แผนตามชั้น + ล็อกเกรด + โควตา -->
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
-              <h2 class="text-base font-bold text-pink-700">ส่วนที่ 2 รอบที่สมัคร แผนการเรียน และโควตาคงเหลือ</h2>
-              <button type="button" onclick="openModal('modal-grade-guide')" class="px-3 py-1 rounded-full bg-pink-50 text-pink-700 border border-pink-200 text-xs font-bold cursor-pointer">
-                ดูเกณฑ์เกรดแต่ละแผน
-              </button>
-            </div>
+function specialGetOrCreateStudentFolder_(record) {
+  const rootFolder = DriveApp.getFolderById(SPECIAL_ROOT_FOLDER_ID);
+  const safeId = specialCleanId_(record.idNumber) || 'NOID';
+  const safeName = `${record.prefix || ''}${record.firstName || ''}_${record.lastName || ''}`
+    .replace(/[\\/:*?"<>|]/g, '')
+    .trim() || 'นักเรียน';
+  const folderName = `${safeId}_${safeName}`;
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="field-label">รอบที่สมัคร <span class="req">*</span></label>
-                <select id="sp-round" required class="form-select" onchange="onRoundOrGradeChange()">
-                  <option value="ม.1 (รอบพิเศษ)">ม.1 (รอบพิเศษ)</option>
-                  <option value="ม.4 (รอบพิเศษ)">ม.4 (รอบพิเศษ)</option>
-                </select>
-              </div>
-              <div>
-                <label class="field-label">ประเภท</label>
-                <select id="sp-subType" class="form-select">
-                  <option value="รอบพิเศษ">รอบพิเศษ</option>
-                  <option value="ผู้มีสิทธิ์ / ไม่มีที่เรียน">ผู้มีสิทธิ์ / ไม่มีที่เรียน</option>
-                </select>
-              </div>
-              <div>
-                <label class="field-label">แผนการเรียนที่ประสงค์สมัคร <span class="req">*</span></label>
-                <select id="sp-plan" required class="form-select" onchange="renderQuotaHint()">
-                  <option value="">-- เลือกแผนการเรียน --</option>
-                </select>
-                <p id="sp-quota-hint" class="text-xs text-slate-600 mt-1 font-medium"></p>
-              </div>
-            </div>
+  if (record.driveFolderId) {
+    try {
+      const existing = DriveApp.getFolderById(record.driveFolderId);
+      if (!existing.isTrashed()) {
+        return { folder: existing, folderId: existing.getId(), folderUrl: existing.getUrl() };
+      }
+    } catch (e) {}
+  }
 
-            <div id="sp-m4-grades" class="hidden bg-pink-50/70 border border-pink-200 rounded-xl p-4 space-y-2">
-              <div class="text-sm font-bold text-pink-900">ผลการเรียน 5 ภาคเรียน (ใช้คัดกรองสิทธิ์เลือกแผน ม.4)</div>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
-                  <label class="field-label">GPAX รวม 5 เทอม</label>
-                  <input type="number" id="sp-gpa5" min="0" max="4" step="0.01" class="form-input" placeholder="เช่น 3.00" oninput="onRoundOrGradeChange()">
-                </div>
-                <div>
-                  <label class="field-label">เกรด วิทย์</label>
-                  <input type="number" id="sp-gpaSci" min="0" max="4" step="0.01" class="form-input" placeholder="เช่น 3.00" oninput="onRoundOrGradeChange()">
-                </div>
-                <div>
-                  <label class="field-label">เกรด คณิต</label>
-                  <input type="number" id="sp-gpaMath" min="0" max="4" step="0.01" class="form-input" placeholder="เช่น 3.00" oninput="onRoundOrGradeChange()">
-                </div>
-                <div>
-                  <label class="field-label">เกรด ภาษาต่างประเทศ</label>
-                  <input type="number" id="sp-gpaEng" min="0" max="4" step="0.01" class="form-input" placeholder="เช่น 3.00" oninput="onRoundOrGradeChange()">
-                </div>
-              </div>
-              <p id="sp-grade-note" class="text-xs text-pink-800">กรอกเกรดเพื่อปลดล็อกแผนที่ผ่านเกณฑ์ (แผนที่ไม่ผ่านเกณฑ์จะกดเลือกไม่ได้)</p>
-            </div>
-          </div>
+  const existingIter = rootFolder.getFoldersByName(folderName);
+  if (existingIter.hasNext()) {
+    const found = existingIter.next();
+    return { folder: found, folderId: found.getId(), folderUrl: found.getUrl() };
+  }
 
-          <!-- ส่วนที่ 3: เอกสารประกอบ + เคสไม่มีพ่อ/แม่ + วิธีเขียนสำเนาถูกต้อง -->
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-            <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 3 อัปโหลดเอกสารประกอบมอบตัว</h2>
+  const created = rootFolder.createFolder(folderName);
+  return { folder: created, folderId: created.getId(), folderUrl: created.getUrl() };
+}
 
-            <div class="bg-sky-50 border border-sky-200 rounded-xl p-3.5 text-xs sm:text-sm text-sky-950 flex flex-wrap items-center justify-between gap-2">
-              <div class="space-y-0.5">
-                <div class="font-bold">วิธีเขียน "สำเนาถูกต้อง" (ลดการถูกตีกลับ)</div>
-                <div>เขียนคำว่า <span class="font-bold underline">"สำเนาถูกต้อง"</span> ลงบนสำเนาทุกแผ่น พร้อมลงชื่อผู้รับรองและวันที่ (ห้ามเขียนทับตัวเลขสำคัญ)</div>
-              </div>
-              <button type="button" onclick="copyCertText()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">
-                คัดลอกข้อความรับรอง
-              </button>
-            </div>
+function specialSaveBase64File_(folder, base64DataUrl, filePrefix) {
+  const raw = String(base64DataUrl || '').trim();
+  if (!raw) return null;
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="field-label">ปพ.1:ป (ม.1) / ปพ.1:บ (ม.4) <span class="req">*</span></label>
-                <input type="file" id="file-transcript" accept="image/*,.pdf" required class="form-input">
-              </div>
-              <div>
-                <label class="field-label">สำเนาทะเบียนบ้านนักเรียน <span class="req">*</span></label>
-                <input type="file" id="file-houseReg" accept="image/*,.pdf" required class="form-input">
-              </div>
-              <div>
-                <label class="field-label">สำเนาบัตรประจำตัวประชาชนนักเรียน <span class="req">*</span></label>
-                <input type="file" id="file-idCard" accept="image/*,.pdf" required class="form-input">
-              </div>
-              <div>
-                <label class="field-label">สำเนาใบสูติบัตรนักเรียน</label>
-                <input type="file" id="file-consent" accept="image/*,.pdf" class="form-input">
-              </div>
-            </div>
+  const match = raw.match(/^data:([a-zA-Z0-9.+-]+\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (!match) {
+    throw new Error('รูปแบบไฟล์ไม่ถูกต้อง (' + filePrefix + ')');
+  }
 
-            <div class="border border-amber-200 bg-amber-50/70 rounded-xl p-4 space-y-3">
-              <div class="text-sm font-bold text-amber-950">เอกสารบิดา / มารดา (กรณีไม่มีทั้งบิดาและมารดา หรือติดต่อไม่ได้ ให้ใช้เอกสารผู้ปกครองแทน)</div>
-              <div class="flex flex-wrap gap-4 text-sm">
-                <label class="inline-flex items-center gap-2 cursor-pointer">
-                  <input type="radio" name="guardianDocMode" value="PARENTS" checked onchange="toggleGuardianDocMode()">
-                  <span>มีเอกสารบิดาและมารดา</span>
-                </label>
-                <label class="inline-flex items-center gap-2 cursor-pointer">
-                  <input type="radio" name="guardianDocMode" value="GUARDIAN_ONLY" onchange="toggleGuardianDocMode()">
-                  <span>ไม่มีบิดา/มารดา หรือติดต่อไม่ได้ (ใช้เอกสารผู้ปกครองแทน)</span>
-                </label>
-              </div>
+  const mimeType = match[1].toLowerCase();
+  const bytes = Utilities.base64Decode(match[2]);
+  if (bytes.length > 5 * 1024 * 1024) {
+    throw new Error('ไฟล์ใหญ่เกิน 5 MB (' + filePrefix + ')');
+  }
 
-              <div id="box-parents-docs" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label class="field-label">สำเนาบัตร ปชช. + ทะเบียนบ้าน บิดา</label>
-                  <input type="file" id="file-fatherDoc" accept="image/*,.pdf" class="form-input">
-                </div>
-                <div>
-                  <label class="field-label">สำเนาบัตร ปชช. + ทะเบียนบ้าน มารดา</label>
-                  <input type="file" id="file-motherDoc" accept="image/*,.pdf" class="form-input">
-                </div>
-              </div>
+  let ext = 'jpg';
+  if (mimeType.includes('pdf')) ext = 'pdf';
+  else if (mimeType.includes('png')) ext = 'png';
+  else if (mimeType.includes('webp')) ext = 'webp';
 
-              <div id="box-guardian-docs" class="hidden space-y-3">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label class="field-label">สำเนาบัตร ปชช. ผู้ปกครอง <span class="req">*</span></label>
-                    <input type="file" id="file-guardianDocId" accept="image/*,.pdf" class="form-input">
-                  </div>
-                  <div>
-                    <label class="field-label">สำเนาทะเบียนบ้าน ผู้ปกครอง <span class="req">*</span></label>
-                    <input type="file" id="file-guardianDocHouse" accept="image/*,.pdf" class="form-input">
-                  </div>
-                </div>
-                <div>
-                  <label class="field-label">เหตุผลที่ใช้เอกสารผู้ปกครองแทน</label>
-                  <input type="text" id="sp-guardianReason" class="form-input" placeholder="เช่น อยู่กับปู่ย่า / ติดต่อบิดามารดาไม่ได้ / ถึงแก่กรรม">
-                </div>
-              </div>
+  const fileName = `${filePrefix}_${Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyyMMdd_HHmmss')}.${ext}`;
+  const blob = Utilities.newBlob(bytes, mimeType, fileName);
+  const file = folder.createFile(blob);
 
-              <div>
-                <label class="field-label">เอกสารเพิ่มเติม / หลักฐานเปลี่ยนชื่อ-สกุล (ถ้ามี)</label>
-                <input type="file" id="file-other" accept="image/*,.pdf" class="form-input">
-              </div>
-            </div>
+  return {
+    fileId: file.getId(),
+    url: file.getUrl(),
+    mimeType: mimeType
+  };
+}
 
-            <label class="flex items-start gap-2 text-xs sm:text-sm text-slate-700 cursor-pointer">
-              <input type="checkbox" id="sp-cert-agree" required class="mt-1 w-4 h-4 accent-pink-600">
-              <span>ข้าพเจ้ารับรองว่าได้เขียน "สำเนาถูกต้อง" และลงลายมือชื่อรับรองเอกสารทุกฉบับตามคำแนะนำของโรงเรียน</span>
-            </label>
-          </div>
+function specialSubmitEnrollment_(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
 
-          <!-- ส่วนที่ 6: ชำระเงิน -->
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-            <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 6 ชำระเงินและแนบสลิปโอนเงิน</h2>
-            <div class="bg-sky-50 border border-sky-200 rounded-xl px-4 py-3 text-xs sm:text-sm font-semibold text-sky-950">
-              ธนาคารกรุงไทย • ชื่อบัญชี: โรงเรียนภัทรญาณวิทยา • เลขที่บัญชี: ระบุเลขบัญชีโรงเรียน
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="field-label">ชำระให้นักเรียนชื่อ-นามสกุล <span class="req">*</span></label>
-                <input type="text" id="sp-payerName" required class="form-input" placeholder="เช่น ด.ช. ... / น.ส. ... (ไม่ต้องใส่ชื่อผู้โอน)">
-                <p class="text-xs text-slate-500 mt-1">กรอกชื่อ-นามสกุลนักเรียนที่ชำระเงิน (ชื่อผู้โอนตรวจสอบจากสลิปได้โดยตรง)</p>
-              </div>
-              <div>
-                <label class="field-label">ยอดเงินที่โอน (บาท) <span class="req">*</span></label>
-                <input type="number" id="sp-transferAmount" required min="0" step="0.01" class="form-input">
-              </div>
-              <div>
-                <label class="field-label">วัน-เวลาที่โอน <span class="req">*</span></label>
-                <input type="text" id="sp-transferDateTime" required class="form-input" placeholder="เช่น 22/12/2569 11:00">
-              </div>
-              <div>
-                <label class="field-label">เลขที่อ้างอิงสลิป (กันซ้ำ)</label>
-                <input type="text" id="sp-slipRefNo" class="form-input" placeholder="ถ้ามี">
-              </div>
-            </div>
-            <div>
-              <label class="field-label">แนบสลิปโอนเงิน (JPG / PNG / PDF) <span class="req">*</span></label>
-              <input type="file" id="file-slip" accept="image/*,.pdf" required class="form-input">
-            </div>
-          </div>
+  try {
+    const sheet = specialGetSheet_();
+    const lastRow = sheet.getLastRow();
+    const lastCol = sheet.getLastColumn();
+    const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim());
+    const data = payload.data || {};
+    const files = payload.files || {};
 
-          <!-- ลายเซ็นออนไลน์บนใบมอบตัว -->
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-            <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ลงลายมือชื่อออนไลน์สำหรับใบมอบตัว</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <label class="field-label !mb-0">ลายมือชื่อผู้ปกครอง <span class="req">*</span></label>
-                  <button type="button" onclick="clearPad('parent')" class="text-xs font-bold text-rose-600 cursor-pointer">ล้างลายเซ็น</button>
-                </div>
-                <canvas id="pad-parent" class="sig-pad"></canvas>
-              </div>
-              <div class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <label class="field-label !mb-0">ลายมือชื่อนักเรียน</label>
-                  <button type="button" onclick="clearPad('student')" class="text-xs font-bold text-rose-600 cursor-pointer">ล้างลายเซ็น</button>
-                </div>
-                <canvas id="pad-student" class="sig-pad"></canvas>
-              </div>
-            </div>
-          </div>
+    const idNumber = specialCleanId_(data.idNumber);
+    if (!idNumber) {
+      return { status: 'ERROR', message: 'กรุณาระบุเลขประจำตัวผู้สมัคร' };
+    }
 
-          <div class="flex flex-wrap gap-3">
-            <button type="button" onclick="previewSpecialEnrollmentSheet()" class="px-5 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm cursor-pointer">
-              ดูตัวอย่างใบมอบตัว (A4)
-            </button>
-            <button type="submit" class="flex-1 py-3 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-base shadow-md cursor-pointer">
-              บันทึกการมอบตัวและสร้างใบมอบตัว
-            </button>
-          </div>
-        </form>
-      </section>
+    const nowStr = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
+    const existingRows = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, lastCol).getValues() : [];
 
-      <!-- ================= TAB 2: STATUS (3 DAYS AFTER) ================= -->
-      <section id="tab-status" class="hidden space-y-4">
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-          <h2 class="text-lg font-bold text-slate-800">ตรวจสอบสถานะการมอบตัว / ยอดเงิน / รายการที่ต้องนำมาส่งวันเปิดเทอม</h2>
-          <div class="flex flex-col sm:flex-row gap-2">
-            <input type="text" id="lookup-id-input" class="form-input" placeholder="กรอกเลขประจำตัวประชาชน 13 หลัก หรือรหัส G">
-            <button type="button" onclick="lookupStatus()" class="shrink-0 px-5 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-sm cursor-pointer">
-              ตรวจสอบสถานะ
-            </button>
-          </div>
+    const idxId = headers.indexOf('idNumber');
+    const idxRef = headers.indexOf('slipRefNo');
 
-          <div id="status-result-card" class="hidden border border-slate-200 rounded-xl p-4 space-y-3 bg-slate-50">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div id="st-name" class="text-base font-bold text-slate-900"></div>
-                <div id="st-meta" class="text-xs text-slate-600"></div>
-              </div>
-              <div class="flex gap-2">
-                <span id="st-enroll-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900"></span>
-                <span id="st-finance-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-900"></span>
-              </div>
-            </div>
-            <div id="st-return-box" class="hidden bg-rose-50 border border-rose-300 rounded-xl p-3.5 text-sm text-rose-950 space-y-1">
-              <div class="font-bold">รายการที่ถูกตีกลับ — ให้นำฉบับจริงมาส่งในวันเปิดภาคเรียนวันแรก (ไม่ต้องอัปโหลดซ้ำในระบบ)</div>
-              <div id="st-return-items" class="font-semibold"></div>
-              <div id="st-return-note" class="text-xs"></div>
-            </div>
-            <p class="text-xs text-slate-500">หมายเหตุ: ระบบรอบพิเศษปิดการอัปโหลดไฟล์ซ้ำหน้าเว็บเพื่อลดความสับสน หากมีรายการตีกลับให้เตรียมมาส่งวันเปิดเทอมครับ</p>
-          </div>
-        </div>
-      </section>
-    </main>
-  </div>
+    let foundRowIndex = -1;
+    let existingRec = {};
+    const usedRefs = new Set();
 
-  <!-- ================= PRINT WRAPPER ================= -->
-  <div id="special-print-wrapper" class="hidden min-h-screen bg-slate-200">
-    <div class="no-print sticky top-0 z-40 bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-2">
-      <div class="text-sm font-bold">ใบมอบตัวรอบพิเศษ (A4) — โรงเรียนภัทรญาณวิทยา</div>
-      <div class="flex gap-2">
-        <button type="button" onclick="window.print()" class="px-4 py-1.5 rounded-lg bg-emerald-600 text-xs sm:text-sm font-bold cursor-pointer">พิมพ์ / บันทึก PDF</button>
-        <button type="button" onclick="closePrint()" class="px-3 py-1.5 rounded-lg bg-rose-600 text-xs sm:text-sm font-bold cursor-pointer">ปิดหน้าพิมพ์</button>
-      </div>
-    </div>
-    <div id="special-a4-target" class="p-4"></div>
-  </div>
+    for (let i = 0; i < existingRows.length; i++) {
+      const r = existingRows[i];
+      const rId = specialCleanId_(r[idxId]);
+      const rRef = String(r[idxRef] || '').replace(/^'+/, '').trim();
+      if (rRef && rId !== idNumber) usedRefs.add(rRef);
+      if (rId === idNumber && foundRowIndex === -1) {
+        foundRowIndex = i + 2;
+        headers.forEach((h, c) => { existingRec[h] = r[c]; });
+      }
+    }
 
-  <!-- Modal ตัวอย่างรหัสประจำบ้าน -->
-  <div id="modal-house-guide" onclick="if(event.target===this) closeModal('modal-house-guide')" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4 no-print">
-    <div class="bg-white max-w-md w-full rounded-2xl p-5 space-y-3">
-      <div class="flex justify-between items-center font-bold text-sky-900">
-        <span>ตำแหน่งรหัสประจำบ้าน 11 หลัก (ท.ร.14)</span>
-        <button type="button" onclick="closeModal('modal-house-guide')" class="cursor-pointer">×</button>
-      </div>
-      <img src="tr14-guide.png" alt="ตัวอย่าง ท.ร.14" class="w-full rounded-xl border">
-      <p class="text-xs text-slate-600">นำตัวเลข 11 หลักในวงกลมสีแดงมากรอก ไม่ต้องใส่ขีด</p>
-    </div>
-  </div>
+    const targetRound = String(data.round || existingRec.round || '').trim();
+    const targetPlan = String(data.plan1 || existingRec.plan1 || '').trim();
+    const prevPlan = String(existingRec.plan1 || '').trim();
+    if (targetRound && targetPlan && (foundRowIndex === -1 || prevPlan !== targetPlan)) {
+      const quotaRes = specialGetQuotaSummary_();
+      const matched = (quotaRes.quotas || []).find(q => q.round === targetRound && q.planName === targetPlan);
+      if (matched && matched.capacity > 0 && matched.remaining <= 0) {
+        return {
+          status: 'ERROR',
+          message: `ขออภัย แผนการเรียน "${targetPlan}" (${targetRound}) เต็มโควตาแล้ว`
+        };
+      }
+    }
 
-  <!-- Modal เกณฑ์เกรด -->
-  <div id="modal-grade-guide" onclick="if(event.target===this) closeModal('modal-grade-guide')" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4 no-print">
-    <div class="bg-white max-w-xl w-full rounded-2xl p-5 space-y-3">
-      <div class="flex justify-between items-center font-bold text-pink-900">
-        <span>เกณฑ์คุณสมบัติแผนการเรียน ม.4</span>
-        <button type="button" onclick="closeModal('modal-grade-guide')" class="cursor-pointer">×</button>
-      </div>
-      <table class="w-full text-xs border-collapse border border-slate-200">
-        <tr class="bg-slate-100"><th class="p-2 text-left">แผนการเรียน</th><th class="p-2">GPAX</th><th class="p-2">วิทย์</th><th class="p-2">คณิต</th><th class="p-2">ตปท.</th></tr>
-        <tr><td class="p-2">(ห้องเพชรภัทร SMART) วิทย์-คณิต</td><td class="p-2 text-center">≥ 3.00</td><td class="p-2 text-center">≥ 3.00</td><td class="p-2 text-center">≥ 3.00</td><td class="p-2 text-center">≥ 3.00</td></tr>
-        <tr><td class="p-2">วิทยาศาสตร์ - คณิตศาสตร์</td><td class="p-2 text-center">≥ 2.50</td><td class="p-2 text-center">≥ 2.50</td><td class="p-2 text-center">≥ 2.50</td><td class="p-2 text-center">-</td></tr>
-        <tr><td class="p-2">สถาปัตย์และนวัตกรรมเทคโนโลยี</td><td class="p-2 text-center">≥ 2.00</td><td class="p-2 text-center">≥ 2.50</td><td class="p-2 text-center">-</td><td class="p-2 text-center">-</td></tr>
-        <tr><td class="p-2">ภาษาและสังคมศาสตร์</td><td class="p-2 text-center">≥ 2.00</td><td class="p-2 text-center">-</td><td class="p-2 text-center">-</td><td class="p-2 text-center">≥ 2.50</td></tr>
-        <tr><td class="p-2">พหุศักยภาพ (อาหาร ดนตรี กีฬา ศิลปะ)</td><td class="p-2 text-center">≥ 2.00</td><td class="p-2 text-center">-</td><td class="p-2 text-center">-</td><td class="p-2 text-center">-</td></tr>
-      </table>
-    </div>
-  </div>
+    const studentFolderInfo = specialGetOrCreateStudentFolder_({
+      idNumber: idNumber,
+      prefix: data.prefix || existingRec.prefix || '',
+      firstName: data.firstName || existingRec.firstName || '',
+      lastName: data.lastName || existingRec.lastName || '',
+      driveFolderId: existingRec.driveFolderId || ''
+    });
 
-  <script src="special-print-enroll.js?v=1"></script>
-  <script>
-    const SPECIAL_GAS_URL = 'PUT_YOUR_SPECIAL_ENROLL_GAS_WEB_APP_URL_HERE';
+    const folder = studentFolderInfo.folder;
+    const fileMap = [
+      ['transcript', 'docTranscriptUrl'],
+      ['houseReg', 'docHouseRegUrl'],
+      ['idCard', 'docIdCardUrl'],
+      ['consent', 'docConsentUrl'],
+      ['other', 'docOtherUrl'],
+      ['guardianDocId', 'guardianDocIdUrl'],
+      ['guardianDocHouse', 'guardianDocHouseUrl'],
+      ['studentPhoto', 'studentPhotoUrl'],
+      ['parentSign', 'parentSignUrl'],
+      ['studentSign', 'studentSignUrl']
+    ];
 
-    const PLANS_BY_ROUND = {
-      'ม.1 (รอบพิเศษ)': [
-        { name: 'ม.1 ห้องเพชรภัทร', req: null },
-        { name: 'ม.1 ทั่วไป', req: null }
-      ],
-      'ม.4 (รอบพิเศษ)': [
-        { name: '(ห้องเพชรภัทร SMART) วิทยาศาสตร์และคณิตศาสตร์', req: { gpax: 3.0, sci: 3.0, math: 3.0, eng: 3.0 } },
-        { name: 'วิทยาศาสตร์ - คณิตศาสตร์', req: { gpax: 2.5, sci: 2.5, math: 2.5 } },
-        { name: 'สถาปัตย์และนวัตกรรมเทคโนโลยี', req: { gpax: 2.0, sci: 2.5 } },
-        { name: 'ภาษาและสังคมศาสตร์', req: { gpax: 2.0, eng: 2.5 } },
-        { name: 'พหุศักยภาพ (อาหาร ดนตรี กีฬา ศิลปะ)', req: { gpax: 2.0 } }
-      ]
+    const savedUrls = {};
+    fileMap.forEach(([key, colName]) => {
+      if (files[key]) {
+        const saved = specialSaveBase64File_(folder, files[key], `${idNumber}_${key}`);
+        savedUrls[colName] = saved.url;
+      } else {
+        savedUrls[colName] = existingRec[colName] || '';
+      }
+    });
+
+    let slipUrl = existingRec.slipUrl || '';
+    let slipFileId = existingRec.slipFileId || '';
+    const inputRefNo = String(data.slipRefNo || existingRec.slipRefNo || '').replace(/^'+/, '').trim();
+
+    let slipStatus = existingRec.aiSlipStatus || 'NO_SLIP';
+    let slipNote = existingRec.aiSlipNote || '';
+    let slipCheckedAt = existingRec.aiCheckedAt || '';
+
+    if (files.slip) {
+      const savedSlip = specialSaveBase64File_(folder, files.slip, `${idNumber}_slip`);
+      slipUrl = savedSlip.url;
+      slipFileId = savedSlip.fileId;
+      slipCheckedAt = nowStr;
+
+      if (inputRefNo && usedRefs.has(inputRefNo)) {
+        slipStatus = 'DUPLICATE_REF';
+        slipNote = 'พบเลขอ้างอิงสลิปซ้ำกับรายการอื่น (' + inputRefNo + ') กรุณาให้การเงินตรวจ';
+      } else {
+        slipStatus = 'PENDING_FINANCE';
+        slipNote = 'รอเจ้าหน้าที่การเงินตรวจสอบสลิปและยอดเข้าบัญชี';
+      }
+    }
+
+    const cleanHouseCode = String(data.houseCode || existingRec.houseCode || '')
+      .replace(/^'+/, '')
+      .replace(/[^0-9]/g, '')
+      .slice(0, 11);
+
+    const enrollId = existingRec.enrollId || ('SP-' + Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyyMMdd') + '-' + idNumber.slice(-4));
+    const recordObj = {
+      enrollId: enrollId,
+      createdAt: existingRec.createdAt || nowStr,
+      updatedAt: nowStr,
+      appNo: data.appNo || existingRec.appNo || '',
+      officialNo: data.officialNo || existingRec.officialNo || '',
+      round: targetRound,
+      subType: data.subType || existingRec.subType || 'รอบพิเศษ',
+      idNumber: "'" + idNumber,
+      prefix: data.prefix || existingRec.prefix || '',
+      firstName: data.firstName || existingRec.firstName || '',
+      lastName: data.lastName || existingRec.lastName || '',
+      phone: "'" + String(data.phone || existingRec.phone || '').replace(/[^0-9]/g, ''),
+      plan1: targetPlan,
+      enrollStatus: 'รอตรวจ',
+      verifiedAt: '',
+      verifiedBy: '',
+      rejectReason: '',
+      driveFolderId: studentFolderInfo.folderId,
+      driveFolderUrl: studentFolderInfo.folderUrl,
+      docTranscriptUrl: savedUrls.docTranscriptUrl,
+      docHouseRegUrl: savedUrls.docHouseRegUrl,
+      docIdCardUrl: savedUrls.docIdCardUrl,
+      docConsentUrl: savedUrls.docConsentUrl,
+      docOtherUrl: savedUrls.docOtherUrl,
+      payerName: data.payerName || existingRec.payerName || '',
+      transferAmount: data.transferAmount || existingRec.transferAmount || '',
+      transferDateTime: data.transferDateTime || existingRec.transferDateTime || '',
+      slipUrl: slipUrl,
+      slipFileId: slipFileId,
+      slipRefNo: inputRefNo ? ("'" + inputRefNo) : '',
+      aiSlipStatus: slipStatus,
+      aiSlipNote: slipNote,
+      aiCheckedAt: slipCheckedAt,
+      houseCode: cleanHouseCode ? ("'" + cleanHouseCode) : '',
+      financeStatus: existingRec.financeStatus || 'รอตรวจสอบยอด',
+      returnItems: '',
+      returnNote: '',
+      guardianDocMode: data.guardianDocMode || existingRec.guardianDocMode || 'PARENTS',
+      guardianDocIdUrl: savedUrls.guardianDocIdUrl,
+      guardianDocHouseUrl: savedUrls.guardianDocHouseUrl,
+      guardianReason: data.guardianReason || existingRec.guardianReason || '',
+      studentPhotoUrl: savedUrls.studentPhotoUrl,
+      parentSignUrl: savedUrls.parentSignUrl,
+      studentSignUrl: savedUrls.studentSignUrl
     };
 
-    let QUOTA_MAP = {};
-    let PHOTO_DATA_URL = '';
-    const PADS = {};
-
-    function switchTab(tab) {
-      document.getElementById('tab-form').classList.toggle('hidden', tab !== 'form');
-      document.getElementById('tab-status').classList.toggle('hidden', tab !== 'status');
-      document.getElementById('tab-btn-form').className = tab === 'form'
-        ? 'py-3 rounded-xl bg-pink-600 text-white font-bold text-sm shadow-sm cursor-pointer'
-        : 'py-3 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold text-sm cursor-pointer';
-      document.getElementById('tab-btn-status').className = tab === 'status'
-        ? 'py-3 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm shadow-sm cursor-pointer'
-        : 'py-3 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold text-sm cursor-pointer';
+    const rowValues = headers.map(h => recordObj[h] !== undefined ? recordObj[h] : '');
+    if (foundRowIndex > 0) {
+      sheet.getRange(foundRowIndex, 1, 1, headers.length).setValues([rowValues]);
+    } else {
+      sheet.appendRow(rowValues);
     }
+    SpreadsheetApp.flush();
 
-    function openModal(id) { const el = document.getElementById(id); el.classList.remove('hidden'); el.classList.add('flex'); }
-    function closeModal(id) { const el = document.getElementById(id); el.classList.add('hidden'); el.classList.remove('flex'); }
-    function cleanHouseCode(el) { el.value = el.value.replace(/[^0-9]/g, '').slice(0, 11); }
+    return {
+      status: 'SUCCESS',
+      enrollId: enrollId,
+      enrollStatus: 'รอตรวจ',
+      slipStatus: slipStatus,
+      slipNote: slipNote,
+      driveFolderUrl: studentFolderInfo.folderUrl
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
 
-    function syncPayerNameDefault() {
-      const p = document.getElementById('sp-prefix').value.trim();
-      const f = document.getElementById('sp-firstName').value.trim();
-      const l = document.getElementById('sp-lastName').value.trim();
-      const payer = document.getElementById('sp-payerName');
-      if (!payer.dataset.touched && (f || l)) {
-        payer.value = `${p}${f} ${l}`.trim();
-      }
+function specialLookupById_(idNumber) {
+  if (!idNumber) return { status: 'ERROR', message: 'กรุณาระบุเลขประจำตัว' };
+  const sheet = specialGetSheet_();
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return { status: 'NOT_FOUND' };
+
+  const lastCol = sheet.getLastColumn();
+  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim());
+  const rows = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
+  const idxId = headers.indexOf('idNumber');
+
+  for (let i = 0; i < rows.length; i++) {
+    if (specialCleanId_(rows[i][idxId]) === idNumber) {
+      const rec = {};
+      headers.forEach((h, c) => { rec[h] = String(rows[i][c] || '').replace(/^'+/, ''); });
+      return { status: 'FOUND', record: rec };
     }
+  }
+  return { status: 'NOT_FOUND' };
+}
 
-    function copyCertText() {
-      const txt = 'สำเนาถูกต้อง';
-      navigator.clipboard?.writeText(txt);
-      alert('คัดลอกคำว่า "สำเนาถูกต้อง" แล้วครับ');
-    }
+function specialAdminLogin_(password) {
+  const stored = PropertiesService.getScriptProperties().getProperty(SPECIAL_ADMIN_PASS_PROP) || SPECIAL_DEFAULT_ADMIN_PASS;
+  if (String(password || '').trim() !== stored) {
+    return { status: 'ERROR', message: 'รหัสผ่านไม่ถูกต้อง' };
+  }
+  const token = Utilities.getUuid();
+  CacheService.getScriptCache().put('SP_TOKEN_' + token, 'VALID', 21600);
+  return { status: 'SUCCESS', token: token };
+}
 
-    function toggleGuardianDocMode() {
-      const mode = document.querySelector('input[name="guardianDocMode"]:checked')?.value || 'PARENTS';
-      const isGuardian = mode === 'GUARDIAN_ONLY';
-      document.getElementById('box-parents-docs').classList.toggle('hidden', isGuardian);
-      document.getElementById('box-guardian-docs').classList.toggle('hidden', !isGuardian);
-      document.getElementById('file-guardianDocId').required = isGuardian;
-      document.getElementById('file-guardianDocHouse').required = isGuardian;
-    }
+function specialAdminChangePassword_(payload) {
+  const currentPass = String(payload.currentPassword || '').trim();
+  const newPass = String(payload.newPassword || '').trim();
+  if (newPass.length < 6) {
+    return { status: 'ERROR', message: 'รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร' };
+  }
 
-    function handlePhotoUpload(e) {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        PHOTO_DATA_URL = reader.result;
-        const img = document.getElementById('sp-photo-preview');
-        img.src = PHOTO_DATA_URL;
-        img.classList.remove('hidden');
-        document.getElementById('sp-photo-placeholder').classList.add('hidden');
-      };
-      reader.readAsDataURL(file);
-    }
+  const props = PropertiesService.getScriptProperties();
+  const stored = props.getProperty(SPECIAL_ADMIN_PASS_PROP) || SPECIAL_DEFAULT_ADMIN_PASS;
+  if (currentPass !== stored) {
+    return { status: 'ERROR', message: 'รหัสผ่านปัจจุบันไม่ถูกต้อง' };
+  }
 
-    function onRoundOrGradeChange() {
-      const round = document.getElementById('sp-round').value;
-      const isM4 = round.indexOf('ม.4') === 0;
-      document.getElementById('sp-m4-grades').classList.toggle('hidden', !isM4);
+  props.setProperty(SPECIAL_ADMIN_PASS_PROP, newPass);
+  return { status: 'SUCCESS', message: 'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว' };
+}
 
-      const gpax = parseFloat(document.getElementById('sp-gpa5').value);
-      const sci = parseFloat(document.getElementById('sp-gpaSci').value);
-      const math = parseFloat(document.getElementById('sp-gpaMath').value);
-      const eng = parseFloat(document.getElementById('sp-gpaEng').value);
+function specialVerifyToken_(token) {
+  if (!token) return false;
+  return CacheService.getScriptCache().get('SP_TOKEN_' + String(token).trim()) === 'VALID';
+}
 
-      const select = document.getElementById('sp-plan');
-      const prevVal = select.value;
-      select.innerHTML = '<option value="">-- เลือกแผนการเรียน --</option>';
+function specialAdminList_() {
+  const sheet = specialGetSheet_();
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return { status: 'SUCCESS', records: [] };
 
-      (PLANS_BY_ROUND[round] || []).forEach(plan => {
-        let pass = true;
-        let reasons = [];
-        if (isM4 && plan.req) {
-          if (plan.req.gpax && (isNaN(gpax) || gpax < plan.req.gpax)) { pass = false; reasons.push(`GPAX ≥ ${plan.req.gpax}`); }
-          if (plan.req.sci && (isNaN(sci) || sci < plan.req.sci)) { pass = false; reasons.push(`วิทย์ ≥ ${plan.req.sci}`); }
-          if (plan.req.math && (isNaN(math) || math < plan.req.math)) { pass = false; reasons.push(`คณิต ≥ ${plan.req.math}`); }
-          if (plan.req.eng && (isNaN(eng) || eng < plan.req.eng)) { pass = false; reasons.push(`ตปท. ≥ ${plan.req.eng}`); }
-        }
-        const q = QUOTA_MAP[`${round}__${plan.name}`];
-        const full = q && q.capacity > 0 && q.remaining <= 0;
-        const opt = document.createElement('option');
-        opt.value = plan.name;
-        const qLabel = q ? ` (เหลือ ${q.remaining}/${q.capacity})` : '';
-        if (full) {
-          opt.disabled = true;
-          opt.textContent = `${plan.name}${qLabel} — เต็มโควตา`;
-        } else if (!pass) {
-          opt.disabled = true;
-          opt.textContent = `${plan.name} — เกรดไม่ถึง (${reasons.join(', ')})`;
-        } else {
-          opt.textContent = `${plan.name}${qLabel}`;
-        }
-        select.appendChild(opt);
-      });
+  const lastCol = sheet.getLastColumn();
+  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim());
+  const rows = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
+  const records = rows.map(r => {
+    const obj = {};
+    headers.forEach((h, c) => { obj[h] = String(r[c] || '').replace(/^'+/, ''); });
+    return obj;
+  });
+  return { status: 'SUCCESS', records: records };
+}
 
-      const matchedOpt = Array.from(select.options).find(o => o.value === prevVal && !o.disabled);
-      if (matchedOpt) select.value = prevVal;
-      renderQuotaHint();
-    }
+function specialAdminVerify_(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const idNumber = specialCleanId_(payload.idNumber);
+    const allowedStatuses = ['ยืนยันแล้ว', 'ยืนยันแบบมีเงื่อนไข', 'ตีกลับ'];
+    const nextStatus = allowedStatuses.indexOf(payload.enrollStatus) !== -1 ? payload.enrollStatus : 'ตีกลับ';
+    const returnItems = Array.isArray(payload.returnItems)
+      ? payload.returnItems.join(' | ')
+      : String(payload.returnItems || '').trim();
+    const returnNote = String(payload.returnNote || '').trim();
+    const rejectReason = nextStatus === 'ตีกลับ'
+      ? (String(payload.rejectReason || '').trim() || returnNote || returnItems)
+      : String(payload.rejectReason || '').trim();
+    const financeStatus = String(payload.financeStatus || '').trim();
+    const verifiedBy = String(payload.verifiedBy || 'เจ้าหน้าที่รับสมัคร').trim();
+    const nowStr = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
 
-    function renderQuotaHint() {
-      const round = document.getElementById('sp-round').value;
-      const plan = document.getElementById('sp-plan').value;
-      const q = QUOTA_MAP[`${round}__${plan}`];
-      const hint = document.getElementById('sp-quota-hint');
-      hint.textContent = q ? `โควตาคงเหลือของแผนนี้: ${q.remaining} ที่นั่ง (จาก ${q.capacity} ที่นั่ง)` : '';
-    }
+    const sheet = specialGetSheet_();
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { status: 'ERROR', message: 'ไม่พบข้อมูล' };
 
-    async function loadQuotaSummary() {
-      if (!SPECIAL_GAS_URL || SPECIAL_GAS_URL.startsWith('PUT_')) return;
-      try {
-        const res = await fetch(`${SPECIAL_GAS_URL}?action=getQuotaSummary`);
-        const json = await res.json();
-        if (json.status === 'SUCCESS' && Array.isArray(json.quotas)) {
-          QUOTA_MAP = {};
-          json.quotas.forEach(q => { QUOTA_MAP[`${q.round}__${q.planName}`] = q; });
-          onRoundOrGradeChange();
-        }
-      } catch (err) {}
-    }
+    const lastCol = sheet.getLastColumn();
+    const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim());
+    const rows = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
+    const idxId = headers.indexOf('idNumber');
 
-    function initSignaturePad(key, canvasId) {
-      const canvas = document.getElementById(canvasId);
-      const ctx = canvas.getContext('2d');
-      let drawing = false, hasStroke = false;
-      const resize = () => {
-        const rect = canvas.getBoundingClientRect();
-        canvas.width = Math.max(300, Math.floor(rect.width));
-        canvas.height = 150;
-        ctx.lineWidth = 2.2;
-        ctx.lineCap = 'round';
-        ctx.strokeStyle = '#0f172a';
-      };
-      resize();
-      const pos = (e) => {
-        const r = canvas.getBoundingClientRect();
-        const pt = e.touches ? e.touches[0] : e;
-        return { x: (pt.clientX - r.left) * (canvas.width / r.width), y: (pt.clientY - r.top) * (canvas.height / r.height) };
-      };
-      const start = (e) => { drawing = true; hasStroke = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); e.preventDefault(); };
-      const move = (e) => { if (!drawing) return; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); e.preventDefault(); };
-      const end = () => { drawing = false; };
-      canvas.addEventListener('mousedown', start); canvas.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
-      canvas.addEventListener('touchstart', start, { passive: false }); canvas.addEventListener('touchmove', move, { passive: false }); window.addEventListener('touchend', end);
-      PADS[key] = { canvas, ctx, isEmpty: () => !hasStroke, clear: () => { ctx.clearRect(0, 0, canvas.width, canvas.height); hasStroke = false; }, toDataURL: () => hasStroke ? canvas.toDataURL('image/png') : '' };
-    }
-    function clearPad(key) { PADS[key]?.clear(); }
-
-    function fileToBase64(inputId) {
-      const file = document.getElementById(inputId)?.files?.[0];
-      if (!file) return Promise.resolve('');
-      return new Promise((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(r.result);
-        r.onerror = reject;
-        r.readAsDataURL(file);
-      });
-    }
-
-    function previewSpecialEnrollmentSheet(extraData) {
-      const data = Object.assign({}, collectFormData(), extraData || {});
-      SpecialPrintEnroll.openPreview({
-        data: data,
-        assets: {
-          photoDataUrl: PHOTO_DATA_URL,
-          parentSignDataUrl: PADS.parent ? PADS.parent.toDataURL() : '',
-          studentSignDataUrl: PADS.student ? PADS.student.toDataURL() : ''
-        }
-      });
-    }
-
-    function closePrint() {
-      SpecialPrintEnroll.closePreview();
-    }
-
-    function collectFormData() {
-      return {
-        idNumber: document.getElementById('sp-idNumber').value.trim(),
-        prefix: document.getElementById('sp-prefix').value.trim(),
-        firstName: document.getElementById('sp-firstName').value.trim(),
-        lastName: document.getElementById('sp-lastName').value.trim(),
-        phone: document.getElementById('sp-phone').value.trim(),
-        houseCode: document.getElementById('sp-houseCode').value.trim(),
-        appNo: document.getElementById('sp-appNo').value.trim(),
-        round: document.getElementById('sp-round').value,
-        subType: document.getElementById('sp-subType').value,
-        plan1: document.getElementById('sp-plan').value,
-        guardianDocMode: document.querySelector('input[name="guardianDocMode"]:checked')?.value || 'PARENTS',
-        guardianReason: document.getElementById('sp-guardianReason').value.trim(),
-        payerName: document.getElementById('sp-payerName').value.trim(),
-        transferAmount: document.getElementById('sp-transferAmount').value.trim(),
-        transferDateTime: document.getElementById('sp-transferDateTime').value.trim(),
-        slipRefNo: document.getElementById('sp-slipRefNo').value.trim()
-      };
-    }
-
-    async function submitSpecialForm(e) {
-      e.preventDefault();
-      if (!PHOTO_DATA_URL) return alert('กรุณาแนบรูปถ่าย 1.5 นิ้วของนักเรียนก่อนครับ');
-      if (PADS.parent?.isEmpty()) return alert('กรุณาลงลายมือชื่อผู้ปกครองก่อนครับ');
-      if (SPECIAL_GAS_URL.startsWith('PUT_')) {
-        previewSpecialEnrollmentSheet();
-        return alert('ยังไม่ได้ใส่ SPECIAL_GAS_URL — แสดงตัวอย่างใบมอบตัวให้ดูก่อนครับ');
-      }
-
-      const loading = document.getElementById('sp-loading');
-      loading.classList.remove('hidden'); loading.classList.add('flex');
-      try {
-        const data = collectFormData();
-        const files = {
-          studentPhoto: PHOTO_DATA_URL,
-          transcript: await fileToBase64('file-transcript'),
-          houseReg: await fileToBase64('file-houseReg'),
-          idCard: await fileToBase64('file-idCard'),
-          consent: await fileToBase64('file-consent'),
-          other: await fileToBase64('file-other'),
-          guardianDocId: await fileToBase64('file-guardianDocId'),
-          guardianDocHouse: await fileToBase64('file-guardianDocHouse'),
-          slip: await fileToBase64('file-slip'),
-          parentSign: PADS.parent.toDataURL(),
-          studentSign: PADS.student.toDataURL()
+    for (let i = 0; i < rows.length; i++) {
+      if (specialCleanId_(rows[i][idxId]) === idNumber) {
+        const rowNum = i + 2;
+        const setIfCol = (colName, val) => {
+          const idx = headers.indexOf(colName);
+          if (idx !== -1) sheet.getRange(rowNum, idx + 1).setValue(val);
         };
-        const res = await fetch(SPECIAL_GAS_URL, {
-          method: 'POST',
-          body: JSON.stringify({ action: 'submitSpecialEnrollment', data, files })
-        });
-        const json = await res.json();
-        if (json.status !== 'SUCCESS') throw new Error(json.message || 'บันทึกไม่สำเร็จ');
-        alert(`บันทึกสำเร็จ รหัส: ${json.enrollId}`);
-        previewSpecialEnrollmentSheet({ enrollId: json.enrollId, enrollStatus: json.enrollStatus || 'รอตรวจ' });
-      } catch (err) {
-        alert('เกิดข้อผิดพลาด: ' + err.message);
-      } finally {
-        loading.classList.add('hidden'); loading.classList.remove('flex');
+        setIfCol('enrollStatus', nextStatus);
+        setIfCol('verifiedAt', nowStr);
+        setIfCol('verifiedBy', verifiedBy);
+        setIfCol('rejectReason', rejectReason);
+        setIfCol('returnItems', returnItems);
+        setIfCol('returnNote', returnNote);
+        if (financeStatus) setIfCol('financeStatus', financeStatus);
+        SpreadsheetApp.flush();
+        return { status: 'SUCCESS', enrollStatus: nextStatus, financeStatus: financeStatus };
       }
     }
+    return { status: 'ERROR', message: 'ไม่พบรายการผู้สมัคร' };
+  } finally {
+    lock.releaseLock();
+  }
+}
 
-    async function lookupStatus() {
-      const id = document.getElementById('lookup-id-input').value.trim();
-      if (!id) return alert('กรุณากรอกเลขประจำตัว');
-      const res = await fetch(`${SPECIAL_GAS_URL}?action=lookupEnrollment&idNumber=${encodeURIComponent(id)}`);
-      const json = await res.json();
-      if (json.status !== 'FOUND') return alert('ไม่พบข้อมูลการมอบตัวรอบพิเศษ');
-      const rec = json.record;
-      document.getElementById('status-result-card').classList.remove('hidden');
-      document.getElementById('st-name').textContent = `${rec.prefix}${rec.firstName} ${rec.lastName}`;
-      document.getElementById('st-meta').textContent = `${rec.round} • ${rec.plan1} • รหัส ${rec.enrollId}`;
-      document.getElementById('st-enroll-badge').textContent = `มอบตัว: ${rec.enrollStatus || 'รอตรวจ'}`;
-      document.getElementById('st-finance-badge').textContent = `การเงิน: ${rec.financeStatus || 'รอตรวจสอบยอด'}`;
-      const retBox = document.getElementById('st-return-box');
-      const hasReturn = rec.enrollStatus === 'ตีกลับ' || rec.returnItems || rec.returnNote;
-      retBox.classList.toggle('hidden', !hasReturn);
-      document.getElementById('st-return-items').textContent = rec.returnItems ? `รายการที่ตีกลับ: ${rec.returnItems}` : '';
-      document.getElementById('st-return-note').textContent = rec.returnNote || rec.rejectReason || '';
-    }
+function specialCleanId_(val) {
+  return String(val || '').replace(/^'+/, '').replace(/[^0-9A-Za-z]/g, '').toUpperCase().trim();
+}
 
-    document.getElementById('sp-payerName').addEventListener('input', (e) => { e.target.dataset.touched = '1'; });
-    window.addEventListener('DOMContentLoaded', () => {
-      initSignaturePad('parent', 'pad-parent');
-      initSignaturePad('student', 'pad-student');
-      onRoundOrGradeChange();
-      loadQuotaSummary();
-    });
-  </script>
-</body>
-</html>
+function specialJson_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
