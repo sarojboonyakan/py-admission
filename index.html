@@ -82,8 +82,7 @@
   </main>
 
   <script>
-    // หากมี Web App URL ของระบบรับสมัครหลักที่คืนค่า Config ให้ใส่ตรงนี้
-    const MAIN_CONFIG_GAS_URL = '';
+    const MAIN_CONFIG_GAS_URL = 'https://script.google.com/macros/s/AKfycbwaGMT9urY0aMaswZtOOZu7wBnK71ZxIgbcmS-OU4Hzt-Ay6H7B_7RSwiaCNPEmMWCN7g/exec';
 
     const DEFAULT_ROUNDS = [
       {
@@ -97,59 +96,89 @@
         Round_Key: 'M1_General',
         title: 'มัธยมศึกษาปีที่ 1 (ประเภททั่วไป) ประจำปีการศึกษา 2570',
         desc: 'ยื่นความจำนงออนไลน์วันที่ 8 กุมภาพันธ์ - 16 มีนาคม 2570',
-        status: 'OPEN',
+        status: 'CLOSED',
         href: 'apply.html?round=M1_General'
       },
       {
         Round_Key: 'M4_General',
         title: 'มัธยมศึกษาปีที่ 4 (ประเภททั่วไป) ประจำปีการศึกษา 2570',
         desc: 'ยื่นความจำนงออนไลน์วันที่ 8 กุมภาพันธ์ - 13 มีนาคม 2570',
-        status: 'OPEN',
+        status: 'CLOSED',
         href: 'apply.html?round=M4_General'
       },
       {
         Round_Key: 'M1_Special',
         title: 'มัธยมศึกษาปีที่ 1 (ประเภทเงื่อนไขพิเศษ) ประจำปีการศึกษา 2570',
         desc: 'ยื่นความจำนงออนไลน์วันที่ 8 กุมภาพันธ์ - 16 มีนาคม 2570',
-        status: 'OPEN',
+        status: 'CLOSED',
         href: 'apply.html?round=M1_Special'
       },
       {
         Round_Key: 'M4_Special',
         title: 'มัธยมศึกษาปีที่ 4 (ประเภทเงื่อนไขพิเศษ) ประจำปีการศึกษา 2570',
         desc: 'ยื่นความจำนงออนไลน์วันที่ 8 กุมภาพันธ์ - 13 มีนาคม 2570',
-        status: 'OPEN',
+        status: 'CLOSED',
         href: 'apply.html?round=M4_Special'
       }
     ];
 
-    function renderRounds(configRows) {
+    function normalizeConfigToMap(rawConfig) {
+      const map = {};
+      if (!rawConfig) return map;
+
+      if (!Array.isArray(rawConfig) && typeof rawConfig === 'object') {
+        Object.keys(rawConfig).forEach((k) => {
+          const item = rawConfig[k] || {};
+          map[k] = {
+            title: item.title || '',
+            status: String(item.status || 'CLOSED').trim().toUpperCase(),
+            desc: item.periodText || item.desc || ''
+          };
+        });
+        return map;
+      }
+
+      if (Array.isArray(rawConfig)) {
+        rawConfig.forEach((r) => {
+          const key = String(r.Round_Key || r.roundKey || r[0] || '').trim();
+          if (!key) return;
+          map[key] = {
+            title: r['ชื่อรอบการรับสมัคร'] || r.title || r[1] || '',
+            status: String(r['สถานะ (OPEN / CLOSED)'] || r.status || r[2] || 'CLOSED').trim().toUpperCase(),
+            desc: r['ข้อความช่วงเวลาที่แสดงหน้าเว็บ'] || r.periodText || r.desc || r[3] || ''
+          };
+        });
+      }
+      return map;
+    }
+
+    function renderRounds(rawConfig) {
       const container = document.getElementById('rounds-list');
       if (!container) return;
 
-      const rows = Array.isArray(configRows) && configRows.length ? configRows : DEFAULT_ROUNDS;
-      const byKey = {};
-      rows.forEach((r) => {
-        const key = String((r && (r.Round_Key || r.roundKey || r[0])) || '').trim();
-        if (key) byKey[key] = r;
-      });
+      const byKey = normalizeConfigToMap(rawConfig);
+
+      const statusFallbackMap = {
+        M1_Special: byKey.M1_General,
+        M4_Special: byKey.M4_General
+      };
 
       const orderedKeys = ['M4_Quota', 'M1_General', 'M4_General', 'M1_Special', 'M4_Special'];
       container.innerHTML = orderedKeys.map((key) => {
         const fallback = DEFAULT_ROUNDS.find((d) => d.Round_Key === key) || {};
-        const row = byKey[key] || {};
-        const title = String(row['ชื่อรอบการรับสมัคร'] || row.title || row[1] || fallback.title || key).trim();
-        const status = String(row['สถานะ (OPEN / CLOSED)'] || row['สถานะ (OPEN / ปิด)'] || row.status || row[2] || 'OPEN').trim().toUpperCase();
-        const desc = String(row['ข้อความช่วงเวลาที่แสดงหน้าเว็บ'] || row.desc || row[3] || fallback.desc || '').trim();
-        const isOpen = status === 'OPEN';
+        const row = byKey[key] || statusFallbackMap[key] || {};
+        const title = (byKey[key] && byKey[key].title) ? byKey[key].title : (fallback.title || key);
+        const status = String(row.status || fallback.status || 'CLOSED').trim().toUpperCase();
+        const desc = (byKey[key] && byKey[key].desc) ? byKey[key].desc : (row.desc || fallback.desc || '');
+        const isOpen = ['OPEN', 'ON', 'TRUE', 'เปิด'].includes(status);
+
         const badgeText = isOpen ? 'เปิดรับสมัคร' : 'ปิดรับสมัคร';
         const badgeClass = isOpen
           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
           : 'bg-slate-100 text-slate-500 border-slate-200';
-        const href = fallback.href || `apply.html?round=${encodeURIComponent(key)}`;
 
         return `
-          <a href="${href}" class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5 hover:border-pink-300 hover:bg-pink-50/30 transition">
+          <a href="${fallback.href}" class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5 hover:border-pink-300 hover:bg-pink-50/30 transition">
             <div>
               <div class="font-bold text-slate-900">
                 <span class="text-slate-400 mr-1">›</span>
@@ -164,42 +193,25 @@
         `;
       }).join('');
 
-      applySpecialEnrollConfigRows(rows);
+      applySpecialEnrollMenu(byKey.Special_Enroll);
     }
 
-    function applySpecialEnrollConfigRows(configRows) {
+    function applySpecialEnrollMenu(row) {
       const menuEl = document.getElementById('special-enroll-menu-item');
       if (!menuEl) return;
-
-      const list = Array.isArray(configRows) ? configRows : [];
-      const row = list.find((item) => {
-        const key = String((item && (item.Round_Key || item.roundKey || item.key || item[0])) || '').trim();
-        return key === 'Special_Enroll';
-      });
 
       if (!row) {
         menuEl.classList.add('hidden');
         return;
       }
 
-      const statusRaw = String(
-        row['สถานะ (OPEN / CLOSED)'] ||
-        row['สถานะ (OPEN / ปิด)'] ||
-        row.status ||
-        row[2] ||
-        ''
-      ).trim().toUpperCase();
-
-      const isOpen = ['OPEN', 'ON', 'TRUE', 'เปิด'].includes(statusRaw);
+      const isOpen = ['OPEN', 'ON', 'TRUE', 'เปิด'].includes(String(row.status || '').trim().toUpperCase());
       menuEl.classList.toggle('hidden', !isOpen);
-
-      const title = String(row['ชื่อรอบการรับสมัคร'] || row.title || row[1] || '').trim();
-      const desc = String(row['ข้อความช่วงเวลาที่แสดงหน้าเว็บ'] || row.desc || row[3] || '').trim();
 
       const titleEl = menuEl.querySelector('[data-special-title]');
       const descEl = menuEl.querySelector('[data-special-desc]');
-      if (titleEl && title) titleEl.textContent = title;
-      if (descEl && desc) descEl.textContent = desc;
+      if (titleEl && row.title) titleEl.textContent = row.title;
+      if (descEl && row.desc) descEl.textContent = row.desc;
     }
 
     async function initIndexPage() {
@@ -208,9 +220,8 @@
       try {
         const res = await fetch(`${MAIN_CONFIG_GAS_URL}?action=getConfig`);
         const json = await res.json();
-        const rows = json.configRows || json.configs || json.data || [];
-        if (Array.isArray(rows) && rows.length) {
-          renderRounds(rows);
+        if (json && json.status === 'SUCCESS' && json.config) {
+          renderRounds(json.config);
         }
       } catch (e) {}
     }
