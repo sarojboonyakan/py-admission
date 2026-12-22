@@ -280,7 +280,7 @@
       const st = document.getElementById('filter-status').value;
       const filtered = RECORDS.filter(r => {
         const hitStatus = !st || r.enrollStatus === st;
-        const hay = `${r.prefix}${r.firstName} ${r.lastName} ${r.idNumber} ${r.plan1} ${r.payerName}`.toLowerCase();
+        const hay = `${r.prefix}${r.firstName} ${r.lastName} ${r.idNumber} ${r.houseCode} ${r.plan1} ${r.payerName}`.toLowerCase();
         return hitStatus && (!q || hay.includes(q));
       });
 
@@ -297,6 +297,8 @@
           r.docHouseRegUrl ? `<a href="${r.docHouseRegUrl}" target="_blank" class="text-sky-700 underline">ทะ.บ.</a>` : '',
           r.docIdCardUrl ? `<a href="${r.docIdCardUrl}" target="_blank" class="text-sky-700 underline">ปชช.</a>` : '',
           r.guardianDocIdUrl ? `<a href="${r.guardianDocIdUrl}" target="_blank" class="text-amber-700 underline">ปชช.ผปค.</a>` : '',
+          r.studentPhotoUrl ? `<a href="${r.studentPhotoUrl}" target="_blank" class="text-emerald-700 underline">รูป</a>` : '',
+          r.parentSignUrl ? `<a href="${r.parentSignUrl}" target="_blank" class="text-emerald-700 underline">เซ็นผปค.</a>` : '',
           r.driveFolderUrl ? `<a href="${r.driveFolderUrl}" target="_blank" class="text-slate-700 underline">โฟลเดอร์</a>` : ''
         ].filter(Boolean).join(' • ');
 
@@ -309,7 +311,8 @@
           <tr class="hover:bg-slate-50">
             <td class="p-3">
               <div class="font-bold text-slate-900">${r.prefix || ''}${r.firstName || ''} ${r.lastName || ''}</div>
-              <div class="text-xs text-slate-500">${r.idNumber || ''} • ${r.round || ''}</div>
+              <div class="text-xs text-slate-500">${r.idNumber || ''} • บ้าน: ${r.houseCode || '-'}</div>
+              <div class="text-xs text-slate-500">${r.round || ''}</div>
               <div class="text-xs text-pink-700">${r.plan1 || ''}</div>
             </td>
             <td class="p-3 text-xs">
@@ -323,7 +326,7 @@
               ${r.returnItems ? `<div class="text-[11px] text-rose-700 mt-1">ส่งเปิดเทอม: ${r.returnItems}</div>` : ''}
             </td>
             <td class="p-3 text-right">
-              <button type="button" onclick="openVerifyModal(${i})" data-idx="${i}" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-xs font-bold cursor-pointer">
+              <button type="button" data-idx="${i}" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-xs font-bold cursor-pointer">
                 ตรวจ / ตีกลับ
               </button>
             </td>
@@ -331,7 +334,6 @@
         `;
       }).join('');
 
-      // ผูกเรกคอร์ดตาม idNumber ให้ชัวร์หลังกรอง
       tbody.querySelectorAll('button[data-idx]').forEach((btn, idx) => {
         const rec = filtered[idx];
         btn.onclick = () => openVerifyByRecord(rec);
@@ -342,7 +344,8 @@
       CURRENT_REC = rec;
       document.getElementById('verify-modal-title').textContent = `ตรวจเอกสาร: ${rec.prefix || ''}${rec.firstName || ''} ${rec.lastName || ''}`;
       document.getElementById('verify-student-info').innerHTML = `
-        <div><b>เลขประจำตัว:</b> ${rec.idNumber || '-'} &nbsp;|&nbsp; <b>รอบ/แผน:</b> ${rec.round || '-'} / ${rec.plan1 || '-'}</div>
+        <div><b>เลขประจำตัว:</b> ${rec.idNumber || '-'} &nbsp;|&nbsp; <b>รหัสประจำบ้าน:</b> ${rec.houseCode || '-'}</div>
+        <div><b>รอบ/แผน:</b> ${rec.round || '-'} / ${rec.plan1 || '-'}</div>
         <div><b>เงื่อนไขเอกสาร:</b> ${rec.guardianDocMode === 'GUARDIAN_ONLY' ? `ใช้เอกสารผู้ปกครองแทน (${rec.guardianReason || '-'})` : 'เอกสารบิดา-มารดาตามปกติ'}</div>
       `;
       document.getElementById('verify-enroll-status').value = ['ยืนยันแล้ว', 'ยืนยันแบบมีเงื่อนไข', 'ตีกลับ'].includes(rec.enrollStatus) ? rec.enrollStatus : 'ยืนยันแล้ว';
