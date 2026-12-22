@@ -35,7 +35,7 @@
     <!-- Login -->
     <section id="login-card" class="max-w-md mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-3 mt-6">
       <h2 class="text-base font-bold text-slate-800">เข้าสู่ระบบเจ้าหน้าที่</h2>
-      <input id="admin-pass" type="password" placeholder="รหัสผ่านเจ้าหน้าที่รอบพิเศษ" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm">
+      <input id="admin-pass" type="password" placeholder="รหัสผ่านเจ้าหน้าที่รอบพิเศษ" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" onkeydown="if(event.key==='Enter')login()">
       <button type="button" onclick="login()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer">
         เข้าสู่ระบบ
       </button>
@@ -44,7 +44,7 @@
     <!-- Dashboard -->
     <section id="dash-card" class="hidden space-y-4">
       <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <input id="staff-name" type="text" value="เจ้าหน้าที่รับสมัคร" placeholder="ชื่อผู้ตรวจ" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm">
           <select id="filter-status" onchange="renderRows()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white">
             <option value="ALL">ทุกสถานะ</option>
@@ -53,9 +53,14 @@
             <option value="ตีกลับ">ตีกลับ</option>
           </select>
         </div>
-        <button type="button" onclick="loadList()" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold cursor-pointer">
-          🔄 รีเฟรชรายการ
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="changeAdminPassword()" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold cursor-pointer">
+            🔑 เปลี่ยนรหัส
+          </button>
+          <button type="button" onclick="loadList()" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold cursor-pointer">
+            🔄 รีเฟรชรายการ
+          </button>
+        </div>
       </div>
 
       <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-sm">
@@ -76,7 +81,7 @@
   </main>
 
   <script>
-    const SPECIAL_API_URL = 'https://script.google.com/macros/s/AKfycbwaGMT9urY0aMaswZtOOZu7wBnK71ZxIgbcM5-OU4Hzt-Ay6H7B_7RSwiaCNPEmMWCN7g/exec';
+    const SPECIAL_API_URL = 'https://script.google.com/macros/s/AKfycbxPtumvGW9PYbSTvkpAlhzVoR6FA8ESZoknPteVuisEkkpddClMBZrZIbD1q-KwwLnHhg/exec';
     let TOKEN = '';
     let RECORDS = [];
 
@@ -86,19 +91,57 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(payload)
       });
-      return res.json();
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch (e) {
+        throw new Error('คำตอบจาก Apps Script ไม่ใช่ JSON: ' + text.slice(0, 120));
+      }
     }
 
     async function login() {
+      const btn = document.querySelector('#login-card button');
       const pass = document.getElementById('admin-pass').value;
-      const json = await postApi({ action: 'specialAdminLogin', password: pass });
-      if (json.status === 'SUCCESS') {
-        TOKEN = json.token;
-        document.getElementById('login-card').classList.add('hidden');
-        document.getElementById('dash-card').classList.remove('hidden');
-        loadList();
-      } else {
-        alert(json.message || 'รหัสผ่านไม่ถูกต้อง');
+      btn.disabled = true;
+      btn.textContent = 'กำลังตรวจสอบ...';
+      try {
+        const json = await postApi({ action: 'specialAdminLogin', password: pass });
+        if (json.status === 'SUCCESS') {
+          TOKEN = json.token;
+          document.getElementById('login-card').classList.add('hidden');
+          document.getElementById('dash-card').classList.remove('hidden');
+          await loadList();
+        } else {
+          alert(json.message || 'รหัสผ่านไม่ถูกต้อง');
+        }
+      } catch (err) {
+        alert(err.message || 'เชื่อมต่อระบบไม่ได้');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'เข้าสู่ระบบ';
+      }
+    }
+
+    async function changeAdminPassword() {
+      const currentPassword = prompt('กรอกรหัสผ่านปัจจุบัน:');
+      if (currentPassword === null) return;
+      const newPassword = prompt('กรอกรหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร):');
+      if (newPassword === null) return;
+
+      try {
+        const json = await postApi({
+          action: 'specialAdminChangePassword',
+          token: TOKEN,
+          currentPassword: currentPassword.trim(),
+          newPassword: newPassword.trim()
+        });
+        if (json.status === 'SUCCESS') {
+          alert(json.message || 'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว');
+        } else {
+          alert(json.message || 'เปลี่ยนรหัสผ่านไม่สำเร็จ');
+        }
+      } catch (err) {
+        alert(err.message || 'เชื่อมต่อระบบไม่ได้');
       }
     }
 
@@ -130,6 +173,8 @@
           r.docTranscriptUrl && `<a href="${r.docTranscriptUrl}" target="_blank" class="text-sky-700 underline">ปพ.1</a>`,
           r.docHouseRegUrl && `<a href="${r.docHouseRegUrl}" target="_blank" class="text-sky-700 underline">ทะเบียนบ้าน</a>`,
           r.docIdCardUrl && `<a href="${r.docIdCardUrl}" target="_blank" class="text-sky-700 underline">บัตร</a>`,
+          r.docConsentUrl && `<a href="${r.docConsentUrl}" target="_blank" class="text-sky-700 underline">มอบอำนาจ/ผ่อนผัน</a>`,
+          r.docOtherUrl && `<a href="${r.docOtherUrl}" target="_blank" class="text-sky-700 underline">อื่น ๆ</a>`,
           r.slipUrl && `<a href="${r.slipUrl}" target="_blank" class="text-pink-700 font-bold underline">สลิป</a>`,
           r.driveFolderUrl && `<a href="${r.driveFolderUrl}" target="_blank" class="text-emerald-700 underline">โฟลเดอร์</a>`
         ].filter(Boolean).join(' • ');
