@@ -52,18 +52,6 @@
       .form-input, .form-select, .form-textarea { font-size: 16px !important; }
     }
     @page { size: A4 portrait; margin: 0; }
-    .a4-sheet {
-      width: 210mm;
-      min-height: 297mm;
-      padding: 10mm 12mm;
-      margin: 0 auto 14px auto;
-      background: #ffffff;
-      color: #000000;
-      box-sizing: border-box;
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
-    }
-    .a4-table { width: 100%; border-collapse: collapse; }
-    .a4-table th, .a4-table td { border: 1px solid #000000; padding: 5px 7px; font-size: 12.5px; }
     @media print {
       .no-print { display: none !important; }
       body { background: #ffffff !important; margin: 0 !important; }
@@ -253,7 +241,6 @@
           <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
             <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 3 อัปโหลดเอกสารประกอบมอบตัว</h2>
 
-            <!-- กล่องวิธีเขียนสำเนาถูกต้อง -->
             <div class="bg-sky-50 border border-sky-200 rounded-xl p-3.5 text-xs sm:text-sm text-sky-950 flex flex-wrap items-center justify-between gap-2">
               <div class="space-y-0.5">
                 <div class="font-bold">วิธีเขียน "สำเนาถูกต้อง" (ลดการถูกตีกลับ)</div>
@@ -283,7 +270,6 @@
               </div>
             </div>
 
-            <!-- เงื่อนไขเอกสารบิดา / มารดา / ผู้ปกครอง -->
             <div class="border border-amber-200 bg-amber-50/70 rounded-xl p-4 space-y-3">
               <div class="text-sm font-bold text-amber-950">เอกสารบิดา / มารดา (กรณีไม่มีทั้งบิดาและมารดา หรือติดต่อไม่ได้ ให้ใช้เอกสารผู้ปกครองแทน)</div>
               <div class="flex flex-wrap gap-4 text-sm">
@@ -476,6 +462,7 @@
     </div>
   </div>
 
+  <script src="special-print-enroll.js?v=1"></script>
   <script>
     const SPECIAL_GAS_URL = 'PUT_YOUR_SPECIAL_ENROLL_GAS_WEB_APP_URL_HERE';
 
@@ -655,55 +642,20 @@
       });
     }
 
-    function buildSpecialEnrollmentSheetHtml(data, photoSrc, parentSig, studentSig) {
-      return `
-        <div class="a4-sheet">
-          <div style="text-align:center;font-weight:700;font-size:18px;margin-bottom:4px;">ใบมอบตัวนักเรียน (รอบพิเศษ) ปีการศึกษา 2570</div>
-          <div style="text-align:center;font-size:14px;margin-bottom:12px;">โรงเรียนภัทรญาณวิทยา อำเภอนครชัยศรี จังหวัดนครปฐม</div>
-          <table class="a4-table" style="margin-bottom:12px;">
-            <tr>
-              <td style="width:72%;">
-                <div><b>ชื่อ-นามสกุลนักเรียน:</b> ${data.prefix}${data.firstName} ${data.lastName}</div>
-                <div><b>เลขประจำตัวประชาชน / รหัส G:</b> ${data.idNumber} &nbsp; <b>รหัสประจำบ้าน:</b> ${data.houseCode}</div>
-                <div><b>รอบที่สมัคร:</b> ${data.round} &nbsp; <b>ประเภท:</b> ${data.subType}</div>
-                <div><b>แผนการเรียน:</b> ${data.plan1}</div>
-                <div><b>เบอร์โทรศัพท์:</b> ${data.phone} &nbsp; <b>ชำระให้นักเรียน:</b> ${data.payerName}</div>
-              </td>
-              <td style="width:28%;text-align:center;vertical-align:middle;">
-                ${photoSrc ? `<img src="${photoSrc}" style="width:92px;height:122px;object-fit:cover;border:1px solid #000;">` : '<div style="height:122px;display:flex;align-items:center;justify-content:center;">รูปถ่าย 1.5 นิ้ว</div>'}
-              </td>
-            </tr>
-          </table>
-          <div style="font-size:13px;margin-bottom:16px;">
-            <b>เอกสารที่แนบ / เงื่อนไข:</b> ${data.guardianDocMode === 'GUARDIAN_ONLY' ? `ใช้เอกสารผู้ปกครองแทน (${data.guardianReason || '-'})` : 'เอกสารบิดา-มารดาตามปกติ'}
-          </div>
-          <table class="a4-table">
-            <tr>
-              <td style="width:50%;text-align:center;height:130px;vertical-align:bottom;">
-                ${parentSig ? `<img src="${parentSig}" style="max-height:70px;margin:0 auto 4px;">` : '<div style="height:70px;"></div>'}
-                <div>ลงชื่อ ............................................. ผู้ปกครอง</div>
-              </td>
-              <td style="width:50%;text-align:center;height:130px;vertical-align:bottom;">
-                ${studentSig ? `<img src="${studentSig}" style="max-height:70px;margin:0 auto 4px;">` : '<div style="height:70px;"></div>'}
-                <div>ลงชื่อ ............................................. นักเรียน</div>
-              </td>
-            </tr>
-          </table>
-        </div>
-      `;
+    function previewSpecialEnrollmentSheet(extraData) {
+      const data = Object.assign({}, collectFormData(), extraData || {});
+      SpecialPrintEnroll.openPreview({
+        data: data,
+        assets: {
+          photoDataUrl: PHOTO_DATA_URL,
+          parentSignDataUrl: PADS.parent ? PADS.parent.toDataURL() : '',
+          studentSignDataUrl: PADS.student ? PADS.student.toDataURL() : ''
+        }
+      });
     }
 
-    function previewSpecialEnrollmentSheet() {
-      const data = collectFormData();
-      document.getElementById('special-a4-target').innerHTML = buildSpecialEnrollmentSheetHtml(
-        data, PHOTO_DATA_URL, PADS.parent?.toDataURL() || '', PADS.student?.toDataURL() || ''
-      );
-      document.getElementById('sp-main-app').classList.add('hidden');
-      document.getElementById('special-print-wrapper').classList.remove('hidden');
-    }
     function closePrint() {
-      document.getElementById('special-print-wrapper').classList.add('hidden');
-      document.getElementById('sp-main-app').classList.remove('hidden');
+      SpecialPrintEnroll.closePreview();
     }
 
     function collectFormData() {
@@ -760,7 +712,7 @@
         const json = await res.json();
         if (json.status !== 'SUCCESS') throw new Error(json.message || 'บันทึกไม่สำเร็จ');
         alert(`บันทึกสำเร็จ รหัส: ${json.enrollId}`);
-        previewSpecialEnrollmentSheet();
+        previewSpecialEnrollmentSheet({ enrollId: json.enrollId, enrollStatus: json.enrollStatus || 'รอตรวจ' });
       } catch (err) {
         alert('เกิดข้อผิดพลาด: ' + err.message);
       } finally {
