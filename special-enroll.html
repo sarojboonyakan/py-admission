@@ -48,6 +48,22 @@
       cursor: crosshair;
       display: block;
     }
+    .step-pill {
+      padding: 0.55rem 0.75rem;
+      border-radius: 0.75rem;
+      font-size: 0.82rem;
+      font-weight: 700;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #475569;
+      text-align: center;
+      cursor: pointer;
+    }
+    .step-pill.active {
+      background: #db2777;
+      color: #ffffff;
+      border-color: #db2777;
+    }
     @media (max-width: 768px) {
       .form-input, .form-select, .form-textarea { font-size: 16px !important; }
     }
@@ -108,291 +124,299 @@
         </button>
       </div>
 
-      <!-- ================= TAB 1: FORM ================= -->
-      <section id="tab-form" class="space-y-5">
+      <!-- ================= TAB 1: FORM (STEP 1-4) ================= -->
+      <section id="tab-form" class="space-y-4">
+
+        <!-- แถบขั้นตอน Step 1 - 4 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button type="button" id="step-pill-1" onclick="goStep(1)" class="step-pill active">Step 1: ข้อมูลและแผน</button>
+          <button type="button" id="step-pill-2" onclick="goStep(2)" class="step-pill">Step 2: เอกสารแนบ</button>
+          <button type="button" id="step-pill-3" onclick="goStep(3)" class="step-pill">Step 3: ชำระเงิน</button>
+          <button type="button" id="step-pill-4" onclick="goStep(4)" class="step-pill">Step 4: ลายเซ็น/ยืนยัน</button>
+        </div>
+
         <form id="special-enroll-form" onsubmit="submitSpecialForm(event)" class="space-y-5">
 
-          <!-- ส่วนที่ 1: ข้อมูลส่วนตัว + รูป 1.5 นิ้ว -->
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-            <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 1 ข้อมูลส่วนตัวผู้สมัครและรูปถ่ายติดใบมอบตัว</h2>
+          <!-- ========== STEP 1: ข้อมูลส่วนตัว + รูป 1.5 นิ้ว + แผนการเรียน ========== -->
+          <div id="step-panel-1" class="space-y-5">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+              <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 1 ข้อมูลส่วนตัวผู้สมัครและรูปถ่ายติดใบมอบตัว</h2>
 
-            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row items-center gap-4">
-              <div class="w-24 h-32 rounded-lg border-2 border-dashed border-slate-300 bg-white flex items-center justify-center overflow-hidden shrink-0">
-                <img id="sp-photo-preview" src="" alt="รูปถ่าย 1.5 นิ้ว" class="hidden w-full h-full object-cover">
-                <span id="sp-photo-placeholder" class="text-xs text-slate-400 text-center px-1">รูปถ่าย<br>1.5 นิ้ว</span>
-              </div>
-              <div class="flex-1 space-y-1.5 text-center sm:text-left">
-                <div class="text-sm font-bold text-slate-800">รูปถ่ายชุดนักเรียนหน้าตรง (ขนาด 1.5 นิ้ว) <span class="req">*</span></div>
-                <p class="text-xs text-slate-500">ระบบจะนำรูปนี้ไปแสดงบนใบมอบตัวรอบพิเศษอัตโนมัติ (JPG / PNG / WebP)</p>
-                <label class="inline-block px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">
-                  เลือกรูปถ่ายนักเรียน
-                  <input type="file" id="sp-photo-file" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
-                </label>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="field-label">เลขประจำตัวประชาชน / รหัส G <span class="req">*</span></label>
-                <input type="text" id="sp-idNumber" required maxlength="13" class="form-input" placeholder="13 หลัก หรือรหัส G">
-              </div>
-              <div>
-                <label class="field-label">คำนำหน้า <span class="req">*</span></label>
-                <select id="sp-prefix" required class="form-select" onchange="syncPayerNameDefault()">
-                  <option value="">-- เลือก --</option>
-                  <option value="ด.ช.">ด.ช.</option>
-                  <option value="ด.ญ.">ด.ญ.</option>
-                  <option value="นาย">นาย</option>
-                  <option value="นางสาว">นางสาว</option>
-                </select>
-              </div>
-              <div>
-                <label class="field-label">เบอร์โทรศัพท์ติดต่อ <span class="req">*</span></label>
-                <input type="tel" id="sp-phone" required maxlength="10" class="form-input" placeholder="08xxxxxxxx">
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="field-label">ชื่อ (ภาษาไทย) <span class="req">*</span></label>
-                <input type="text" id="sp-firstName" required class="form-input" oninput="syncPayerNameDefault()">
-              </div>
-              <div>
-                <label class="field-label">นามสกุล (ภาษาไทย) <span class="req">*</span></label>
-                <input type="text" id="sp-lastName" required class="form-input" oninput="syncPayerNameDefault()">
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <div class="flex items-center justify-between">
-                  <label class="field-label">รหัสประจำบ้าน 11 หลัก (ท.ร.14) <span class="req">*</span></label>
-                  <button type="button" onclick="openModal('modal-house-guide')" class="text-xs font-bold text-sky-700 underline cursor-pointer">
-                    ดูตัวอย่างตำแหน่ง
-                  </button>
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row items-center gap-4">
+                <div class="w-24 h-32 rounded-lg border-2 border-dashed border-slate-300 bg-white flex items-center justify-center overflow-hidden shrink-0">
+                  <img id="sp-photo-preview" src="" alt="รูปถ่าย 1.5 นิ้ว" class="hidden w-full h-full object-cover">
+                  <span id="sp-photo-placeholder" class="text-xs text-slate-400 text-center px-1">รูปถ่าย<br>1.5 นิ้ว</span>
                 </div>
-                <input type="text" id="sp-houseCode" required maxlength="15" inputmode="numeric" class="form-input" placeholder="กรอก 11 หลัก ไม่ต้องใส่ขีด" oninput="cleanHouseCode(this)">
+                <div class="flex-1 space-y-1.5 text-center sm:text-left">
+                  <div class="text-sm font-bold text-slate-800">รูปถ่ายชุดนักเรียนหน้าตรง (ขนาด 1.5 นิ้ว) <span class="req">*</span></div>
+                  <p class="text-xs text-slate-500">ระบบจะนำรูปนี้ไปแสดงบนใบมอบตัวรอบพิเศษอัตโนมัติ (JPG / PNG / WebP)</p>
+                  <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                    <label class="inline-block px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">
+                      เลือกรูปถ่ายนักเรียน
+                      <input type="file" id="sp-photo-file" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
+                    </label>
+                    <button type="button" id="sp-photo-clear" onclick="clearPhotoUpload()" class="hidden px-3 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold cursor-pointer">
+                      × ล้างรูป
+                    </button>
+                  </div>
+                  <div id="sp-photo-name" class="text-xs text-slate-600"></div>
+                </div>
               </div>
-              <div>
-                <label class="field-label">เลขที่ใบสมัคร / เลขที่ประจำตัว (ถ้ามี)</label>
-                <input type="text" id="sp-appNo" class="form-input" placeholder="ระบุถ้ามี">
-              </div>
-            </div>
-          </div>
 
-          <!-- ส่วนที่ 2: รอบที่สมัคร + แผนตามชั้น + ล็อกเกรด + โควตา -->
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
-              <h2 class="text-base font-bold text-pink-700">ส่วนที่ 2 รอบที่สมัคร แผนการเรียน และโควตาคงเหลือ</h2>
-              <button type="button" onclick="openModal('modal-grade-guide')" class="px-3 py-1 rounded-full bg-pink-50 text-pink-700 border border-pink-200 text-xs font-bold cursor-pointer">
-                ดูเกณฑ์เกรดแต่ละแผน
-              </button>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="field-label">รอบที่สมัคร <span class="req">*</span></label>
-                <select id="sp-round" required class="form-select" onchange="onRoundOrGradeChange()">
-                  <option value="ม.1 (รอบพิเศษ)">ม.1 (รอบพิเศษ)</option>
-                  <option value="ม.4 (รอบพิเศษ)">ม.4 (รอบพิเศษ)</option>
-                </select>
-              </div>
-              <div>
-                <label class="field-label">ประเภท</label>
-                <select id="sp-subType" class="form-select">
-                  <option value="รอบพิเศษ">รอบพิเศษ</option>
-                  <option value="ผู้มีสิทธิ์ / ไม่มีที่เรียน">ผู้มีสิทธิ์ / ไม่มีที่เรียน</option>
-                </select>
-              </div>
-              <div>
-                <label class="field-label">แผนการเรียนที่ประสงค์สมัคร <span class="req">*</span></label>
-                <select id="sp-plan" required class="form-select" onchange="renderQuotaHint()">
-                  <option value="">-- เลือกแผนการเรียน --</option>
-                </select>
-                <p id="sp-quota-hint" class="text-xs text-slate-600 mt-1 font-medium"></p>
-              </div>
-            </div>
-
-            <div id="sp-m4-grades" class="hidden bg-pink-50/70 border border-pink-200 rounded-xl p-4 space-y-2">
-              <div class="text-sm font-bold text-pink-900">ผลการเรียน 5 ภาคเรียน (ใช้คัดกรองสิทธิ์เลือกแผน ม.4)</div>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label class="field-label">GPAX รวม 5 เทอม</label>
-                  <input type="number" id="sp-gpa5" min="0" max="4" step="0.01" class="form-input" placeholder="เช่น 3.00" oninput="onRoundOrGradeChange()">
+                  <label class="field-label">เลขประจำตัวประชาชน / รหัส G <span class="req">*</span></label>
+                  <input type="text" id="sp-idNumber" required maxlength="13" class="form-input" placeholder="13 หลัก หรือรหัส G">
                 </div>
                 <div>
-                  <label class="field-label">เกรด วิทย์</label>
-                  <input type="number" id="sp-gpaSci" min="0" max="4" step="0.01" class="form-input" placeholder="เช่น 3.00" oninput="onRoundOrGradeChange()">
+                  <label class="field-label">คำนำหน้า <span class="req">*</span></label>
+                  <select id="sp-prefix" required class="form-select" onchange="syncPayerNameDefault()">
+                    <option value="">-- เลือก --</option>
+                    <option value="ด.ช.">ด.ช.</option>
+                    <option value="ด.ญ.">ด.ญ.</option>
+                    <option value="นาย">นาย</option>
+                    <option value="นางสาว">นางสาว</option>
+                  </select>
                 </div>
                 <div>
-                  <label class="field-label">เกรด คณิต</label>
-                  <input type="number" id="sp-gpaMath" min="0" max="4" step="0.01" class="form-input" placeholder="เช่น 3.00" oninput="onRoundOrGradeChange()">
+                  <label class="field-label">เบอร์โทรศัพท์ติดต่อ <span class="req">*</span></label>
+                  <input type="tel" id="sp-phone" required maxlength="10" class="form-input" placeholder="08xxxxxxxx">
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="field-label">ชื่อ (ภาษาไทย) <span class="req">*</span></label>
+                  <input type="text" id="sp-firstName" required class="form-input" oninput="syncPayerNameDefault()">
                 </div>
                 <div>
-                  <label class="field-label">เกรด ภาษาต่างประเทศ</label>
-                  <input type="number" id="sp-gpaEng" min="0" max="4" step="0.01" class="form-input" placeholder="เช่น 3.00" oninput="onRoundOrGradeChange()">
+                  <label class="field-label">นามสกุล (ภาษาไทย) <span class="req">*</span></label>
+                  <input type="text" id="sp-lastName" required class="form-input" oninput="syncPayerNameDefault()">
                 </div>
               </div>
-              <p id="sp-grade-note" class="text-xs text-pink-800">กรอกเกรดเพื่อปลดล็อกแผนที่ผ่านเกณฑ์ (แผนที่ไม่ผ่านเกณฑ์จะกดเลือกไม่ได้)</p>
-            </div>
-          </div>
 
-          <!-- ส่วนที่ 3: เอกสารประกอบ + เคสไม่มีพ่อ/แม่ + วิธีเขียนสำเนาถูกต้อง -->
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-            <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 3 อัปโหลดเอกสารประกอบมอบตัว</h2>
-
-            <div class="bg-sky-50 border border-sky-200 rounded-xl p-3.5 text-xs sm:text-sm text-sky-950 flex flex-wrap items-center justify-between gap-2">
-              <div class="space-y-0.5">
-                <div class="font-bold">วิธีเขียน "สำเนาถูกต้อง" (ลดการถูกตีกลับ)</div>
-                <div>เขียนคำว่า <span class="font-bold underline">"สำเนาถูกต้อง"</span> ลงบนสำเนาทุกแผ่น พร้อมลงชื่อผู้รับรองและวันที่ (ห้ามเขียนทับตัวเลขสำคัญ)</div>
-              </div>
-              <button type="button" onclick="copyCertText()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">
-                คัดลอกข้อความรับรอง
-              </button>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="field-label">ปพ.1:ป (ม.1) / ปพ.1:บ (ม.4) <span class="req">*</span></label>
-                <input type="file" id="file-transcript" accept="image/*,.pdf" required class="form-input">
-              </div>
-              <div>
-                <label class="field-label">สำเนาทะเบียนบ้านนักเรียน <span class="req">*</span></label>
-                <input type="file" id="file-houseReg" accept="image/*,.pdf" required class="form-input">
-              </div>
-              <div>
-                <label class="field-label">สำเนาบัตรประจำตัวประชาชนนักเรียน <span class="req">*</span></label>
-                <input type="file" id="file-idCard" accept="image/*,.pdf" required class="form-input">
-              </div>
-              <div>
-                <label class="field-label">สำเนาใบสูติบัตรนักเรียน</label>
-                <input type="file" id="file-consent" accept="image/*,.pdf" class="form-input">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <div class="flex items-center justify-between">
+                    <label class="field-label">รหัสประจำบ้าน 11 หลัก (ท.ร.14) <span class="req">*</span></label>
+                    <button type="button" onclick="openModal('modal-house-guide')" class="text-xs font-bold text-sky-700 underline cursor-pointer">
+                      ดูตัวอย่างตำแหน่ง
+                    </button>
+                  </div>
+                  <input type="text" id="sp-houseCode" required maxlength="15" inputmode="numeric" class="form-input" placeholder="กรอก 11 หลัก ไม่ต้องใส่ขีด" oninput="cleanHouseCode(this)">
+                </div>
+                <div>
+                  <label class="field-label">เลขที่ใบสมัคร / เลขที่ประจำตัว (ถ้ามี)</label>
+                  <input type="text" id="sp-appNo" class="form-input" placeholder="ระบุถ้ามี">
+                </div>
               </div>
             </div>
 
-            <div class="border border-amber-200 bg-amber-50/70 rounded-xl p-4 space-y-3">
-              <div class="text-sm font-bold text-amber-950">เอกสารบิดา / มารดา (กรณีไม่มีทั้งบิดาและมารดา หรือติดต่อไม่ได้ ให้ใช้เอกสารผู้ปกครองแทน)</div>
-              <div class="flex flex-wrap gap-4 text-sm">
-                <label class="inline-flex items-center gap-2 cursor-pointer">
-                  <input type="radio" name="guardianDocMode" value="PARENTS" checked onchange="toggleGuardianDocMode()">
-                  <span>มีเอกสารบิดาและมารดา</span>
-                </label>
-                <label class="inline-flex items-center gap-2 cursor-pointer">
-                  <input type="radio" name="guardianDocMode" value="GUARDIAN_ONLY" onchange="toggleGuardianDocMode()">
-                  <span>ไม่มีบิดา/มารดา หรือติดต่อไม่ได้ (ใช้เอกสารผู้ปกครองแทน)</span>
-                </label>
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+                <h2 class="text-base font-bold text-pink-700">ส่วนที่ 2 รอบที่สมัคร แผนการเรียน และโควตาคงเหลือ</h2>
+                <button type="button" onclick="openModal('modal-grade-guide')" class="px-3 py-1 rounded-full bg-pink-50 text-pink-700 border border-pink-200 text-xs font-bold cursor-pointer">
+                  ดูเกณฑ์เกรดแต่ละแผน
+                </button>
               </div>
 
-              <div id="box-parents-docs" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label class="field-label">สำเนาบัตร ปชช. + ทะเบียนบ้าน บิดา</label>
-                  <input type="file" id="file-fatherDoc" accept="image/*,.pdf" class="form-input">
+                  <label class="field-label">รอบที่สมัคร <span class="req">*</span></label>
+                  <select id="sp-round" required class="form-select" onchange="onRoundOrGradeChange()">
+                    <option value="ม.1 (รอบพิเศษ)">ม.1 (รอบพิเศษ)</option>
+                    <option value="ม.4 (รอบพิเศษ)">ม.4 (รอบพิเศษ)</option>
+                  </select>
                 </div>
                 <div>
-                  <label class="field-label">สำเนาบัตร ปชช. + ทะเบียนบ้าน มารดา</label>
-                  <input type="file" id="file-motherDoc" accept="image/*,.pdf" class="form-input">
+                  <label class="field-label">ประเภท</label>
+                  <select id="sp-subType" class="form-select">
+                    <option value="รอบพิเศษ">รอบพิเศษ</option>
+                    <option value="ผู้มีสิทธิ์ / ไม่มีที่เรียน">ผู้มีสิทธิ์ / ไม่มีที่เรียน</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">แผนการเรียนที่ประสงค์สมัคร <span class="req">*</span></label>
+                  <select id="sp-plan" required class="form-select" onchange="renderQuotaHint()">
+                    <option value="">-- เลือกแผนการเรียน --</option>
+                  </select>
+                  <p id="sp-quota-hint" class="text-xs text-slate-600 mt-1 font-medium"></p>
                 </div>
               </div>
 
-              <div id="box-guardian-docs" class="hidden space-y-3">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div id="sp-m4-grades" class="hidden bg-pink-50/70 border border-pink-200 rounded-xl p-4 space-y-2">
+                <div class="text-sm font-bold text-pink-900">ผลการเรียน 5 ภาคเรียน (ใช้คัดกรองสิทธิ์เลือกแผน ม.4)</div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
-                    <label class="field-label">สำเนาบัตร ปชช. ผู้ปกครอง <span class="req">*</span></label>
-                    <input type="file" id="file-guardianDocId" accept="image/*,.pdf" class="form-input">
+                    <label class="field-label">GPAX รวม 5 เทอม</label>
+                    <input type="number" id="sp-gpa5" min="0" max="4" step="0.01" class="form-input" placeholder="เช่น 3.00" oninput="onRoundOrGradeChange()">
                   </div>
                   <div>
-                    <label class="field-label">สำเนาทะเบียนบ้าน ผู้ปกครอง <span class="req">*</span></label>
-                    <input type="file" id="file-guardianDocHouse" accept="image/*,.pdf" class="form-input">
+                    <label class="field-label">เกรด วิทย์</label>
+                    <input type="number" id="sp-gpaSci" min="0" max="4" step="0.01" class="form-input" placeholder="เช่น 3.00" oninput="onRoundOrGradeChange()">
+                  </div>
+                  <div>
+                    <label class="field-label">เกรด คณิต</label>
+                    <input type="number" id="sp-gpaMath" min="0" max="4" step="0.01" class="form-input" placeholder="เช่น 3.00" oninput="onRoundOrGradeChange()">
+                  </div>
+                  <div>
+                    <label class="field-label">เกรด ภาษาต่างประเทศ</label>
+                    <input type="number" id="sp-gpaEng" min="0" max="4" step="0.01" class="form-input" placeholder="เช่น 3.00" oninput="onRoundOrGradeChange()">
                   </div>
                 </div>
+                <p id="sp-grade-note" class="text-xs text-pink-800">กรอกเกรดเพื่อปลดล็อกแผนที่ผ่านเกณฑ์ (แผนที่ไม่ผ่านเกณฑ์จะกดเลือกไม่ได้)</p>
+              </div>
+            </div>
+
+            <div class="flex justify-end">
+              <button type="button" onclick="goStep(2)" class="px-6 py-3 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-sm cursor-pointer">
+                ถัดไป: อัปโหลดเอกสาร →
+              </button>
+            </div>
+          </div>
+
+          <!-- ========== STEP 2: เอกสารประกอบ + บิดา/มารดาแยกช่อง + โมดัลสำเนาถูกต้อง ========== -->
+          <div id="step-panel-2" class="hidden space-y-5">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+              <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 3 อัปโหลดเอกสารประกอบมอบตัว</h2>
+
+              <div class="bg-sky-50 border border-sky-200 rounded-xl p-3.5 text-xs sm:text-sm text-sky-950 flex flex-wrap items-center justify-between gap-2">
+                <div class="space-y-0.5">
+                  <div class="font-bold">ตัวอย่างวิธีเขียน "สำเนาถูกต้อง" (ลดการถูกตีกลับ)</div>
+                  <div>กดดูภาพตัวอย่างก่อนลงนามรับรองสำเนาเอกสารทุกฉบับ (แนบเท่าที่มีได้ หากขาดฉบับใดให้ส่งวันเปิดเทอม)</div>
+                </div>
+                <button type="button" onclick="openModal('modal-cert-guide')" class="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">
+                  ดูรูปตัวอย่าง "สำเนาถูกต้อง"
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="student-docs-grid"></div>
+
+              <div class="border border-amber-200 bg-amber-50/70 rounded-xl p-4 space-y-3">
+                <div class="text-sm font-bold text-amber-950">เอกสารบิดา / มารดา (กรณีไม่มีทั้งบิดาและมารดา หรือติดต่อไม่ได้ ให้ใช้เอกสารผู้ปกครองแทน)</div>
+                <div class="flex flex-wrap gap-4 text-sm">
+                  <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="radio" name="guardianDocMode" value="PARENTS" checked onchange="toggleGuardianDocMode()">
+                    <span>มีเอกสารบิดาและมารดา</span>
+                  </label>
+                  <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="radio" name="guardianDocMode" value="GUARDIAN_ONLY" onchange="toggleGuardianDocMode()">
+                    <span>ไม่มีบิดา/มารดา หรือติดต่อไม่ได้ (ใช้เอกสารผู้ปกครองแทน)</span>
+                  </label>
+                </div>
+
+                <div id="box-parents-docs" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+                <div id="box-guardian-docs" class="hidden space-y-3">
+                  <div id="guardian-docs-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                  <div>
+                    <label class="field-label">เหตุผลที่ใช้เอกสารผู้ปกครองแทน</label>
+                    <input type="text" id="sp-guardianReason" class="form-input" placeholder="เช่น อยู่กับปู่ย่า / ติดต่อบิดามารดาไม่ได้ / ถึงแก่กรรม">
+                  </div>
+                </div>
+
+                <div id="other-doc-slot"></div>
+              </div>
+
+              <label class="flex items-start gap-2 text-xs sm:text-sm text-slate-700 cursor-pointer">
+                <input type="checkbox" id="sp-cert-agree" required class="mt-1 w-4 h-4 accent-pink-600">
+                <span>ข้าพเจ้ารับรองว่าได้เขียน "สำเนาถูกต้อง" และลงลายมือชื่อรับรองเอกสารตามตัวอย่างของโรงเรียนแล้ว</span>
+              </label>
+            </div>
+
+            <div class="flex justify-between gap-3">
+              <button type="button" onclick="goStep(1)" class="px-5 py-3 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-sm cursor-pointer">
+                ← ย้อนกลับ
+              </button>
+              <button type="button" onclick="goStep(3)" class="px-6 py-3 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-sm cursor-pointer">
+                ถัดไป: ชำระเงิน →
+              </button>
+            </div>
+          </div>
+
+          <!-- ========== STEP 3: ชำระเงิน + QR ดาวน์โหลด ========== -->
+          <div id="step-panel-3" class="hidden space-y-5">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+              <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 6 ชำระเงินและแนบสลิปโอนเงิน</h2>
+
+              <div id="sp-payment-box" class="bg-sky-50 border border-sky-200 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="text-xs sm:text-sm text-sky-950 space-y-1">
+                  <div id="sp-bank-line" class="font-bold">รอประกาศเลขบัญชีและยอดชำระจากทางโรงเรียน</div>
+                  <div class="text-sky-800">สแกน QR หรือกดดาวน์โหลดรูปไปเปิดในแอปธนาคาร แล้วแนบสลิปด้านล่าง (หากยังไม่ประกาศยอด ให้กรอกตามที่เจ้าหน้าที่แจ้ง)</div>
+                </div>
+                <div class="flex items-center gap-3 shrink-0">
+                  <img id="sp-qr-img" src="special-payment-qr.png" alt="QR ชำระเงิน" class="w-24 h-24 rounded-lg border bg-white object-contain">
+                  <a id="sp-qr-download" href="special-payment-qr.png" download="QR-มอบตัวรอบพิเศษ-ภัทรญาณวิทยา.png" class="px-3 py-2 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold">
+                    ดาวน์โหลด QR
+                  </a>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label class="field-label">เหตุผลที่ใช้เอกสารผู้ปกครองแทน</label>
-                  <input type="text" id="sp-guardianReason" class="form-input" placeholder="เช่น อยู่กับปู่ย่า / ติดต่อบิดามารดาไม่ได้ / ถึงแก่กรรม">
+                  <label class="field-label">ชำระให้นักเรียนชื่อ-นามสกุล <span class="req">*</span></label>
+                  <input type="text" id="sp-payerName" required class="form-input" placeholder="เช่น ด.ช. ... / น.ส. ... (ไม่ต้องใส่ชื่อผู้โอน)">
+                  <p class="text-xs text-slate-500 mt-1">กรอกชื่อ-นามสกุลนักเรียนที่ชำระเงิน (ชื่อผู้โอนตรวจสอบจากสลิปได้โดยตรง)</p>
+                </div>
+                <div>
+                  <label class="field-label">ยอดเงินที่โอน (บาท) <span class="req">*</span></label>
+                  <input type="number" id="sp-transferAmount" required min="0" step="0.01" class="form-input">
+                </div>
+                <div>
+                  <label class="field-label">วัน-เวลาที่โอน <span class="req">*</span></label>
+                  <input type="text" id="sp-transferDateTime" required class="form-input" placeholder="เช่น 22/12/2569 11:00">
+                </div>
+                <div>
+                  <label class="field-label">เลขที่อ้างอิงสลิป (กันซ้ำ)</label>
+                  <input type="text" id="sp-slipRefNo" class="form-input" placeholder="ถ้ามี">
                 </div>
               </div>
-
-              <div>
-                <label class="field-label">เอกสารเพิ่มเติม / หลักฐานเปลี่ยนชื่อ-สกุล (ถ้ามี)</label>
-                <input type="file" id="file-other" accept="image/*,.pdf" class="form-input">
-              </div>
+              <div id="slip-doc-slot"></div>
             </div>
 
-            <label class="flex items-start gap-2 text-xs sm:text-sm text-slate-700 cursor-pointer">
-              <input type="checkbox" id="sp-cert-agree" required class="mt-1 w-4 h-4 accent-pink-600">
-              <span>ข้าพเจ้ารับรองว่าได้เขียน "สำเนาถูกต้อง" และลงลายมือชื่อรับรองเอกสารทุกฉบับตามคำแนะนำของโรงเรียน</span>
-            </label>
-          </div>
-
-          <!-- ส่วนที่ 6: ชำระเงิน + QR ดาวน์โหลด -->
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-            <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 6 ชำระเงินและแนบสลิปโอนเงิน</h2>
-
-            <div id="sp-payment-box" class="bg-sky-50 border border-sky-200 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div class="text-xs sm:text-sm text-sky-950 space-y-1">
-                <div id="sp-bank-line" class="font-bold">ธนาคารกรุงไทย • ชื่อบัญชี: โรงเรียนภัทรญาณวิทยา • เลขที่บัญชี: กำลังโหลด...</div>
-                <div class="text-sky-800">สแกน QR หรือกดดาวน์โหลดรูปไปเปิดในแอปธนาคาร แล้วแนบสลิปด้านล่าง</div>
-              </div>
-              <div class="flex items-center gap-3 shrink-0">
-                <img id="sp-qr-img" src="special-payment-qr.png" alt="QR ชำระเงิน" class="w-24 h-24 rounded-lg border bg-white object-contain">
-                <a id="sp-qr-download" href="special-payment-qr.png" download="QR-มอบตัวรอบพิเศษ-ภัทรญาณวิทยา.png" class="px-3 py-2 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold">
-                  ดาวน์โหลด QR
-                </a>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="field-label">ชำระให้นักเรียนชื่อ-นามสกุล <span class="req">*</span></label>
-                <input type="text" id="sp-payerName" required class="form-input" placeholder="เช่น ด.ช. ... / น.ส. ... (ไม่ต้องใส่ชื่อผู้โอน)">
-                <p class="text-xs text-slate-500 mt-1">กรอกชื่อ-นามสกุลนักเรียนที่ชำระเงิน (ชื่อผู้โอนตรวจสอบจากสลิปได้โดยตรง)</p>
-              </div>
-              <div>
-                <label class="field-label">ยอดเงินที่โอน (บาท) <span class="req">*</span></label>
-                <input type="number" id="sp-transferAmount" required min="0" step="0.01" class="form-input">
-              </div>
-              <div>
-                <label class="field-label">วัน-เวลาที่โอน <span class="req">*</span></label>
-                <input type="text" id="sp-transferDateTime" required class="form-input" placeholder="เช่น 22/12/2569 11:00">
-              </div>
-              <div>
-                <label class="field-label">เลขที่อ้างอิงสลิป (กันซ้ำ)</label>
-                <input type="text" id="sp-slipRefNo" class="form-input" placeholder="ถ้ามี">
-              </div>
-            </div>
-            <div>
-              <label class="field-label">แนบสลิปโอนเงิน (JPG / PNG / PDF) <span class="req">*</span></label>
-              <input type="file" id="file-slip" accept="image/*,.pdf" required class="form-input">
+            <div class="flex justify-between gap-3">
+              <button type="button" onclick="goStep(2)" class="px-5 py-3 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-sm cursor-pointer">
+                ← ย้อนกลับ
+              </button>
+              <button type="button" onclick="goStep(4)" class="px-6 py-3 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-sm cursor-pointer">
+                ถัดไป: ลายเซ็นและยืนยัน →
+              </button>
             </div>
           </div>
 
-          <!-- ลายเซ็นออนไลน์บนใบมอบตัว -->
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-            <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ลงลายมือชื่อออนไลน์สำหรับใบมอบตัว</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <label class="field-label !mb-0">ลายมือชื่อผู้ปกครอง <span class="req">*</span></label>
-                  <button type="button" onclick="clearPad('parent')" class="text-xs font-bold text-rose-600 cursor-pointer">ล้างลายเซ็น</button>
+          <!-- ========== STEP 4: ลายเซ็นออนไลน์ + บันทึก ========== -->
+          <div id="step-panel-4" class="hidden space-y-5">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+              <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ลงลายมือชื่อออนไลน์สำหรับใบมอบตัว</h2>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <label class="field-label !mb-0">ลายมือชื่อผู้ปกครอง <span class="req">*</span></label>
+                    <button type="button" onclick="clearPad('parent')" class="text-xs font-bold text-rose-600 cursor-pointer">× ล้างลายเซ็น</button>
+                  </div>
+                  <canvas id="pad-parent" class="sig-pad"></canvas>
                 </div>
-                <canvas id="pad-parent" class="sig-pad"></canvas>
-              </div>
-              <div class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <label class="field-label !mb-0">ลายมือชื่อนักเรียน</label>
-                  <button type="button" onclick="clearPad('student')" class="text-xs font-bold text-rose-600 cursor-pointer">ล้างลายเซ็น</button>
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <label class="field-label !mb-0">ลายมือชื่อนักเรียน</label>
+                    <button type="button" onclick="clearPad('student')" class="text-xs font-bold text-rose-600 cursor-pointer">× ล้างลายเซ็น</button>
+                  </div>
+                  <canvas id="pad-student" class="sig-pad"></canvas>
                 </div>
-                <canvas id="pad-student" class="sig-pad"></canvas>
               </div>
             </div>
-          </div>
 
-          <div class="flex flex-wrap gap-3">
-            <button type="button" onclick="previewSpecialEnrollmentSheet()" class="px-5 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm cursor-pointer">
-              ดูตัวอย่างใบมอบตัว (A4)
-            </button>
-            <button type="submit" class="flex-1 py-3 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-base shadow-md cursor-pointer">
-              บันทึกการมอบตัวและสร้างใบมอบตัว
-            </button>
+            <div class="flex flex-wrap gap-3">
+              <button type="button" onclick="goStep(3)" class="px-5 py-3 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-sm cursor-pointer">
+                ← ย้อนกลับ
+              </button>
+              <button type="button" onclick="previewSpecialEnrollmentSheet()" class="px-5 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm cursor-pointer">
+                ดูตัวอย่างใบมอบตัว (A4)
+              </button>
+              <button type="submit" class="flex-1 py-3 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-base shadow-md cursor-pointer">
+                บันทึกการมอบตัวและสร้างใบมอบตัว
+              </button>
+            </div>
           </div>
         </form>
       </section>
@@ -455,6 +479,21 @@
     </div>
   </div>
 
+  <!-- Modal ตัวอย่างการเขียนสำเนาถูกต้อง -->
+  <div id="modal-cert-guide" onclick="if(event.target===this) closeModal('modal-cert-guide')" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4 no-print">
+    <div class="bg-white max-w-lg w-full rounded-2xl p-5 space-y-3 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center font-bold text-sky-900">
+        <span>ตัวอย่างการเขียนรับรอง "สำเนาถูกต้อง"</span>
+        <button type="button" onclick="closeModal('modal-cert-guide')" class="text-xl leading-none cursor-pointer">×</button>
+      </div>
+      <img src="cert-copy-guide.jpeg" alt="ตัวอย่างการเขียนสำเนาถูกต้อง" class="w-full rounded-xl border">
+      <p class="text-xs text-slate-600">เขียนคำรับรองและลงลายมือชื่อตามตัวอย่างให้ชัดเจน หากเอกสารใดยังไม่พร้อมให้แนบเท่าที่มีแล้วนำฉบับจริงมาส่งวันเปิดเทอม</p>
+      <div class="flex justify-end">
+        <button type="button" onclick="closeModal('modal-cert-guide')" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold cursor-pointer">เข้าใจแล้ว</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal เกณฑ์เกรด -->
   <div id="modal-grade-guide" onclick="if(event.target===this) closeModal('modal-grade-guide')" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4 no-print">
     <div class="bg-white max-w-xl w-full rounded-2xl p-5 space-y-3">
@@ -476,6 +515,8 @@
   <script src="special-print-enroll.js?v=1"></script>
   <script>
     const SPECIAL_GAS_URL = 'https://script.google.com/macros/s/AKfycbxPtumvGW9PYbSTvkpAlhzVoR6FA8ESZoknPteVuisEkkpddClMBZrZIbD1q-KwwLnHhg/exec';
+    const CERT_COPY_GUIDE_SRC = 'cert-copy-guide.jpeg';
+    const PAYMENT_QR_SRC = 'special-payment-qr.png';
 
     const PLANS_BY_ROUND = {
       'ม.1 (รอบพิเศษ)': [
@@ -491,9 +532,70 @@
       ]
     };
 
+    const FILE_FIELDS = [
+      { id: 'file-transcript', label: 'ปพ.1:ป (ม.1) / ปพ.1:บ (ม.4)', required: true, accept: 'image/*,.pdf', target: 'student-docs-grid' },
+      { id: 'file-houseReg', label: 'สำเนาทะเบียนบ้านนักเรียน', required: true, accept: 'image/*,.pdf', target: 'student-docs-grid' },
+      { id: 'file-idCard', label: 'สำเนาบัตรประจำตัวประชาชนนักเรียน', required: true, accept: 'image/*,.pdf', target: 'student-docs-grid' },
+      { id: 'file-consent', label: 'สำเนาใบสูติบัตรนักเรียน', required: false, accept: 'image/*,.pdf', target: 'student-docs-grid' },
+      { id: 'file-fatherDocId', label: 'สำเนาบัตร ปชช. บิดา', required: false, accept: 'image/*,.pdf', target: 'box-parents-docs' },
+      { id: 'file-fatherDocHouse', label: 'สำเนาทะเบียนบ้าน บิดา', required: false, accept: 'image/*,.pdf', target: 'box-parents-docs' },
+      { id: 'file-motherDocId', label: 'สำเนาบัตร ปชช. มารดา', required: false, accept: 'image/*,.pdf', target: 'box-parents-docs' },
+      { id: 'file-motherDocHouse', label: 'สำเนาทะเบียนบ้าน มารดา', required: false, accept: 'image/*,.pdf', target: 'box-parents-docs' },
+      { id: 'file-guardianDocId', label: 'สำเนาบัตร ปชช. ผู้ปกครอง', required: false, accept: 'image/*,.pdf', target: 'guardian-docs-grid' },
+      { id: 'file-guardianDocHouse', label: 'สำเนาทะเบียนบ้าน ผู้ปกครอง', required: false, accept: 'image/*,.pdf', target: 'guardian-docs-grid' },
+      { id: 'file-other', label: 'เอกสารเพิ่มเติม / หลักฐานเปลี่ยนชื่อ-สกุล (ถ้ามี)', required: false, accept: 'image/*,.pdf', target: 'other-doc-slot' },
+      { id: 'file-slip', label: 'แนบสลิปโอนเงิน (JPG / PNG / PDF)', required: true, accept: 'image/*,.pdf', target: 'slip-doc-slot' }
+    ];
+
     let QUOTA_MAP = {};
     let PHOTO_DATA_URL = '';
     const PADS = {};
+
+    function renderFileSlots() {
+      FILE_FIELDS.forEach(f => {
+        const container = document.getElementById(f.target);
+        if (!container) return;
+        const wrap = document.createElement('div');
+        wrap.innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <label for="${f.id}" class="field-label !mb-0">${f.label} ${f.required ? '<span class="req">*</span>' : ''}</label>
+            <button type="button" id="${f.id}-clear" onclick="clearFileSlot('${f.id}')" class="hidden text-xs font-bold text-rose-600 hover:underline cursor-pointer">× ล้างไฟล์</button>
+          </div>
+          <input type="file" id="${f.id}" accept="${f.accept}" ${f.required ? 'required' : ''} class="form-input" onchange="onFileSlotChange('${f.id}')">
+          <div id="${f.id}-meta" class="text-xs text-slate-500 mt-1"></div>
+        `;
+        container.appendChild(wrap);
+      });
+    }
+
+    function onFileSlotChange(id) {
+      const input = document.getElementById(id);
+      const clearBtn = document.getElementById(`${id}-clear`);
+      const meta = document.getElementById(`${id}-meta`);
+      const file = input?.files?.[0];
+      if (!file) {
+        clearBtn?.classList.add('hidden');
+        if (meta) meta.textContent = '';
+        return;
+      }
+      clearBtn?.classList.remove('hidden');
+      const kb = (file.size / 1024).toFixed(0);
+      if (meta) meta.textContent = `เลือกแล้ว: ${file.name} (${kb} KB)`;
+    }
+
+    function clearFileSlot(id) {
+      const input = document.getElementById(id);
+      if (input) input.value = '';
+      onFileSlotChange(id);
+    }
+
+    function goStep(step) {
+      for (let i = 1; i <= 4; i++) {
+        document.getElementById(`step-panel-${i}`).classList.toggle('hidden', i !== step);
+        document.getElementById(`step-pill-${i}`).classList.toggle('active', i === step);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
 
     function switchTab(tab) {
       document.getElementById('tab-form').classList.toggle('hidden', tab !== 'form');
@@ -520,19 +622,11 @@
       }
     }
 
-    function copyCertText() {
-      const txt = 'สำเนาถูกต้อง';
-      navigator.clipboard?.writeText(txt);
-      alert('คัดลอกคำว่า "สำเนาถูกต้อง" แล้วครับ');
-    }
-
     function toggleGuardianDocMode() {
       const mode = document.querySelector('input[name="guardianDocMode"]:checked')?.value || 'PARENTS';
       const isGuardian = mode === 'GUARDIAN_ONLY';
       document.getElementById('box-parents-docs').classList.toggle('hidden', isGuardian);
       document.getElementById('box-guardian-docs').classList.toggle('hidden', !isGuardian);
-      document.getElementById('file-guardianDocId').required = isGuardian;
-      document.getElementById('file-guardianDocHouse').required = isGuardian;
     }
 
     function handlePhotoUpload(e) {
@@ -545,8 +639,22 @@
         img.src = PHOTO_DATA_URL;
         img.classList.remove('hidden');
         document.getElementById('sp-photo-placeholder').classList.add('hidden');
+        document.getElementById('sp-photo-clear').classList.remove('hidden');
+        document.getElementById('sp-photo-name').textContent = `ไฟล์: ${file.name}`;
       };
       reader.readAsDataURL(file);
+    }
+
+    function clearPhotoUpload() {
+      PHOTO_DATA_URL = '';
+      const input = document.getElementById('sp-photo-file');
+      if (input) input.value = '';
+      const img = document.getElementById('sp-photo-preview');
+      img.src = '';
+      img.classList.add('hidden');
+      document.getElementById('sp-photo-placeholder').classList.remove('hidden');
+      document.getElementById('sp-photo-clear').classList.add('hidden');
+      document.getElementById('sp-photo-name').textContent = '';
     }
 
     function onRoundOrGradeChange() {
@@ -609,12 +717,14 @@
         const json = await res.json();
         if (json.status === 'SUCCESS' && json.paymentInfo) {
           const p = json.paymentInfo;
-          document.getElementById('sp-bank-line').textContent =
-            `${p.bankName || ''} • ชื่อบัญชี: ${p.accountName || ''} • เลขที่บัญชี: ${p.accountNo || ''}`;
-          if (p.qrImageUrl) {
-            document.getElementById('sp-qr-img').src = p.qrImageUrl;
-            document.getElementById('sp-qr-download').href = p.qrImageUrl;
-          }
+          const accNo = String(p.accountNo || '').trim();
+          const isPlaceholder = !accNo || accNo.includes('ใส่เลขบัญชี');
+          document.getElementById('sp-bank-line').textContent = isPlaceholder
+            ? 'รอประกาศเลขบัญชีและยอดชำระจากทางโรงเรียน'
+            : `${p.bankName || ''} • ชื่อบัญชี: ${p.accountName || ''} • เลขที่บัญชี: ${accNo}`;
+          const qrSrc = p.qrImageUrl || PAYMENT_QR_SRC;
+          document.getElementById('sp-qr-img').src = qrSrc;
+          document.getElementById('sp-qr-download').href = qrSrc;
         }
       } catch (err) {}
     }
@@ -709,8 +819,9 @@
 
     async function submitSpecialForm(e) {
       e.preventDefault();
-      if (!PHOTO_DATA_URL) return alert('กรุณาแนบรูปถ่าย 1.5 นิ้วของนักเรียนก่อนครับ');
-      if (PADS.parent?.isEmpty()) return alert('กรุณาลงลายมือชื่อผู้ปกครองก่อนครับ');
+      if (!PHOTO_DATA_URL) { goStep(1); return alert('กรุณาแนบรูปถ่าย 1.5 นิ้วของนักเรียนก่อนครับ'); }
+      if (!document.getElementById('sp-cert-agree').checked) { goStep(2); return alert('กรุณาติ๊กยืนยันการเขียนสำเนาถูกต้องก่อนครับ'); }
+      if (PADS.parent?.isEmpty()) { goStep(4); return alert('กรุณาลงลายมือชื่อผู้ปกครองก่อนครับ'); }
       if (SPECIAL_GAS_URL.startsWith('PUT_')) {
         previewSpecialEnrollmentSheet();
         return alert('ยังไม่ได้ใส่ SPECIAL_GAS_URL — แสดงตัวอย่างใบมอบตัวให้ดูก่อนครับ');
@@ -726,9 +837,13 @@
           houseReg: await fileToBase64('file-houseReg'),
           idCard: await fileToBase64('file-idCard'),
           consent: await fileToBase64('file-consent'),
-          other: await fileToBase64('file-other'),
+          fatherDocId: await fileToBase64('file-fatherDocId'),
+          fatherDocHouse: await fileToBase64('file-fatherDocHouse'),
+          motherDocId: await fileToBase64('file-motherDocId'),
+          motherDocHouse: await fileToBase64('file-motherDocHouse'),
           guardianDocId: await fileToBase64('file-guardianDocId'),
           guardianDocHouse: await fileToBase64('file-guardianDocHouse'),
+          other: await fileToBase64('file-other'),
           slip: await fileToBase64('file-slip'),
           parentSign: PADS.parent.toDataURL(),
           studentSign: PADS.student.toDataURL()
@@ -769,6 +884,7 @@
 
     document.getElementById('sp-payerName').addEventListener('input', (e) => { e.target.dataset.touched = '1'; });
     window.addEventListener('DOMContentLoaded', () => {
+      renderFileSlots();
       initSignaturePad('parent', 'pad-parent');
       initSignaturePad('student', 'pad-student');
       onRoundOrGradeChange();
