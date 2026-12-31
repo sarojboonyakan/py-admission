@@ -137,7 +137,7 @@
 
         <form id="special-enroll-form" onsubmit="submitSpecialForm(event)" class="space-y-5">
 
-          <!-- ========== STEP 1: ข้อมูลส่วนตัว + รูป 1.5 นิ้ว + แผนการเรียน ========== -->
+          <!-- ========== STEP 1: ข้อมูลส่วนตัวครบ + โรงเรียนเดิม + ที่อยู่ + ครอบครัว ========== -->
           <div id="step-panel-1" class="space-y-5">
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
               <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 1 ข้อมูลส่วนตัวผู้สมัครและรูปถ่ายติดใบมอบตัว</h2>
@@ -212,6 +212,7 @@
               </div>
             </div>
 
+            <!-- ส่วนที่ 2: รอบที่สมัคร แผนการเรียน -->
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
                 <h2 class="text-base font-bold text-pink-700">ส่วนที่ 2 รอบที่สมัคร แผนการเรียน และโควตาคงเหลือ</h2>
@@ -268,6 +269,276 @@
               </div>
             </div>
 
+            <!-- ข้อมูลส่วนตัวเพิ่มเติม (สำหรับงานทะเบียน) -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+              <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ข้อมูลส่วนตัวเพิ่มเติม (สำหรับงานทะเบียน)</h2>
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div class="sm:col-span-2">
+                  <label class="field-label">วัน/เดือน/ปีเกิด (ค.ศ./เลือกจากปฏิทิน) <span class="req">*</span></label>
+                  <input type="date" id="sp-birthDate" required class="form-input" onchange="calcSpAge()">
+                </div>
+                <div>
+                  <label class="field-label">อายุ (ปี)</label>
+                  <input type="number" id="sp-age" readonly class="form-input bg-slate-100">
+                </div>
+                <div>
+                  <label class="field-label">ชื่อเล่น</label>
+                  <input type="text" id="sp-nickName" class="form-input" placeholder="เช่น นนท์">
+                </div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label class="field-label">เพศ</label>
+                  <select id="sp-gender" class="form-select"><option value="ชาย">ชาย</option><option value="หญิง">หญิง</option></select>
+                </div>
+                <div>
+                  <label class="field-label">เชื้อชาติ</label>
+                  <input type="text" id="sp-race" value="ไทย" class="form-input">
+                </div>
+                <div>
+                  <label class="field-label">สัญชาติ</label>
+                  <input type="text" id="sp-nationality" value="ไทย" class="form-input">
+                </div>
+                <div>
+                  <label class="field-label">ศาสนา</label>
+                  <input type="text" id="sp-religion" value="พุทธ" class="form-input">
+                </div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label class="field-label">หมู่เลือด</label>
+                  <select id="sp-bloodGroup" class="form-select">
+                    <option value="ไม่ทราบ">ไม่ทราบ</option><option value="A">A</option><option value="B">B</option><option value="AB">AB</option><option value="O">O</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">น้ำหนัก (กก.)</label>
+                  <input type="number" id="sp-weight" min="10" max="250" step="0.1" class="form-input" placeholder="เช่น 50">
+                </div>
+                <div>
+                  <label class="field-label">ส่วนสูง (ซม.)</label>
+                  <input type="number" id="sp-height" min="50" max="250" step="0.1" class="form-input" placeholder="เช่น 160">
+                </div>
+                <div>
+                  <label class="field-label">เบอร์โทรศัพท์บ้าน</label>
+                  <input type="tel" id="sp-homePhone" maxlength="10" class="form-input" placeholder="ถ้ามี">
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="field-label">ความพิการ / ความบกพร่อง</label>
+                  <select id="sp-disabilityStatus" class="form-select"><option value="ไม่มี">ไม่มี</option><option value="มี">มี</option></select>
+                </div>
+                <div>
+                  <label class="field-label">ระบุประเภทความบกพร่อง (ถ้ามี)</label>
+                  <input type="text" id="sp-disabilityType" class="form-input" placeholder="-">
+                </div>
+                <div>
+                  <label class="field-label">ความสามารถพิเศษ</label>
+                  <input type="text" id="sp-specialSkill" class="form-input" placeholder="เช่น ดนตรี กีฬา">
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 border-t border-slate-100 pt-3">
+                <div>
+                  <label class="field-label">โรงพยาบาลที่เกิด</label>
+                  <input type="text" id="sp-birthHospital" class="form-input" placeholder="เช่น รพ.นครชัยศรี">
+                </div>
+                <div>
+                  <label class="field-label">จังหวัดที่เกิด</label>
+                  <input type="text" id="sp-birthProvince" class="form-input" placeholder="เช่น นครปฐม">
+                </div>
+                <div>
+                  <label class="field-label">อำเภอ/เขตที่เกิด</label>
+                  <input type="text" id="sp-birthDistrict" class="form-input" placeholder="-">
+                </div>
+                <div>
+                  <label class="field-label">ตำบล/แขวงที่เกิด</label>
+                  <input type="text" id="sp-birthSubDistrict" class="form-input" placeholder="-">
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-100 pt-3">
+                <div>
+                  <label class="field-label">ชื่อโรงเรียนเดิม <span class="req">*</span></label>
+                  <input type="text" id="sp-oldSchool" required class="form-input" placeholder="ระบุชื่อโรงเรียนเดิม">
+                </div>
+                <div>
+                  <label class="field-label">จังหวัดที่ตั้งโรงเรียนเดิม <span class="req">*</span></label>
+                  <input type="text" id="sp-oldSchoolProvince" required class="form-input" placeholder="เช่น นครปฐม">
+                </div>
+              </div>
+            </div>
+
+            <!-- ส่วนที่ 3: ที่อยู่และการเดินทาง -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+              <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 3 ข้อมูลที่อยู่และการเดินทาง</h2>
+              <div>
+                <label class="field-label">ชื่อหมู่บ้าน / อาคาร (ถ้ามี)</label>
+                <input type="text" id="sp-villageName" class="form-input" placeholder="-">
+              </div>
+              <div class="space-y-3">
+                <div class="text-sm font-bold text-slate-800">ที่อยู่ตามทะเบียนบ้าน</div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div><label class="field-label">บ้านเลขที่ <span class="req">*</span></label><input type="text" id="sp-regHouseNo" required class="form-input"></div>
+                  <div><label class="field-label">หมู่ที่</label><input type="text" id="sp-regMoo" class="form-input"></div>
+                  <div><label class="field-label">ซอย / ตรอก</label><input type="text" id="sp-regSoi" class="form-input"></div>
+                  <div><label class="field-label">ถนน</label><input type="text" id="sp-regRoad" class="form-input"></div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div><label class="field-label">ตำบล/แขวง <span class="req">*</span></label><input type="text" id="sp-regSubDistrict" required class="form-input"></div>
+                  <div><label class="field-label">อำเภอ/เขต <span class="req">*</span></label><input type="text" id="sp-regDistrict" required class="form-input"></div>
+                  <div><label class="field-label">จังหวัด <span class="req">*</span></label><input type="text" id="sp-regProvince" required class="form-input"></div>
+                  <div><label class="field-label">รหัสไปรษณีย์</label><input type="text" id="sp-regZipcode" maxlength="5" class="form-input"></div>
+                </div>
+              </div>
+              <div class="space-y-3 border-t border-slate-100 pt-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="text-sm font-bold text-slate-800">ที่อยู่ปัจจุบันที่ติดต่อได้</div>
+                  <button type="button" onclick="copySpRegToCur()" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">คัดลอกจากทะเบียนบ้าน</button>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div><label class="field-label">บ้านเลขที่</label><input type="text" id="sp-curHouseNo" class="form-input"></div>
+                  <div><label class="field-label">หมู่ที่</label><input type="text" id="sp-curMoo" class="form-input"></div>
+                  <div><label class="field-label">ซอย / ตรอก</label><input type="text" id="sp-curSoi" class="form-input"></div>
+                  <div><label class="field-label">ถนน</label><input type="text" id="sp-curRoad" class="form-input"></div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div><label class="field-label">ตำบล/แขวง</label><input type="text" id="sp-curSubDistrict" class="form-input"></div>
+                  <div><label class="field-label">อำเภอ/เขต</label><input type="text" id="sp-curDistrict" class="form-input"></div>
+                  <div><label class="field-label">จังหวัด</label><input type="text" id="sp-curProvince" class="form-input"></div>
+                  <div><label class="field-label">รหัสไปรษณีย์</label><input type="text" id="sp-curZipcode" maxlength="5" class="form-input"></div>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-slate-100 pt-3">
+                <div><label class="field-label">ระยะทางมาโรงเรียน (กม.)</label><input type="number" id="sp-distanceKm" min="0" step="0.1" class="form-input"></div>
+                <div>
+                  <label class="field-label">วิธีเดินทางมาโรงเรียน</label>
+                  <select id="sp-transportMode" class="form-select">
+                    <option value="ผู้ปกครองรับ-ส่ง">ผู้ปกครองรับ-ส่ง</option>
+                    <option value="รถประจำทาง / รถสองแถว">รถประจำทาง / รถสองแถว</option>
+                    <option value="รถตู้ / รถโรงเรียน">รถตู้ / รถโรงเรียน</option>
+                    <option value="รถจักรยานยนต์">รถจักรยานยนต์</option>
+                    <option value="รถจักรยาน">รถจักรยาน</option>
+                    <option value="เดินเท้า">เดินเท้า</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">ค่าใช้จ่ายเดินทาง</label>
+                  <select id="sp-transportCostType" class="form-select">
+                    <option value="ฟรี">ฟรี / ไม่มีค่าใช้จ่าย</option>
+                    <option value="รายวัน">รายวัน</option>
+                    <option value="รายเดือน">รายเดือน</option>
+                  </select>
+                </div>
+                <div><label class="field-label">จำนวนเงิน (บาท)</label><input type="number" id="sp-transportCostAmount" min="0" class="form-input"></div>
+              </div>
+            </div>
+
+            <!-- ส่วนที่ 4: ข้อมูลครอบครัว บิดา มารดา ผู้ปกครอง -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-5">
+              <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 4 ข้อมูลครอบครัว บิดา มารดา และผู้ปกครอง</h2>
+
+              <div class="space-y-3">
+                <div class="text-sm font-bold text-slate-800">จำนวนพี่น้อง (ไม่นับรวมตัวนักเรียน)</div>
+                <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+                  <div><label class="field-label text-xs">พี่ชาย</label><input type="number" id="sp-siblingBrothers" min="0" value="0" class="form-input" oninput="calcSpSiblings()"></div>
+                  <div><label class="field-label text-xs">พี่สาว</label><input type="number" id="sp-siblingSisters" min="0" value="0" class="form-input" oninput="calcSpSiblings()"></div>
+                  <div><label class="field-label text-xs">น้องชาย</label><input type="number" id="sp-siblingYoungerBrothers" min="0" value="0" class="form-input" oninput="calcSpSiblings()"></div>
+                  <div><label class="field-label text-xs">น้องสาว</label><input type="number" id="sp-siblingYoungerSisters" min="0" value="0" class="form-input" oninput="calcSpSiblings()"></div>
+                  <div><label class="field-label text-xs">รวม (คน)</label><input type="number" id="sp-siblingTotal" value="0" readonly class="form-input bg-slate-100"></div>
+                  <div><label class="field-label text-xs">เรียนที่ รร.นี้</label><input type="number" id="sp-siblingInSchool" min="0" value="0" class="form-input"></div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="field-label">ปัจจุบันนักเรียนอาศัยอยู่กับ</label>
+                    <select id="sp-liveWith" class="form-select">
+                      <option value="บิดาและมารดา">บิดาและมารดา</option><option value="บิดา">บิดา</option><option value="มารดา">มารดา</option>
+                      <option value="ปู่/ย่า/ตา/ยาย">ปู่/ย่า/ตา/ยาย</option><option value="ญาติ">ญาติ</option><option value="อื่นๆ">อื่นๆ</option>
+                    </select>
+                  </div>
+                  <div><label class="field-label">ระบุเพิ่มเติม (กรณีอื่นๆ)</label><input type="text" id="sp-liveWithOther" class="form-input" placeholder="-"></div>
+                </div>
+              </div>
+
+              <!-- บิดา -->
+              <div class="border-t border-slate-100 pt-4 space-y-3">
+                <div class="text-sm font-bold text-slate-800">ข้อมูลบิดา</div>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <div><label class="field-label">คำนำหน้า</label><input type="text" id="sp-fatherPrefix" class="form-input" placeholder="นาย"></div>
+                  <div><label class="field-label">ชื่อบิดา</label><input type="text" id="sp-fatherFirstName" class="form-input"></div>
+                  <div><label class="field-label">นามสกุลบิดา</label><input type="text" id="sp-fatherLastName" class="form-input"></div>
+                  <div><label class="field-label">เลขบัตร ปชช. บิดา</label><input type="text" id="sp-fatherIdCard" maxlength="13" class="form-input"></div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                  <div><label class="field-label">อาชีพ</label><input type="text" id="sp-fatherJob" class="form-input"></div>
+                  <div><label class="field-label">สถานที่ทำงาน</label><input type="text" id="sp-fatherWorkplace" class="form-input"></div>
+                  <div><label class="field-label">รายได้/เดือน</label><input type="number" id="sp-fatherIncome" min="0" value="0" class="form-input" oninput="calcSpIncome()"></div>
+                  <div><label class="field-label">เบอร์โทรบิดา</label><input type="tel" id="sp-fatherPhone" maxlength="10" class="form-input"></div>
+                  <div><label class="field-label">หมู่เลือด</label><select id="sp-fatherBlood" class="form-select"><option value="ไม่ทราบ">ไม่ทราบ</option><option value="A">A</option><option value="B">B</option><option value="AB">AB</option><option value="O">O</option></select></div>
+                </div>
+              </div>
+
+              <!-- มารดา -->
+              <div class="border-t border-slate-100 pt-4 space-y-3">
+                <div class="text-sm font-bold text-slate-800">ข้อมูลมารดา</div>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <div><label class="field-label">คำนำหน้า</label><input type="text" id="sp-motherPrefix" class="form-input" placeholder="นาง/น.ส."></div>
+                  <div><label class="field-label">ชื่อมารดา</label><input type="text" id="sp-motherFirstName" class="form-input"></div>
+                  <div><label class="field-label">นามสกุลมารดา</label><input type="text" id="sp-motherLastName" class="form-input"></div>
+                  <div><label class="field-label">เลขบัตร ปชช. มารดา</label><input type="text" id="sp-motherIdCard" maxlength="13" class="form-input"></div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                  <div><label class="field-label">อาชีพ</label><input type="text" id="sp-motherJob" class="form-input"></div>
+                  <div><label class="field-label">สถานที่ทำงาน</label><input type="text" id="sp-motherWorkplace" class="form-input"></div>
+                  <div><label class="field-label">รายได้/เดือน</label><input type="number" id="sp-motherIncome" min="0" value="0" class="form-input" oninput="calcSpIncome()"></div>
+                  <div><label class="field-label">เบอร์โทรมารดา</label><input type="tel" id="sp-motherPhone" maxlength="10" class="form-input"></div>
+                  <div><label class="field-label">หมู่เลือด</label><select id="sp-motherBlood" class="form-select"><option value="ไม่ทราบ">ไม่ทราบ</option><option value="A">A</option><option value="B">B</option><option value="AB">AB</option><option value="O">O</option></select></div>
+                </div>
+              </div>
+
+              <!-- สถานภาพบิดามารดา -->
+              <div class="border-t border-slate-100 pt-4 space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                  <div><label class="field-label">รายได้รวมบิดา+มารดา/เดือน (บาท)</label><input type="number" id="sp-parentsTotalIncome" value="0" readonly class="form-input bg-slate-100"></div>
+                  <div class="sm:col-span-2">
+                    <label class="field-label">สถานภาพบิดา-มารดา</label>
+                    <div class="flex flex-wrap gap-3 text-sm mt-1">
+                      <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="sp-parentsStatus" value="อยู่ด้วยกัน"> อยู่ด้วยกัน</label>
+                      <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="sp-parentsStatus" value="แยกกันอยู่"> แยกกันอยู่</label>
+                      <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="sp-parentsStatus" value="หย่าร้าง"> หย่าร้าง</label>
+                      <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="sp-parentsStatus" value="บิดาถึงแก่กรรม"> บิดาถึงแก่กรรม</label>
+                      <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="sp-parentsStatus" value="มารดาถึงแก่กรรม"> มารดาถึงแก่กรรม</label>
+                    </div>
+                  </div>
+                </div>
+                <div><label class="field-label">หมายเหตุสถานภาพครอบครัวเพิ่มเติม (ถ้ามี)</label><input type="text" id="sp-parentsStatusOther" class="form-input" placeholder="-"></div>
+              </div>
+
+              <!-- ผู้ปกครอง -->
+              <div class="border-t border-slate-100 pt-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="text-sm font-bold text-slate-800">ข้อมูลผู้ปกครอง (ผู้ดูแลและรับผิดชอบนักเรียน)</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button type="button" onclick="copySpParentToGuardian('father')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold cursor-pointer">ใช้ข้อมูลบิดา</button>
+                    <button type="button" onclick="copySpParentToGuardian('mother')" class="px-2.5 py-1 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 text-xs font-bold cursor-pointer">ใช้ข้อมูลมารดา</button>
+                    <button type="button" onclick="clearSpGuardian()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold cursor-pointer">ล้างช่อง</button>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <div><label class="field-label">คำนำหน้า</label><input type="text" id="sp-guardianPrefix" class="form-input"></div>
+                  <div><label class="field-label">ชื่อผู้ปกครอง</label><input type="text" id="sp-guardianFirstName" class="form-input"></div>
+                  <div><label class="field-label">นามสกุลผู้ปกครอง</label><input type="text" id="sp-guardianLastName" class="form-input"></div>
+                  <div><label class="field-label">เลขบัตร ปชช. ผู้ปกครอง</label><input type="text" id="sp-guardianIdCard" maxlength="13" class="form-input"></div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                  <div><label class="field-label">ความสัมพันธ์</label><input type="text" id="sp-guardianRel" class="form-input" placeholder="เช่น บิดา/มารดา/ปู่/ย่า"></div>
+                  <div><label class="field-label">อาชีพ</label><input type="text" id="sp-guardianJob" class="form-input"></div>
+                  <div><label class="field-label">รายได้/เดือน</label><input type="number" id="sp-guardianIncome" min="0" value="0" class="form-input"></div>
+                  <div><label class="field-label">เบอร์โทรผู้ปกครอง <span class="req">*</span></label><input type="tel" id="sp-guardianPhone" required maxlength="10" class="form-input"></div>
+                  <div><label class="field-label">หมู่เลือด</label><select id="sp-guardianBlood" class="form-select"><option value="ไม่ทราบ">ไม่ทราบ</option><option value="A">A</option><option value="B">B</option><option value="AB">AB</option><option value="O">O</option></select></div>
+                </div>
+              </div>
+            </div>
+
             <div class="flex justify-end">
               <button type="button" onclick="goStep(2)" class="px-6 py-3 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-sm cursor-pointer">
                 ถัดไป: อัปโหลดเอกสาร →
@@ -278,7 +549,7 @@
           <!-- ========== STEP 2: เอกสารประกอบ + บิดา/มารดาแยกช่อง + โมดัลสำเนาถูกต้อง ========== -->
           <div id="step-panel-2" class="hidden space-y-5">
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-              <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 3 อัปโหลดเอกสารประกอบมอบตัว</h2>
+              <h2 class="text-base font-bold text-pink-700 border-b border-slate-200 pb-2">ส่วนที่ 5 อัปโหลดเอกสารประกอบมอบตัว</h2>
 
               <div class="bg-sky-50 border border-sky-200 rounded-xl p-3.5 text-xs sm:text-sm text-sky-950 flex flex-wrap items-center justify-between gap-2">
                 <div class="space-y-0.5">
@@ -612,6 +883,50 @@
     function closeModal(id) { const el = document.getElementById(id); el.classList.add('hidden'); el.classList.remove('flex'); }
     function cleanHouseCode(el) { el.value = el.value.replace(/[^0-9]/g, '').slice(0, 11); }
 
+    function calcSpAge() {
+      const val = document.getElementById('sp-birthDate').value;
+      if (!val) return;
+      const bd = new Date(val);
+      const today = new Date();
+      let age = today.getFullYear() - bd.getFullYear();
+      const m = today.getMonth() - bd.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < bd.getDate())) age--;
+      document.getElementById('sp-age').value = age >= 0 ? age : '';
+    }
+
+    function calcSpSiblings() {
+      const ids = ['sp-siblingBrothers', 'sp-siblingSisters', 'sp-siblingYoungerBrothers', 'sp-siblingYoungerSisters'];
+      const sum = ids.reduce((a, id) => a + (parseInt(document.getElementById(id).value, 10) || 0), 0);
+      document.getElementById('sp-siblingTotal').value = sum;
+    }
+
+    function calcSpIncome() {
+      const f = parseFloat(document.getElementById('sp-fatherIncome').value) || 0;
+      const m = parseFloat(document.getElementById('sp-motherIncome').value) || 0;
+      document.getElementById('sp-parentsTotalIncome').value = f + m;
+    }
+
+    function copySpRegToCur() {
+      const map = [['HouseNo','HouseNo'],['Moo','Moo'],['Soi','Soi'],['Road','Road'],['SubDistrict','SubDistrict'],['District','District'],['Province','Province'],['Zipcode','Zipcode']];
+      map.forEach(([r, c]) => { document.getElementById(`sp-cur${c}`).value = document.getElementById(`sp-reg${r}`).value; });
+    }
+
+    function copySpParentToGuardian(who) {
+      const rel = who === 'father' ? 'บิดา' : 'มารดา';
+      ['Prefix','FirstName','LastName','IdCard','Job','Income','Phone','Blood'].forEach(k => {
+        document.getElementById(`sp-guardian${k}`).value = document.getElementById(`sp-${who}${k}`).value;
+      });
+      document.getElementById('sp-guardianRel').value = rel;
+    }
+
+    function clearSpGuardian() {
+      ['Prefix','FirstName','LastName','IdCard','Rel','Job','Phone'].forEach(k => {
+        document.getElementById(`sp-guardian${k}`).value = '';
+      });
+      document.getElementById('sp-guardianIncome').value = 0;
+      document.getElementById('sp-guardianBlood').value = 'ไม่ทราบ';
+    }
+
     function syncPayerNameDefault() {
       const p = document.getElementById('sp-prefix').value.trim();
       const f = document.getElementById('sp-firstName').value.trim();
@@ -797,23 +1112,65 @@
     }
 
     function collectFormData() {
+      const v = (id) => (document.getElementById(id)?.value || '').trim();
+      const parentsStatus = Array.from(document.querySelectorAll('input[name="sp-parentsStatus"]:checked')).map(el => el.value).join(', ');
       return {
-        idNumber: document.getElementById('sp-idNumber').value.trim(),
-        prefix: document.getElementById('sp-prefix').value.trim(),
-        firstName: document.getElementById('sp-firstName').value.trim(),
-        lastName: document.getElementById('sp-lastName').value.trim(),
-        phone: document.getElementById('sp-phone').value.trim(),
-        houseCode: document.getElementById('sp-houseCode').value.trim(),
-        appNo: document.getElementById('sp-appNo').value.trim(),
-        round: document.getElementById('sp-round').value,
-        subType: document.getElementById('sp-subType').value,
-        plan1: document.getElementById('sp-plan').value,
+        idNumber: v('sp-idNumber'),
+        prefix: v('sp-prefix'),
+        firstName: v('sp-firstName'),
+        lastName: v('sp-lastName'),
+        phone: v('sp-phone'),
+        houseCode: v('sp-houseCode'),
+        appNo: v('sp-appNo'),
+        round: v('sp-round'),
+        subType: v('sp-subType'),
+        plan1: v('sp-plan'),
+        birthDate: v('sp-birthDate'),
+        age: v('sp-age'),
+        nickName: v('sp-nickName'),
+        gender: v('sp-gender'),
+        race: v('sp-race'),
+        nationality: v('sp-nationality'),
+        religion: v('sp-religion'),
+        bloodGroup: v('sp-bloodGroup'),
+        weight: v('sp-weight'),
+        height: v('sp-height'),
+        homePhone: v('sp-homePhone'),
+        disabilityStatus: v('sp-disabilityStatus'),
+        disabilityType: v('sp-disabilityType'),
+        specialSkill: v('sp-specialSkill'),
+        birthHospital: v('sp-birthHospital'),
+        birthProvince: v('sp-birthProvince'),
+        birthDistrict: v('sp-birthDistrict'),
+        birthSubDistrict: v('sp-birthSubDistrict'),
+        oldSchool: v('sp-oldSchool'),
+        oldSchoolProvince: v('sp-oldSchoolProvince'),
+        villageName: v('sp-villageName'),
+        regHouseNo: v('sp-regHouseNo'), regMoo: v('sp-regMoo'), regSoi: v('sp-regSoi'), regRoad: v('sp-regRoad'),
+        regSubDistrict: v('sp-regSubDistrict'), regDistrict: v('sp-regDistrict'), regProvince: v('sp-regProvince'), regZipcode: v('sp-regZipcode'),
+        curHouseNo: v('sp-curHouseNo'), curMoo: v('sp-curMoo'), curSoi: v('sp-curSoi'), curRoad: v('sp-curRoad'),
+        curSubDistrict: v('sp-curSubDistrict'), curDistrict: v('sp-curDistrict'), curProvince: v('sp-curProvince'), curZipcode: v('sp-curZipcode'),
+        distanceKm: v('sp-distanceKm'), transportMode: v('sp-transportMode'), transportCostType: v('sp-transportCostType'), transportCostAmount: v('sp-transportCostAmount'),
+        siblingBrothers: v('sp-siblingBrothers'), siblingSisters: v('sp-siblingSisters'),
+        siblingYoungerBrothers: v('sp-siblingYoungerBrothers'), siblingYoungerSisters: v('sp-siblingYoungerSisters'),
+        siblingTotal: v('sp-siblingTotal'), siblingInSchool: v('sp-siblingInSchool'),
+        liveWith: v('sp-liveWith'), liveWithOther: v('sp-liveWithOther'),
+        fatherPrefix: v('sp-fatherPrefix'), fatherFirstName: v('sp-fatherFirstName'), fatherLastName: v('sp-fatherLastName'),
+        fatherIdCard: v('sp-fatherIdCard'), fatherJob: v('sp-fatherJob'), fatherWorkplace: v('sp-fatherWorkplace'),
+        fatherIncome: v('sp-fatherIncome'), fatherPhone: v('sp-fatherPhone'), fatherBlood: v('sp-fatherBlood'),
+        motherPrefix: v('sp-motherPrefix'), motherFirstName: v('sp-motherFirstName'), motherLastName: v('sp-motherLastName'),
+        motherIdCard: v('sp-motherIdCard'), motherJob: v('sp-motherJob'), motherWorkplace: v('sp-motherWorkplace'),
+        motherIncome: v('sp-motherIncome'), motherPhone: v('sp-motherPhone'), motherBlood: v('sp-motherBlood'),
+        parentsTotalIncome: v('sp-parentsTotalIncome'), parentsStatus, parentsStatusOther: v('sp-parentsStatusOther'),
+        guardianPrefix: v('sp-guardianPrefix'), guardianFirstName: v('sp-guardianFirstName'), guardianLastName: v('sp-guardianLastName'),
+        guardianIdCard: v('sp-guardianIdCard'), guardianRel: v('sp-guardianRel'), guardianJob: v('sp-guardianJob'),
+        guardianIncome: v('sp-guardianIncome'), guardianPhone: v('sp-guardianPhone'), guardianBlood: v('sp-guardianBlood'),
         guardianDocMode: document.querySelector('input[name="guardianDocMode"]:checked')?.value || 'PARENTS',
-        guardianReason: document.getElementById('sp-guardianReason').value.trim(),
-        payerName: document.getElementById('sp-payerName').value.trim(),
-        transferAmount: document.getElementById('sp-transferAmount').value.trim(),
-        transferDateTime: document.getElementById('sp-transferDateTime').value.trim(),
-        slipRefNo: document.getElementById('sp-slipRefNo').value.trim()
+        guardianReason: v('sp-guardianReason'),
+        payerName: v('sp-payerName'),
+        transferAmount: v('sp-transferAmount'),
+        transferDateTime: v('sp-transferDateTime'),
+        slipRefNo: v('sp-slipRefNo')
       };
     }
 
